@@ -18,7 +18,7 @@ import net.neoforged.neoforgespi.language.IModInfo;
 /** Reports what a real client sees after it joins the throwaway server, then quits. */
 @Mod(value = "sickostestclient", dist = Dist.CLIENT)
 public final class ClientProbe {
-    private static final int TICKS_WITH_TERRAIN = 700;
+    private static final int TICKS_WITH_TERRAIN = System.getenv("QUAD_ROUTE") == null ? 700 : 300;
     private String screen = "";
     private int ticks;
     private int openTicks;

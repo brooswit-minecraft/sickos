@@ -53,7 +53,15 @@ final class DriveProbe {
         }
         switch (stage) {
             case 0 -> {
-                findRoute(level, player.blockPosition());
+                if (System.getenv("QUAD_ROUTE") == null) {
+                    findRoute(level, player.blockPosition());
+                } else { // Throwaway: the same spot in every run, "x y z dx dz".
+                    String[] route = System.getenv("QUAD_ROUTE").split(" ");
+                    start = new BlockPos(Integer.parseInt(route[0]), Integer.parseInt(route[1]), Integer.parseInt(route[2]));
+                    dx = Integer.parseInt(route[3]);
+                    dz = Integer.parseInt(route[4]);
+                    stand = new Vec3(start.getX() + 2 * dz + 0.5, start.getY(), start.getZ() - 2 * dx + 0.5);
+                }
                 if (start == null) {
                     return end("no dry route near spawn");
                 }
@@ -67,7 +75,7 @@ final class DriveProbe {
                     slot++;
                 }
                 boolean there = player.isCreative() && player.position().distanceTo(stand) < 1.5 && player.onGround() && slot < 9;
-                if (there && game.levelRenderer.countRenderedSections() >= 20 && age > 60) {
+                if (there && game.levelRenderer.countRenderedSections() >= (System.getenv("QUAD_ROUTE") == null ? 20 : 4) && age > 100) {
                     player.getInventory().selected = slot;
                     look(player, start.getX() + 0.5, start.getY(), start.getZ() + 0.5);
                     next();

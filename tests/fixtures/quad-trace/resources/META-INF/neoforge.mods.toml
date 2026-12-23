@@ -1,0 +1,15 @@
+modLoader = "javafml"
+loaderVersion = "[1,)"
+license = "MIT"
+
+[[mods]]
+modId = "sickostestquadtrace"
+version = "1.0.0"
+displayName = "Sickos test quad trace"
+
+[[dependencies.sickostestquadtrace]]
+modId = "mts"
+type = "required"
+versionRange = "*"
+ordering = "AFTER"
+side = "BOTH"
