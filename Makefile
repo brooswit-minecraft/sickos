@@ -58,9 +58,11 @@ verify-runtime: build
 	python3 scripts/verify-neoforge-runtime.py --mrpack $(MRPACK)
 
 ## build: export the pack to build/$(PACK_NAME)-$(PACK_VERSION).mrpack.
+# Without --restrictDomains=false packwiz puts a CurseForge jar inside the .mrpack,
+# which its license doesn't allow. With it the file holds only a link and the hashes.
 build: refresh
 	@mkdir -p $(BUILD_DIR)
-	$(PACKWIZ) modrinth export -o $(MRPACK)
+	$(PACKWIZ) modrinth export --restrictDomains=false -o $(MRPACK)
 	@echo "Built $(MRPACK)"
 
 ## active-suite: regenerate active-suite/stable and /preview from suite.toml.

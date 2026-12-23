@@ -11,7 +11,7 @@ release process.
 
 ## The mods
 
-26 mods, picked by John, and the 3 libraries they require. Exact versions, hashes and
+27 mods, picked by John, and the 3 libraries they require. Exact versions, hashes and
 sources are in [pack/roster.toml](pack/roster.toml); the generated
 [client](pack/client-manifest.json) and [server](pack/server-manifest.json) manifests list
 what each side gets.
@@ -20,7 +20,7 @@ what each side gets.
 |---|---|
 | Layers | Layered Blocks, Layered Block Slopes, Layered Block Generation, Layered Block Vanilla Immersion, Layered Blocks Flowing Fluids Immersion |
 | World | FreeTerraForged, Nether Depths, Flowing Fluids, Dynamic Atmosphere (prerelease) |
-| Vehicles | Immersive Vehicles, Dynamic Immersive Vehicles (experimental), Sable |
+| Vehicles | Immersive Vehicles, MTS Official Content Pack (its vehicles), Dynamic Immersive Vehicles (experimental), Sable |
 | Create | Create, Create Diesel Generators, Create Power Grid |
 | Food | Pam's HarvestCraft 2 Food Core, Crops, Trees, Food Extended |
 | Play | Dynamic Backpacks, Dynamic Despawn, Passable Foliage |
@@ -28,7 +28,8 @@ what each side gets.
 | Libraries | Architectury API (for Power Grid), Kiwi (for Passable Foliage), Balm (client only, for Default Options) |
 
 Sable already contains its Companion library. Our own mods come from their GitHub
-releases, the others from their authors' own Modrinth files.
+releases, the others from their authors' own Modrinth files, except MTS Official Content
+Pack: that one is downloaded from CurseForge.
 
 ## Install
 

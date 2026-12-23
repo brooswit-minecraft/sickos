@@ -8,6 +8,7 @@ import sys
 import tempfile
 import tomllib
 import unittest
+import zipfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -35,8 +36,8 @@ class CommittedPackTest(unittest.TestCase):
     def test_every_committed_file_matches_the_roster(self):
         sickos_pack.check()
 
-    def test_the_pack_is_johns_26_mods_and_their_libraries(self):
-        self.assertEqual(len(sickos_pack.ALLOWED), 26)
+    def test_the_pack_is_johns_27_mods_and_their_libraries(self):
+        self.assertEqual(len(sickos_pack.ALLOWED), 27)
         libraries = {entry["id"] for entry in self.roster["library"]}
         self.assertEqual(libraries, {"architectury-api", "kiwi", "balm"})
         self.assertEqual(set(self.pins), sickos_pack.ALLOWED | libraries)
@@ -47,6 +48,17 @@ class CommittedPackTest(unittest.TestCase):
             for name in (entry["id"], entry["name"].lower(), entry["filename"].lower(),
                          *entry["mods"], *entry["bundled"]):
                 self.assertNotRegex(name, EXCLUDED)
+
+    def test_the_only_curseforge_file_is_v29_on_both_sides(self):
+        entry, = self.roster["curseforge"]
+        self.assertEqual((entry["id"], entry["project"], entry["file"], entry["release"], entry["side"]),
+                         ("mts-official-content-pack", 292217, 7933734, "29", "both"))
+        vehicles = next(entry for entry in self.roster["modrinth"] if entry["id"] == "immersive-vehicles")
+        self.assertEqual(vehicles["release"], "24.0.0")
+
+    def test_no_jar_is_committed(self):
+        for folder in ("mods", "pack", *sickos_pack.CONFIG_FOLDERS):
+            self.assertEqual(list((ROOT / folder).rglob("*.jar")), [])
 
     def test_client_only_mods_stay_off_the_server(self):
         client = {name for name, pin in self.pins.items() if pin["side"] == "client"}
@@ -127,6 +139,26 @@ class ChecksNoticeTest(unittest.TestCase):
     def test_a_download_from_somewhere_else(self):
         with self.refused("own file on cdn.modrinth.com"):
             self.edit("pack/roster.toml", "https://cdn.modrinth.com/", "https://example.com/")
+
+    def test_another_curseforge_file(self):
+        with self.refused("own address on mediafilez.forgecdn.net"):
+            self.edit("pack/roster.toml", "file = 7933734", "file = 7933735")
+
+    def test_curseforge_serving_another_file(self):
+        entry, = sickos_pack.load_roster()["curseforge"]
+        sickos_pack.check_curseforge_record(entry, entry["url"])
+        with self.assertRaisesRegex(sickos_pack.SuiteError, "CurseForge gives"):
+            sickos_pack.check_curseforge_record(entry, entry["url"].replace("V29", "V30"))
+
+    def test_a_mod_packed_inside_the_import_file(self):
+        mrpack = self.root / "pack.mrpack"
+        with zipfile.ZipFile(mrpack, "w") as archive:
+            archive.writestr("modrinth.index.json", "{}")
+            for name in sickos_pack.CONFIG_FILES:
+                archive.write(ROOT / name, f"overrides/{name}")
+            archive.writestr("overrides/mods/MTS Official Pack-1.21.1-V29.jar", b"jar")
+        with self.assertRaisesRegex(sickos_pack.SuiteError, "unexpected contents.*V29"):
+            sickos_pack.check_mrpack(sickos_pack.load_roster(), mrpack, self.root)
 
     def test_a_leftover_setting(self):
         with self.refused("config/defaultoptions/servers.dat is not one of the pack's settings"):

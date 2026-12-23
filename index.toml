@@ -101,6 +101,11 @@ hash = "9cade5088b9958c70cc99ce9f63c3a80a22ed1066a68ba5bdadc8fbf669352fd"
 metafile = true
 
 [[files]]
+file = "mods/mts-official-content-pack.pw.toml"
+hash = "5ed0aed1788900d0428688e4113e393a71bf56ec0c268658aefa54b4c0b7982e"
+metafile = true
+
+[[files]]
 file = "mods/nether-depths.pw.toml"
 hash = "d35a794c81a6fedc94bbbbbdc1588708d4c7beee8cd3135ae98bc92c662e1096"
 metafile = true
