@@ -29,7 +29,12 @@ if "--look" in sys.argv:
     print("LOOK nested jars", [n for n in names if n.endswith(".jar")])
     for name in names:
         if "/jsondefs/vehicles/" in name and name.endswith(".json"):
-            car = json.loads(archive.read(name).decode("utf-8-sig"))
+            text = re.sub(r",(\s*[}\]])", r"\1", archive.read(name).decode("utf-8-sig"))
+            try:
+                car = json.loads(text)
+            except ValueError as error:
+                print("LOOK unreadable here", name, error)
+                continue
             defaults = [p.get("defaultPart") for p in car.get("parts", []) if p.get("defaultPart")]
             print("LOOK", name.split("/jsondefs/")[1], "aircraft", car["motorized"].get("isAircraft"),
                   [d["subName"] if "subName" in d else "" for d in car.get("definitions", [])][:3], "defaults", defaults[:14])
