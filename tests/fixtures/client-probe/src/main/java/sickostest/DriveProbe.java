@@ -66,7 +66,7 @@ final class DriveProbe {
                 while (slot < 9 && !player.getInventory().getItem(slot).getItem().toString().contains("quad")) {
                     slot++;
                 }
-                boolean there = player.position().distanceTo(stand) < 1.5 && player.onGround() && slot < 9;
+                boolean there = player.isCreative() && player.position().distanceTo(stand) < 1.5 && player.onGround() && slot < 9;
                 if (there && game.levelRenderer.countRenderedSections() >= 20 && age > 60) {
                     player.getInventory().selected = slot;
                     look(player, start.getX() + 0.5, start.getY(), start.getZ() + 0.5);
@@ -93,6 +93,9 @@ final class DriveProbe {
                 }
             }
             case 3 -> {
+                if (age % 10 == 0) {
+                    say("before sitting: " + state());
+                }
                 if (WrapperPlayer.getWrapperFor(player).getEntityRiding() instanceof PartSeat seat) {
                     game.options.keyUse.setDown(false);
                     say("sitting, driver seat " + seat.placementDefinition.isController + ", parts " + vehicle.allParts.size());
@@ -115,7 +118,7 @@ final class DriveProbe {
                     from = place();
                     say("READY engine running after " + age + " ticks at " + from);
                     next();
-                } else if (age % 40 == 0) {
+                } else if (age % 10 == 0) {
                     say("waiting for the engine: " + state());
                 }
             }
@@ -149,11 +152,12 @@ final class DriveProbe {
     }
 
     private String state() {
-        StringBuilder text = new StringBuilder(String.format(Locale.ROOT, "speed=%.3f y=%.2f throttle=%.2f brake=%.2f fuel=%.1f creative=%s",
-                vehicle.axialVelocity, vehicle.position.y, vehicle.throttleVar.currentValue, vehicle.brakeVar.currentValue,
+        StringBuilder text = new StringBuilder(String.format(Locale.ROOT, "player creative=%s speed=%.3f x=%.2f y=%.2f z=%.2f angles=%.0f,%.0f,%.0f battery=%.1f parked=%s throttle=%.2f brake=%.2f fuel=%.1f creative=%s",
+                Minecraft.getInstance().player.isCreative(), vehicle.axialVelocity, vehicle.position.x, vehicle.position.y, vehicle.position.z,
+                vehicle.orientation.angles.x, vehicle.orientation.angles.y, vehicle.orientation.angles.z, vehicle.electricPower, vehicle.parkingBrakeVar.isActive, vehicle.throttleVar.currentValue, vehicle.brakeVar.currentValue,
                 vehicle.fuelTank.getFluidLevel(), vehicle.isCreative));
         for (PartEngine engine : vehicle.engines) {
-            text.append(String.format(Locale.ROOT, " engine[%s rpm=%.0f gear=%.0f]", engine.running ? "running" : "off", engine.rpm, engine.currentGearVar.currentValue));
+            text.append(String.format(Locale.ROOT, " engine[%s rpm=%.0f magneto=%s starter=%s gear=%.0f]", engine.running ? "running" : "off", engine.rpm, engine.magnetoVar.isActive, engine.electricStarterVar.isActive, engine.currentGearVar.currentValue));
         }
         return text.toString();
     }

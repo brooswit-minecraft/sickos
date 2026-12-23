@@ -41,6 +41,9 @@ def drive_step(server, words):
     if words[0] == "SPOT":
         x, y, z, yaw = words[1:5]
         server.run(f"tp @a {x} {y} {z} {yaw} 30", r"Teleported")
+        print("      driving: game mode before:", server.run("data get entity @a[limit=1] playerGameType", r"entity data: (\d)").group(1), flush=True)
+        server.process.stdin.write("gamemode creative @a\n")
+        server.process.stdin.flush()
         server.run(f"give @a {os.environ['TRY_VEHICLE']}", r"Gave 1")
         print(f"      driving: {os.environ['TRY_VEHICLE']} handed over at {x} {y} {z}", flush=True)
     elif words[0] == "READY":
