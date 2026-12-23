@@ -1,0 +1,148 @@
+# The one place that says what is in the Active Mod Suite.
+#
+# stable/ and preview/ next to this file are generated from it by
+# `make active-suite`; never edit them by hand. See README.md.
+#
+# [[github]]   our own mods. Each entry names one exact file on one official
+#              GitHub release, with the SHA-256 of that file.
+# [[modrinth]] other people's mods. We never copy or bundle their jars: the
+#              launcher downloads each one from its author's Modrinth page.
+#
+# `channels` decides who gets a mod. A GitHub prerelease may only be in
+# "preview"; the generator refuses one in "stable".
+
+format = 1
+name = "Brooswit Active Mod Suite"
+author = "brooswit"
+version = "0.1.0"
+minecraft = "1.21.1"
+
+[channels.stable]
+neoforge = "21.1.252"
+
+[channels.preview]
+# Dynamic Immersive Vehicles requires 21.1.265 or newer.
+neoforge = "21.1.265"
+
+[[github]]
+id = "layered-blocks"
+name = "Layered Blocks"
+channels = ["stable", "preview"]
+repository = "brooswit-minecraft/layered-blocks"
+tag = "v0.8.0"
+commit = "e8440df2ae6003ddbc822645f55ddb5f2c5c5c8c"
+prerelease = false
+filename = "layeredslopes-0.8.0.jar"
+sha256 = "2c5e42fb4ca134560200c1ae9f2f04729851963e17c32b903a7b907c495a6e32"
+
+[[github]]
+id = "layered-block-slopes"
+name = "Layered Block Slopes"
+channels = ["stable", "preview"]
+repository = "brooswit-minecraft/layered-block-slopes"
+tag = "v0.1.0"
+commit = "387c4ee4e4b8a4414bc1b63a5a457237512a8a0f"
+prerelease = false
+filename = "layeredblockslopes-0.1.0.jar"
+sha256 = "a24f6d85f9f6e9de0c1a7fc69d195813a40bcb40074608ffc0d34dbebfee5ccc"
+
+[[github]]
+id = "layered-block-generation"
+name = "Layered Block Generation"
+channels = ["stable", "preview"]
+repository = "brooswit-minecraft/layered-block-generation"
+tag = "v0.5.1"
+commit = "82fae598bfbdc187a7ba57b1fef6e06856a342b0"
+prerelease = false
+filename = "smoothslopes-0.5.1.jar"
+sha256 = "34502f01f624fc15d8cd61b7cb14d1cb2b3da59ae548230dba7763a48e8d03d4"
+
+[[github]]
+id = "layered-block-vanilla-immersion"
+name = "Layered Block Vanilla Immersion"
+channels = ["stable", "preview"]
+repository = "brooswit-minecraft/layered-block-vanilla-immersion"
+tag = "v0.5.0"
+commit = "960f5c37cf5187372b17fb78d49f0489cf71fa23"
+prerelease = false
+filename = "layeredslopegrading-0.5.0.jar"
+sha256 = "b7e537ed308471357205b580ca2303efd9464c9fc2a2530dc6b04eaf31ace7e2"
+
+[[github]]
+id = "layered-blocks-flowing-fluids-immersion"
+name = "Layered Blocks Flowing Fluids Immersion"
+channels = ["stable", "preview"]
+repository = "brooswit-minecraft/layered-blocks-flowing-fluids-immersion"
+tag = "v0.2.3"
+commit = "4abdbffd8327a7b3b6b5d66cb2be81fa80823da9"
+prerelease = false
+filename = "layeredslopesflowingfluids-0.2.3.jar"
+sha256 = "3c27abf1d477a948a67e164dd695f7fd98fed2b3cd2d15bccae1f45cd48dae9c"
+
+[[github]]
+id = "nether-depths"
+name = "Nether Depths"
+channels = ["stable", "preview"]
+repository = "brooswit-minecraft/nether-depths"
+tag = "v0.4.0"
+commit = "fe93226b97a2045e93b092d79cffac5f55e98e7f"
+prerelease = false
+filename = "netherdepths-0.4.0.jar"
+sha256 = "fa02b50300f45a306bcae272c0997ab9fbf3ff388e0997608b86cb1d9f8c0d30"
+
+# Preview only: every Dynamic Atmosphere release so far is a prerelease.
+[[github]]
+id = "dynamic-atmosphere"
+name = "Dynamic Atmosphere"
+channels = ["preview"]
+repository = "brooswit-minecraft/dynamic-atmosphere"
+tag = "v1.3.0-alpha.1"
+commit = "944290066cba3d47fcb283792481f8fc9cfe32dd"
+prerelease = true
+filename = "dynamicatmosphere-1.3.0-alpha.1.jar"
+sha256 = "0897fe2a947744ea6e8e262e4c334cc0eb74f8041a6797c47c25cba93268e005"
+
+# Preview only: every Dynamic Immersive Vehicles release so far is a prerelease.
+[[github]]
+id = "dynamic-immersive-vehicles"
+name = "Dynamic Immersive Vehicles"
+channels = ["preview"]
+repository = "brooswit-minecraft/dynamic-immersive-vehicles"
+tag = "v0.1.0-experimental.8"
+commit = "ca53aaf9dd34dddefa50d2b884896aba898c89c7"
+prerelease = true
+filename = "dynamic-immersive-vehicles-0.1.0-experimental.8.jar"
+sha256 = "db8b635550877072c1599a8a51ddd24b417b5319e88205b944ce192ead2ee266"
+
+# Needed by Layered Blocks Flowing Fluids Immersion and Dynamic Atmosphere.
+[[modrinth]]
+id = "flowing-fluids"
+name = "Flowing Fluids"
+channels = ["stable", "preview"]
+project = "s1I3BT95"
+version = "k37oVEnG"
+filename = "flowing_fluids-1.0.6-1.21-neoforge.jar"
+url = "https://cdn.modrinth.com/data/s1I3BT95/versions/k37oVEnG/flowing_fluids-1.0.6-1.21-neoforge.jar"
+sha512 = "c903f5a9d67e860ef641869e54fe6d6a6ee0ae5285e754ac465160e63b15512453d374ead3d288fa9bb67c9050a6d6b8f2db7c1b7bc06e398a9a3969e9409c29"
+
+# Needed by Dynamic Immersive Vehicles.
+[[modrinth]]
+id = "immersive-vehicles"
+name = "Immersive Vehicles"
+channels = ["preview"]
+project = "BCzBuhJ5"
+version = "B9xnlDrC"
+filename = "Immersive Vehicles-1.21.1-24.0.0.jar"
+url = "https://cdn.modrinth.com/data/BCzBuhJ5/versions/B9xnlDrC/Immersive%20Vehicles-1.21.1-24.0.0.jar"
+sha512 = "085c23a22e56fa3c2da1219cf6a8f2ff90974ae8fbc07d2efc2d11d258927075c32e2c645911db3055612d28b42556281f6711b6cc2455dc0da3e7371a505efc"
+
+# Needed by Dynamic Immersive Vehicles; its jar carries Sable Companion.
+[[modrinth]]
+id = "sable"
+name = "Sable"
+channels = ["preview"]
+project = "T9PomCSv"
+version = "fg9dTRz9"
+filename = "sable-neoforge-1.21.1-2.0.6.jar"
+url = "https://cdn.modrinth.com/data/T9PomCSv/versions/fg9dTRz9/sable-neoforge-1.21.1-2.0.6.jar"
+sha512 = "76d293ce751a01cb9c095a3659b0a41e03e005480bc9d76dfdc73ec7c2eabf7923740c7b077921d42616673c496cd5143569f2085ddcebe174fd91d81e2a04b8"

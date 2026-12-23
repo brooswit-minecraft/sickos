@@ -1,0 +1,15 @@
+name = "Dynamic Atmosphere"
+filename = "dynamicatmosphere-1.3.0-alpha.1.jar"
+side = "both"
+
+[download]
+url = "https://github.com/brooswit-minecraft/dynamic-atmosphere/releases/download/v1.3.0-alpha.1/dynamicatmosphere-1.3.0-alpha.1.jar"
+hash-format = "sha256"
+hash = "0897fe2a947744ea6e8e262e4c334cc0eb74f8041a6797c47c25cba93268e005"
+
+[update]
+[update.github]
+branch = "944290066cba3d47fcb283792481f8fc9cfe32dd"
+regex = "^.+(?<!-api|-dev|-dev-preshadow|-sources)\\.jar$"
+slug = "brooswit-minecraft/dynamic-atmosphere"
+tag = "v1.3.0-alpha.1"

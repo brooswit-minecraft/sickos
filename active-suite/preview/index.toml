@@ -1,0 +1,56 @@
+hash-format = "sha256"
+
+[[files]]
+file = "mods/dynamic-atmosphere.pw.toml"
+hash = "4ded396104de9de279c48b2643aedb23639978dc667660bc03470d85aa0eb34d"
+metafile = true
+
+[[files]]
+file = "mods/dynamic-immersive-vehicles.pw.toml"
+hash = "90ce58565c7a2bc3cb57a16453434fb9ad7fc2f4272b58edbdb1dac3b88e2bf8"
+metafile = true
+
+[[files]]
+file = "mods/flowing-fluids.pw.toml"
+hash = "848ba3d5c40903b190d9fc2f92d7369a76e73cf8881b882787d28e7bde3ac637"
+metafile = true
+
+[[files]]
+file = "mods/immersive-vehicles.pw.toml"
+hash = "e54cb242884e03c1b2e5971fe010adedbf2e1ae5dc161cf428d82301c6b4b38f"
+metafile = true
+
+[[files]]
+file = "mods/layered-block-generation.pw.toml"
+hash = "3653dd7d1484482676214e63637844f700f77edaff2efa34445621ea32f36904"
+metafile = true
+
+[[files]]
+file = "mods/layered-block-slopes.pw.toml"
+hash = "5b9819eceeafd1b97107bdb2b74ac96772d0dfd36f55cafc7648b1fbd77d8508"
+metafile = true
+
+[[files]]
+file = "mods/layered-block-vanilla-immersion.pw.toml"
+hash = "ebb28ff08840626db4dcce28897a4fb8f2bd95c68ed3be040cbfb28def90e928"
+metafile = true
+
+[[files]]
+file = "mods/layered-blocks-flowing-fluids-immersion.pw.toml"
+hash = "8519425776d9ab685f3c20bc78c97c47b53bb2bc85fd73c59c7e78f4a03fd48c"
+metafile = true
+
+[[files]]
+file = "mods/layered-blocks.pw.toml"
+hash = "dfd3dfb8d71604ce586ada3b9058cdfe2801aaa53ee0d5cc73cba3007074f94e"
+metafile = true
+
+[[files]]
+file = "mods/nether-depths.pw.toml"
+hash = "e551d43d027eed0c19738c523c97d40a7388dba27bd8804554fc455f1f2941a9"
+metafile = true
+
+[[files]]
+file = "mods/sable.pw.toml"
+hash = "fadb5c9cfe145e51992894fe57209fc8f1696ef892ee9702a24c6205f042e9b2"
+metafile = true

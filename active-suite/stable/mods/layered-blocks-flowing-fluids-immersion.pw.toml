@@ -1,0 +1,15 @@
+name = "Layered Blocks Flowing Fluids Immersion"
+filename = "layeredslopesflowingfluids-0.2.3.jar"
+side = "both"
+
+[download]
+url = "https://github.com/brooswit-minecraft/layered-blocks-flowing-fluids-immersion/releases/download/v0.2.3/layeredslopesflowingfluids-0.2.3.jar"
+hash-format = "sha256"
+hash = "3c27abf1d477a948a67e164dd695f7fd98fed2b3cd2d15bccae1f45cd48dae9c"
+
+[update]
+[update.github]
+branch = "4abdbffd8327a7b3b6b5d66cb2be81fa80823da9"
+regex = "^.+(?<!-api|-dev|-dev-preshadow|-sources)\\.jar$"
+slug = "brooswit-minecraft/layered-blocks-flowing-fluids-immersion"
+tag = "v0.2.3"

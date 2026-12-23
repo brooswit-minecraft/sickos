@@ -1,0 +1,15 @@
+name = "Nether Depths"
+filename = "netherdepths-0.4.0.jar"
+side = "both"
+
+[download]
+url = "https://github.com/brooswit-minecraft/nether-depths/releases/download/v0.4.0/netherdepths-0.4.0.jar"
+hash-format = "sha256"
+hash = "fa02b50300f45a306bcae272c0997ab9fbf3ff388e0997608b86cb1d9f8c0d30"
+
+[update]
+[update.github]
+branch = "fe93226b97a2045e93b092d79cffac5f55e98e7f"
+regex = "^.+(?<!-api|-dev|-dev-preshadow|-sources)\\.jar$"
+slug = "brooswit-minecraft/nether-depths"
+tag = "v0.4.0"
