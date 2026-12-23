@@ -13,15 +13,12 @@ name: Mod auto-bump poll
 # work; this file only wires triggers, the pause switch, credential
 # selection, and the push -- the same split DA's workflow already uses.
 
+# Manual start only since 0.74.0. The pack's pins no longer have an [update]
+# table, so there is nothing to poll, and scripts/poll-mod-updates.py rightly
+# fails on pins it can't track. It used to run every 20 minutes; put a
+# `schedule` back here together with the first pin that has such a table.
 on:
   workflow_dispatch: {}
-  schedule:
-    # Every 20 minutes. Modrinth has no documented rate-limit budget this
-    # repo has measured against polling ~78 projects this often -- if that
-    # becomes a problem, widen this interval; it is not load-bearing for
-    # correctness (the engine is idempotent either way), only for how
-    # promptly a non-DA mod's update is caught.
-    - cron: "*/20 * * * *"
 
 # Same shared group as da-auto-bump.yml, deliberately -- see that file's
 # comment on this concurrency block for why a scheduled poll and a

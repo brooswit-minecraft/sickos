@@ -411,8 +411,9 @@ Actions. A failure to open that issue only warns; it never fails the run.
 ### Generalized mod auto-bump poll
 
 The companion to the dispatch-driven path above:
-`.github/workflows/mod-auto-bump-poll.yml` runs on a 20-minute `schedule`
-(and on manual `workflow_dispatch`), asking Modrinth directly, for EVERY
+`.github/workflows/mod-auto-bump-poll.yml` runs only when started by hand
+(`workflow_dispatch`). Its 20-minute schedule was removed in 0.74.0, because no
+pin has an `[update]` table to follow any more. It works by asking Modrinth directly, for EVERY
 enrolled pin -- Dynamic Atmosphere's own included, not only "every other
 mod" -- whether a newer, compatible release exists. It exists so a mod with no
 dispatch integration at all is still covered, and so a Dynamic Atmosphere

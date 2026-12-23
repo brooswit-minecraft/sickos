@@ -2,7 +2,10 @@
 
 > **Since 0.74.0** no workflow here deploys to a server: `server-update.yml` and the other
 > server workflows named below are gone, and `tests/test_no_server_deploy.py` keeps them out. The root pack's pins
-> have had no `[update]` table since then either, so the updaters follow none of them.
+> have had no `[update]` table since then either, so the updaters follow none of them, and
+> `mod-auto-bump-poll.yml` no longer runs on a schedule: with no tracked pin every run would
+> fail. It can still be started by hand. Where the text below says "scheduled", it describes
+> how the poll ran before 0.74.0.
 
 Status and design for "any managed mod's verified release should update
 Sickos and cut a release," generalizing `docs/da-auto-bump.md`'s
@@ -781,8 +784,8 @@ is `"unsupported_version_scheme"`, deliberately distinct from the generic
 ## Trigger: scripts/poll-mod-updates.py + mod-auto-bump-poll.yml
 
 The scheduled-reconciliation backstop this document designed above is now
-wired: `.github/workflows/mod-auto-bump-poll.yml` runs on a 20-minute
-schedule (and `workflow_dispatch`), with its own pause switch
+wired: `.github/workflows/mod-auto-bump-poll.yml` runs on
+`workflow_dispatch` (and, until 0.74.0, on a 20-minute schedule), with its own pause switch
 (`SICKOS_MODBUMP_PAUSED`, same `== "true"` rule as DA's) and the same
 credential selection (`da-auto-bump-dispatch.py select-credential`, reused
 directly -- no new secrets). `scripts/poll-mod-updates.py` discovers every
