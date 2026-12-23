@@ -8,7 +8,7 @@ mirroring scripts/bump-dynamic-atmosphere.py's existing precedent"). The
 only non-pure pieces are the `main()` subcommands at the bottom, which
 `.github/workflows/release.yml`'s jobs call directly; everything they do is
 read already-fetched JSON/text from argv/files and print GITHUB_OUTPUT-style
-lines or a commit-status pair -- no network call, no `gh`/`rinth` invocation,
+lines or a commit-status pair -- no network call, no `gh` invocation,
 lives in this file. Stdlib only.
 """
 
@@ -20,11 +20,6 @@ import re
 import subprocess
 import sys
 from pathlib import Path
-
-README_POINTER = "README.md#secrets--variables"
-
-MISSING_CONFIG_VARS = ("MODRINTH_TOKEN", "MODRINTH_PROJECT_ID")
-
 
 # --------------------------------------------------------------------------
 # Section 1: hold-trailer detection.
@@ -248,207 +243,48 @@ def resolve_notes_file(version: str, repo_root: Path) -> str:
 
 
 # --------------------------------------------------------------------------
-# Section 2.2 / 4: required Modrinth configuration.
+# Section 3: verify-release (read-back of the GitHub Release).
 # --------------------------------------------------------------------------
 
-def check_modrinth_config(token: str | None, project_id: str | None) -> dict:
-    missing = []
-    if not token:
-        missing.append("MODRINTH_TOKEN")
-    if not project_id:
-        missing.append("MODRINTH_PROJECT_ID")
-    return {"configured": len(missing) == 0, "missing": missing}
+_SHA256_DIGEST_RE = re.compile(r"^sha256:[0-9a-f]{64}$")
 
 
-def missing_config_message(missing: list[str]) -> str:
-    joined = "/".join(missing)
-    return (
-        f"Required Modrinth configuration is missing: {joined}. "
-        f"Set it as described in {README_POINTER}."
-    )
-
-
-# --------------------------------------------------------------------------
-# Section 3: identity checks -- shared by recover-publish's
-# duplicate-then-verify fallback and verify-publication's read-back.
-# --------------------------------------------------------------------------
-
-_FILENAME_RE_CACHE: dict[str, re.Pattern] = {}
-
-
-def _filename_pattern(pack_name: str, version: str) -> re.Pattern:
-    key = f"{pack_name}\0{version}"
-    pattern = _FILENAME_RE_CACHE.get(key)
-    if pattern is None:
-        pattern = re.compile(r"^" + re.escape(f"{pack_name}-{version}") + r"\.mrpack$")
-        _FILENAME_RE_CACHE[key] = pattern
-    return pattern
-
-
-_SOURCE_REVISION_RE = re.compile(r"(?mi)^Source-Revision:\s*([0-9a-f]{40})\s*$")
-
-
-def check_identity(
-    version_json: dict,
+def resolve_verify_release(
+    release_json: dict | None,
     *,
-    expected_version_number: str,
+    expected_version: str,
     expected_sha: str,
     pack_name: str,
-    source_revision_available: bool,
 ) -> dict:
-    """Section 3's "all three matching is what 'published' means": exact
-    version_number, exactly one attached file matching
-    `<pack name>-<version>.mrpack`, and (once MINECRAFT-44 lands) a
-    Source-Revision trailer in the changelog equal to `expected_sha`.
+    """`release_json` is GitHub's own record of the release (`GET
+    /repos/{repo}/releases/tags/v<version>`), or None when it could not be
+    read. "published" means all of: the right tag, made from this exact
+    commit, public rather than a draft, and exactly one file, the expected
+    `<pack name>-<version>.mrpack`, fully uploaded with a SHA-256 on record.
+    Returns {"outcome": "published"|"failed", "detail": str}."""
+    if not release_json:
+        return {"outcome": "failed", "detail": f"GitHub Release v{expected_version} could not be read back"}
 
-    `source_revision_available` must be False until MINECRAFT-44 ships --
-    callers pass that in explicitly rather than this function guessing from
-    the changelog's absence, so a genuinely missing trailer post-MINECRAFT-44
-    is still reported as a real mismatch, never silently reclassified as
-    "not yet available"."""
     mismatches = []
+    if release_json.get("tag_name") != f"v{expected_version}":
+        mismatches.append(f"tag is {release_json.get('tag_name')!r}")
+    if release_json.get("target_commitish") != expected_sha:
+        mismatches.append(f"made from {release_json.get('target_commitish')!r}, not {expected_sha}")
+    if release_json.get("draft") is not False:
+        mismatches.append("still a draft")
 
-    actual_version_number = version_json.get("version_number")
-    if actual_version_number != expected_version_number:
-        mismatches.append(
-            f"version_number mismatch: expected {expected_version_number!r}, got {actual_version_number!r}"
-        )
+    expected_name = f"{pack_name}-{expected_version}.mrpack"
+    assets = release_json.get("assets") or []
+    if [asset.get("name") for asset in assets] != [expected_name]:
+        mismatches.append(f"files are {[asset.get('name') for asset in assets]}, expected only {expected_name!r}")
+    elif assets[0].get("state") != "uploaded" or not _SHA256_DIGEST_RE.match(assets[0].get("digest") or ""):
+        mismatches.append(f"{expected_name} is not fully uploaded with a SHA-256")
 
-    files = version_json.get("files") or []
-    pattern = _filename_pattern(pack_name, expected_version_number)
-    matching_files = [f for f in files if pattern.match(f.get("filename") or "")]
-    if len(matching_files) != 1:
-        mismatches.append(
-            f"expected exactly one attached file matching {pattern.pattern!r}, found {len(matching_files)} "
-            f"(filenames: {[f.get('filename') for f in files]})"
-        )
-
-    if not source_revision_available:
-        source_revision_status = "not_available"
-    else:
-        changelog = version_json.get("changelog") or ""
-        match = _SOURCE_REVISION_RE.search(changelog)
-        if match is None:
-            source_revision_status = "mismatch"
-            mismatches.append("changelog carries no Source-Revision trailer")
-        elif match.group(1).lower() != expected_sha.lower():
-            source_revision_status = "mismatch"
-            mismatches.append(
-                f"Source-Revision mismatch: expected {expected_sha}, got {match.group(1)}"
-            )
-        else:
-            source_revision_status = "match"
-
+    if mismatches:
+        return {"outcome": "failed", "detail": "GitHub Release mismatch: " + "; ".join(mismatches)}
     return {
-        "ok": len(mismatches) == 0,
-        "mismatches": mismatches,
-        "source_revision_status": source_revision_status,
-    }
-
-
-def compare_artifact_sha512(expected_sha512: str, actual_sha512: str) -> dict:
-    """Return a read-only artifact-equality result for recovery verification.
-
-    Both values come from immutable artifacts: the expected value is computed
-    from the downloaded GitHub Release file, and the actual value is returned
-    by Modrinth for its attached file.  Empty values fail closed so a download
-    or API-read error cannot be mistaken for a matching artifact.
-    """
-    expected = expected_sha512.strip().lower()
-    actual = actual_sha512.strip().lower()
-    if not expected or not actual:
-        return {"ok": False, "detail": "artifact SHA-512 unavailable"}
-    if expected != actual:
-        return {"ok": False, "detail": "artifact SHA-512 mismatch"}
-    return {"ok": True, "detail": "artifact SHA-512 match"}
-
-
-# --------------------------------------------------------------------------
-# Section 2.2 step 3: recover-publish's duplicate-then-verify fallback.
-# --------------------------------------------------------------------------
-
-def resolve_duplicate_publish(
-    version_json: dict,
-    *,
-    expected_version_number: str,
-    expected_sha: str,
-    pack_name: str,
-) -> dict:
-    """`rinth publish` exited 5 (duplicate version_number); `version_json`
-    is the matching version from `rinth versions latest`. MINECRAFT-44 has
-    not shipped at this call site either, so source-revision is never
-    checked here -- only version_number and filename identity, exactly as
-    docs/release-policy.md's Section 2.2 step 3 describes for this
-    fallback (it names "the returned version's identity (Section 3)",
-    which is the three-field check, but the fallback predates a landed
-    Source-Revision trailer the same way verify-publication does)."""
-    identity = check_identity(
-        version_json,
-        expected_version_number=expected_version_number,
-        expected_sha=expected_sha,
-        pack_name=pack_name,
-        source_revision_available=False,
-    )
-    if identity["ok"]:
-        return {"outcome": "published", "detail": "benign replay: duplicate version matches this run's intent"}
-    return {
-        "outcome": "failed",
-        "detail": "publish-identity conflict: " + "; ".join(identity["mismatches"]),
-    }
-
-
-# --------------------------------------------------------------------------
-# Section 3: verify-publication (read-back).
-# --------------------------------------------------------------------------
-
-RINTH_EXIT_NOT_FOUND = 4
-RINTH_EXIT_API_ERROR = 5
-RINTH_EXIT_WAIT_TIMEOUT = 8
-
-
-def resolve_verify_publication(
-    *,
-    rinth_exit_code: int,
-    version_json: dict | None,
-    expected_version_number: str,
-    expected_sha: str,
-    pack_name: str,
-) -> dict:
-    """`rinth_exit_code` is `versions latest ... --wait ...`'s own exit
-    code; `version_json` is its parsed --json stdout on a 0 exit, else
-    None. Returns {"outcome": "published"|"failed", "detail": str}."""
-    if rinth_exit_code == RINTH_EXIT_WAIT_TIMEOUT:
-        return {
-            "outcome": "failed",
-            "detail": f"verify-publication timed out (rinth exit {rinth_exit_code}) waiting for "
-            f"v{expected_version_number} to appear on Modrinth",
-        }
-    if rinth_exit_code == RINTH_EXIT_NOT_FOUND:
-        return {
-            "outcome": "failed",
-            "detail": f"verify-publication could not read the Modrinth project (rinth exit {rinth_exit_code})",
-        }
-    if rinth_exit_code != 0 or version_json is None:
-        return {
-            "outcome": "failed",
-            "detail": f"verify-publication's read-back failed (rinth exit {rinth_exit_code})",
-        }
-
-    identity = check_identity(
-        version_json,
-        expected_version_number=expected_version_number,
-        expected_sha=expected_sha,
-        pack_name=pack_name,
-        source_revision_available=False,
-    )
-    if identity["ok"]:
-        detail = f"v{expected_version_number} == {expected_sha[:8]}"
-        if identity["source_revision_status"] == "not_available":
-            detail += " (Source-Revision check: not yet available (MINECRAFT-44 pending))"
-        return {"outcome": "published", "detail": detail}
-    return {
-        "outcome": "failed",
-        "detail": "verify-publication mismatch: " + "; ".join(identity["mismatches"]),
+        "outcome": "published",
+        "detail": f"GitHub Release v{expected_version} == {expected_sha[:8]} (Modrinth publishing is off)",
     }
 
 
@@ -478,10 +314,7 @@ def resolve_run_outcome(
     held_reason: str | None,
     existing_branch: str | None,
     conflict_detail: str | None,
-    config_missing: list[str] | None,
     release_job_result: str | None,
-    recover_outcome: str | None,
-    recover_detail: str | None,
     verify_outcome: str | None,
     verify_detail: str | None,
 ) -> dict:
@@ -499,28 +332,13 @@ def resolve_run_outcome(
     if existing_branch == "conflict":
         return {"outcome": "failed", **outcome_to_status("failed", f"FAILED: {conflict_detail}")}
 
-    if config_missing:
-        return {
-            "outcome": "failed",
-            **outcome_to_status("failed", f"FAILED: missing required Modrinth configuration: " +
-                                 missing_config_message(config_missing)),
-        }
+    if existing_branch == "no_release" and release_job_result != "success":
+        return {"outcome": "failed", **outcome_to_status("failed", f"FAILED: build/release job result={release_job_result}")}
 
-    if existing_branch == "no_release":
-        if release_job_result != "success":
-            return {"outcome": "failed", **outcome_to_status("failed", f"FAILED: build/release job result={release_job_result}")}
+    if existing_branch in ("no_release", "replay"):
         if verify_outcome == "published":
             return {"outcome": "published", **outcome_to_status("published", f"PUBLISHED: {verify_detail}")}
         return {"outcome": "failed", **outcome_to_status("failed", f"FAILED: {verify_detail}")}
-
-    if existing_branch == "replay":
-        if recover_outcome == "published":
-            return {"outcome": "published", **outcome_to_status("published", f"PUBLISHED: {recover_detail}")}
-        if recover_outcome == "publish_succeeded":
-            if verify_outcome == "published":
-                return {"outcome": "published", **outcome_to_status("published", f"PUBLISHED: {verify_detail}")}
-            return {"outcome": "failed", **outcome_to_status("failed", f"FAILED: {verify_detail}")}
-        return {"outcome": "failed", **outcome_to_status("failed", f"FAILED: {recover_detail}")}
 
     return {"outcome": "failed", **outcome_to_status("failed", "FAILED: unrecognized run shape (fail-closed)")}
 
@@ -560,48 +378,26 @@ def main(argv=None):
     notes_p.add_argument("--repo-root", required=True, type=Path)
     notes_p.add_argument("--github-output", default=None)
 
-    config_p = sub.add_parser("check-config")
-    config_p.add_argument("--token-set", choices=["true", "false"], required=True)
-    config_p.add_argument("--project-id-set", choices=["true", "false"], required=True)
-    config_p.add_argument("--github-output", default=None)
-
     skipped_p = sub.add_parser("find-skipped")
     skipped_p.add_argument("--history-file", required=True, type=Path,
                             help="one pack.toml version string per line, any order")
     skipped_p.add_argument("--released-file", required=True, type=Path,
                             help="one released version string per line (no leading 'v')")
 
-    duplicate_p = sub.add_parser("resolve-duplicate")
-    duplicate_p.add_argument("--version-json-file", required=True, type=Path)
-    duplicate_p.add_argument("--expected-version-number", required=True)
-    duplicate_p.add_argument("--expected-sha", required=True)
-    duplicate_p.add_argument("--pack-name", required=True)
-    duplicate_p.add_argument("--github-output", default=None)
-
-    verify_p = sub.add_parser("resolve-verify")
-    verify_p.add_argument("--rinth-exit-code", required=True, type=int)
-    verify_p.add_argument("--version-json-file", type=Path, default=None,
-                           help="omit, or point at an empty/missing file, when the rinth call did not exit 0")
-    verify_p.add_argument("--expected-version-number", required=True)
+    verify_p = sub.add_parser("verify-release")
+    verify_p.add_argument("--release-json-file", required=True, type=Path,
+                           help="GitHub's release record; an empty file means it could not be read")
+    verify_p.add_argument("--expected-version", required=True)
     verify_p.add_argument("--expected-sha", required=True)
     verify_p.add_argument("--pack-name", required=True)
     verify_p.add_argument("--github-output", default=None)
-
-    artifact_p = sub.add_parser("compare-artifact-sha512")
-    artifact_p.add_argument("--expected-sha512", default="")
-    artifact_p.add_argument("--actual-sha512", default="")
-    artifact_p.add_argument("--github-output", default=None)
 
     outcome_p = sub.add_parser("resolve-outcome")
     outcome_p.add_argument("--held", choices=["true", "false"], required=True)
     outcome_p.add_argument("--held-reason", default="")
     outcome_p.add_argument("--existing-branch", default="")
     outcome_p.add_argument("--conflict-detail", default="")
-    outcome_p.add_argument("--config-missing", default="",
-                            help="comma-separated, e.g. 'MODRINTH_TOKEN,MODRINTH_PROJECT_ID'")
     outcome_p.add_argument("--release-job-result", default="")
-    outcome_p.add_argument("--recover-outcome", default="")
-    outcome_p.add_argument("--recover-detail", default="")
     outcome_p.add_argument("--verify-outcome", default="")
     outcome_p.add_argument("--verify-detail", default="")
     outcome_p.add_argument("--github-output", default=None)
@@ -631,18 +427,6 @@ def main(argv=None):
         _write_outputs(args.github_output, {"path": notes_file})
         return 0
 
-    if args.command == "check-config":
-        result = check_modrinth_config(
-            token="x" if args.token_set == "true" else None,
-            project_id="x" if args.project_id_set == "true" else None,
-        )
-        outputs = {"configured": "true" if result["configured"] else "false"}
-        if not result["configured"]:
-            outputs["message"] = missing_config_message(result["missing"])
-            outputs["missing"] = ",".join(result["missing"])
-        _write_outputs(args.github_output, outputs)
-        return 0 if result["configured"] else 1
-
     if args.command == "find-skipped":
         history = [line.strip() for line in args.history_file.read_text(encoding="utf-8").splitlines() if line.strip()]
         released = {line.strip() for line in args.released_file.read_text(encoding="utf-8").splitlines() if line.strip()}
@@ -657,52 +441,24 @@ def main(argv=None):
             print("No skipped intermediate versions detected.")
         return 0
 
-    if args.command == "resolve-duplicate":
-        version_json = json.loads(args.version_json_file.read_text(encoding="utf-8"))
-        result = resolve_duplicate_publish(
-            version_json,
-            expected_version_number=args.expected_version_number,
+    if args.command == "verify-release":
+        text = args.release_json_file.read_text(encoding="utf-8").strip()
+        result = resolve_verify_release(
+            json.loads(text) if text else None,
+            expected_version=args.expected_version,
             expected_sha=args.expected_sha,
             pack_name=args.pack_name,
         )
         _write_outputs(args.github_output, {"outcome": result["outcome"], "detail": result["detail"]})
-        return 0
-
-    if args.command == "resolve-verify":
-        version_json = None
-        if args.version_json_file is not None and args.version_json_file.is_file():
-            text = args.version_json_file.read_text(encoding="utf-8").strip()
-            if text:
-                version_json = json.loads(text)
-        result = resolve_verify_publication(
-            rinth_exit_code=args.rinth_exit_code,
-            version_json=version_json,
-            expected_version_number=args.expected_version_number,
-            expected_sha=args.expected_sha,
-            pack_name=args.pack_name,
-        )
-        _write_outputs(args.github_output, {"outcome": result["outcome"], "detail": result["detail"]})
-        return 0
-
-    if args.command == "compare-artifact-sha512":
-        result = compare_artifact_sha512(args.expected_sha512, args.actual_sha512)
-        _write_outputs(args.github_output, {
-            "identity": "match" if result["ok"] else "mismatch",
-            "detail": result["detail"],
-        })
         return 0
 
     if args.command == "resolve-outcome":
-        config_missing = [item for item in args.config_missing.split(",") if item]
         result = resolve_run_outcome(
             held=args.held == "true",
             held_reason=args.held_reason or None,
             existing_branch=args.existing_branch or None,
             conflict_detail=args.conflict_detail or None,
-            config_missing=config_missing,
             release_job_result=args.release_job_result or None,
-            recover_outcome=args.recover_outcome or None,
-            recover_detail=args.recover_detail or None,
             verify_outcome=args.verify_outcome or None,
             verify_detail=args.verify_detail or None,
         )

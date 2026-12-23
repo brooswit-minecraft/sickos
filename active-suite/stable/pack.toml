@@ -1,0 +1,13 @@
+name = "Brooswit Active Mod Suite (stable)"
+author = "brooswit"
+version = "0.1.0"
+pack-format = "packwiz:1.1.0"
+
+[index]
+file = "index.toml"
+hash-format = "sha256"
+hash = "6044f6f7219c35bfcff1a4daf1aa469c532858793624a3b52f56182e2e2e56f0"
+
+[versions]
+minecraft = "1.21.1"
+neoforge = "21.1.252"

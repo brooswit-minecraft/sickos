@@ -325,9 +325,8 @@ git commit -m "Rename pack"
 
 That's it. The build artifact name (`<name>-<version>.mrpack`) is derived from
 `pack.toml` automatically, and so are the Modrinth game version and loader it publishes
-under — nothing to rename in the Makefile or the workflows. The Modrinth project you
-publish *to* is a separate thing: it's set by the `MODRINTH_PROJECT_ID` repo variable,
-not by anything in `pack.toml` (see [Secrets & variables](#secrets--variables) below).
+under — nothing to rename in the Makefile or the workflows. (Sickos itself no longer
+publishes to Modrinth; see [Releasing](#releasing).)
 
 Nothing under `.github/workflows` needs editing or deleting — see
 [Template-only files](#template-only-files) below for why.
@@ -434,8 +433,8 @@ still finishes green) when it isn't configured.
 
 | Name | Kind | Used by | Purpose |
 |---|---|---|---|
-| `MODRINTH_TOKEN` | secret | `release.yml`, `server-update.yml`, `da-auto-bump.yml`, `mod-auto-bump-poll.yml` | Auth token for publishing to Modrinth, updating a Modrinth-hosted server, and resolving Modrinth projects during an automated mod bump. Configured today -- rotating or revoking it stops both auto-bump mechanisms from resolving anything, surfacing as `resolution_failed`/`integrity_failure`. |
-| `MODRINTH_PROJECT_ID` | variable | `release.yml`, `server-update.yml` | Identifies which Modrinth project to publish to / follow |
+| `MODRINTH_TOKEN` | secret | `server-update.yml`, `da-auto-bump.yml`, `mod-auto-bump-poll.yml` | Auth token for updating a Modrinth-hosted server, and resolving Modrinth projects during an automated mod bump. Configured today -- rotating or revoking it stops both auto-bump mechanisms from resolving anything, surfacing as `resolution_failed`/`integrity_failure`. |
+| `MODRINTH_PROJECT_ID` | variable | `server-update.yml` | Identifies which Modrinth project the server follows |
 | `MODRINTH_SERVER_ID` | variable | `server-update.yml` | The Modrinth-hosted server to keep in sync |
 | `SICKOS_DISPATCH_APP_ID` | variable | `da-auto-bump.yml`, `mod-auto-bump-poll.yml` | GitHub App ID used to mint the push token for an automated mod bump (DA's own dispatch, or the generalized poll). Not set today. |
 | `SICKOS_DISPATCH_APP_PRIVATE_KEY` | secret | `da-auto-bump.yml`, `mod-auto-bump-poll.yml` | Private key for the App above. Not set today. |
@@ -468,8 +467,11 @@ mechanisms can bump.
    - builds `build/<name>-<version>.mrpack` with the same `make` targets used locally
      and in CI,
    - creates the GitHub Release and version tag, attaching the `.mrpack`,
-   - publishes the same file to Modrinth, if Modrinth is configured (see
-     [Secrets & variables](#secrets--variables) above).
+   - reads that release back to confirm it is public, complete and built from the
+     pushed commit.
+
+GitHub Releases are the only place a release goes. The workflow needs no secrets and does
+not publish to Modrinth.
 
 You can also dry-run the whole build-and-package path without creating a Release, via
 `workflow_dispatch`:
@@ -479,15 +481,13 @@ gh workflow run release.yml --ref <branch> -f version=0.0.1-test
 ```
 
 This builds and uploads the `.mrpack` as a workflow artifact but skips the
-Release-asset step (there is no Release object to attach to) and the Modrinth publish
-step, the same as any run without Modrinth configured.
+Release-asset step (there is no Release object to attach to).
 
 For a release whose commit has `docs/releases/<version>.md` (e.g. an
 auto-bump push, but any commit at that version qualifies), `release.yml`
 passes that file to `reusable-release.yml@v1` as `notes-file` -- its
-content fills both the GitHub release body and the Modrinth changelog. A
-release with no such file behaves exactly as before: generated notes, an
-empty Modrinth changelog.
+content fills the GitHub release body. A release with no such file gets
+generated notes.
 
 The accepted-change release policy -- eligibility, the durable hold
 mechanism, version-concurrency and retry/idempotency handling, the
@@ -761,6 +761,12 @@ of the value this repository last wrote, that's the regeneration signature, and 
 run surfaces it (a `::warning::` and a job-summary section) instead of silently
 re-patching over the evidence.
 
+## Active Mod Suite
+
+[`active-suite/`](active-suite/README.md) is a separate, disposable try-out pack of the
+Brooswit mods in active development, with a stable and an opt-in preview version for
+Prism Launcher and packwiz. It is not part of the Sickos pack or its releases.
+
 ## Working on the pack
 
 World resets are separate from releases. The manual `Reset world` workflow requires
@@ -826,9 +832,8 @@ pack, and uploads the resulting `.mrpack` as a workflow artifact.
 
 ## Removing a path you don't need
 
-- No Modrinth publishing or releases? Delete `.github/workflows/release.yml`, the
-  [Releasing](#releasing) section above, and the `MODRINTH_TOKEN` /
-  `MODRINTH_PROJECT_ID` rows in the [secrets & variables](#secrets--variables) table.
+- No releases? Delete `.github/workflows/release.yml` and the [Releasing](#releasing)
+  section above.
 - No server to keep in sync? Delete `.github/workflows/server-update.yml`, the
   [Deploying to a Modrinth Server](#deploying-to-a-modrinth-server) section, and the
   `MODRINTH_SERVER_ID` row in the [secrets & variables](#secrets--variables) table

@@ -1,0 +1,15 @@
+name = "Dynamic Immersive Vehicles"
+filename = "dynamic-immersive-vehicles-0.1.0-experimental.8.jar"
+side = "both"
+
+[download]
+url = "https://github.com/brooswit-minecraft/dynamic-immersive-vehicles/releases/download/v0.1.0-experimental.8/dynamic-immersive-vehicles-0.1.0-experimental.8.jar"
+hash-format = "sha256"
+hash = "db8b635550877072c1599a8a51ddd24b417b5319e88205b944ce192ead2ee266"
+
+[update]
+[update.github]
+branch = "ca53aaf9dd34dddefa50d2b884896aba898c89c7"
+regex = "^.+(?<!-api|-dev|-dev-preshadow|-sources)\\.jar$"
+slug = "brooswit-minecraft/dynamic-immersive-vehicles"
+tag = "v0.1.0-experimental.8"

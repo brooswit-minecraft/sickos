@@ -1,0 +1,36 @@
+hash-format = "sha256"
+
+[[files]]
+file = "mods/flowing-fluids.pw.toml"
+hash = "848ba3d5c40903b190d9fc2f92d7369a76e73cf8881b882787d28e7bde3ac637"
+metafile = true
+
+[[files]]
+file = "mods/layered-block-generation.pw.toml"
+hash = "3653dd7d1484482676214e63637844f700f77edaff2efa34445621ea32f36904"
+metafile = true
+
+[[files]]
+file = "mods/layered-block-slopes.pw.toml"
+hash = "5b9819eceeafd1b97107bdb2b74ac96772d0dfd36f55cafc7648b1fbd77d8508"
+metafile = true
+
+[[files]]
+file = "mods/layered-block-vanilla-immersion.pw.toml"
+hash = "ebb28ff08840626db4dcce28897a4fb8f2bd95c68ed3be040cbfb28def90e928"
+metafile = true
+
+[[files]]
+file = "mods/layered-blocks-flowing-fluids-immersion.pw.toml"
+hash = "8519425776d9ab685f3c20bc78c97c47b53bb2bc85fd73c59c7e78f4a03fd48c"
+metafile = true
+
+[[files]]
+file = "mods/layered-blocks.pw.toml"
+hash = "dfd3dfb8d71604ce586ada3b9058cdfe2801aaa53ee0d5cc73cba3007074f94e"
+metafile = true
+
+[[files]]
+file = "mods/nether-depths.pw.toml"
+hash = "e551d43d027eed0c19738c523c97d40a7388dba27bd8804554fc455f1f2941a9"
+metafile = true

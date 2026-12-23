@@ -4,10 +4,12 @@ CONTRIBUTING.md
 AGENTS.md
 LICENSE
 Makefile
+.gitattributes
 .gitignore
 .packwizignore
 .github/
 .modrinth/
+active-suite/
 docs/
 changelog.d/
 scripts/

@@ -12,3 +12,5 @@ performed; server readiness alone does not prove the client can launch or join.
 
 Only add mods hosted on Modrinth with native NeoForge builds for Minecraft 1.21.1.
 Do not add CurseForge-only jars or Fabric compatibility bridges.
+The separate pack in active-suite/ also pins our own mods from their GitHub releases;
+edit only its suite.toml and see active-suite/README.md.

@@ -15,7 +15,8 @@ MRPACK       := $(BUILD_DIR)/$(PACK_NAME)-$(PACK_VERSION).mrpack
 # Prefer a packwiz already on PATH; otherwise use the one `make tools` installs.
 PACKWIZ ?= $(shell command -v packwiz 2>/dev/null || echo $(CURDIR)/bin/packwiz)
 
-.PHONY: all build refresh check verify-runtime tools clean
+.PHONY: all build refresh check verify-runtime tools clean \
+	active-suite active-suite-check active-suite-verify active-suite-mrpack
 
 all: build
 
@@ -47,6 +48,24 @@ build: refresh
 	@mkdir -p $(BUILD_DIR)
 	$(PACKWIZ) modrinth export -o $(MRPACK)
 	@echo "Built $(MRPACK)"
+
+## active-suite: regenerate active-suite/stable and /preview from suite.toml.
+active-suite:
+	python3 scripts/active_suite.py generate --packwiz $(PACKWIZ)
+
+## active-suite-check: fail if the generated packs differ from suite.toml.
+active-suite-check:
+	python3 scripts/active_suite.py check --packwiz $(PACKWIZ)
+
+## active-suite-verify: compare every pin with GitHub, Modrinth and the files.
+active-suite-verify:
+	python3 scripts/active_suite.py verify --download-dir $(BUILD_DIR)/active-suite-jars
+
+## active-suite-mrpack: export one Prism import file per channel into build/.
+active-suite-mrpack: active-suite-check
+	@mkdir -p $(BUILD_DIR)
+	cd active-suite/stable && $(PACKWIZ) modrinth export -o $(CURDIR)/$(BUILD_DIR)/active-suite-stable.mrpack
+	cd active-suite/preview && $(PACKWIZ) modrinth export -o $(CURDIR)/$(BUILD_DIR)/active-suite-preview.mrpack
 
 clean:
 	rm -rf $(BUILD_DIR) bin

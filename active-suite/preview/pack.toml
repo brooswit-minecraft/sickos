@@ -1,0 +1,13 @@
+name = "Brooswit Active Mod Suite (preview)"
+author = "brooswit"
+version = "0.1.0-preview"
+pack-format = "packwiz:1.1.0"
+
+[index]
+file = "index.toml"
+hash-format = "sha256"
+hash = "366cd75f7bbe6e83d4a97edafcbddd1850e043ba3a6ab110df6a43461cfd72b2"
+
+[versions]
+minecraft = "1.21.1"
+neoforge = "21.1.265"

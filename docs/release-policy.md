@@ -14,6 +14,41 @@ and command below was read from the live repositories on 2026-09-29 at the
 commits this branch was cut from; re-verify before relying on any of it,
 per this repo's own convention (see `docs/da-auto-bump.md`).
 
+## Current channel: GitHub Releases only (2026-12-23)
+
+**This section wins wherever the rest of this document says otherwise.** The Modrinth
+listings are retired, so `release.yml` no longer needs, checks or uses any Modrinth
+setting. A release is finished when it is on GitHub and has been read back.
+
+```
+push to main (pack paths)
+  check-hold ----held-------------------------------------> [held]
+  check-existing --same version, other commit-------------> [failed]
+      |  \--same version, same commit (replay)--\
+      v                                          \
+  release (reusable-release.yml@v1)               \
+      builds, creates the GitHub Release           \
+      v                                             v
+  verify-release  reads the GitHub Release back --> [published] or [failed]
+```
+
+- **`release`** calls the shared workflow without passing any secret. That workflow
+  publishes to Modrinth only when it receives a token, so its Modrinth steps skip and say
+  so in the log. The shared workflow itself is unchanged.
+- **`verify-release`** is the only job that can resolve a run to `published`. It requires
+  a public release with the right tag, the pushed commit as `target_commitish`, and
+  exactly one uploaded, non-empty `<pack>-<version>.mrpack`. A replay goes straight to
+  this check and never creates anything a second time.
+- **Outcomes:** `published` now means "on GitHub". Missing Modrinth settings can no longer
+  fail a run, and `skipped` is still never produced here.
+- **Recovery:** rerun the failed run. If the release exists for that commit, it is read
+  back; if it is missing its file, the run fails and says what is missing.
+
+Removed with this change: the `check-config`, `recover-publish` and `verify-publication`
+jobs and the one-time v0.49.0 recovery input. Every mention of them, of `rinth`, or of
+Modrinth publishing below is kept as the history of how the policy was reached. Holds,
+eligibility, the concurrency group and the version conflict rule are unchanged.
+
 ## What already exists (do not rebuild this)
 
 As of this writing, `sickos` has shipped through `v0.23.2`. `release.yml`

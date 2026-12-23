@@ -1,0 +1,15 @@
+name = "Layered Block Generation"
+filename = "smoothslopes-0.5.1.jar"
+side = "both"
+
+[download]
+url = "https://github.com/brooswit-minecraft/layered-block-generation/releases/download/v0.5.1/smoothslopes-0.5.1.jar"
+hash-format = "sha256"
+hash = "34502f01f624fc15d8cd61b7cb14d1cb2b3da59ae548230dba7763a48e8d03d4"
+
+[update]
+[update.github]
+branch = "82fae598bfbdc187a7ba57b1fef6e06856a342b0"
+regex = "^.+(?<!-api|-dev|-dev-preshadow|-sources)\\.jar$"
+slug = "brooswit-minecraft/layered-block-generation"
+tag = "v0.5.1"
