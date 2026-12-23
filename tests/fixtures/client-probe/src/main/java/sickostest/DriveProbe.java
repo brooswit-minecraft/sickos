@@ -77,14 +77,11 @@ final class DriveProbe {
                 look(player, start.getX() + 0.5, start.getY(), start.getZ() + 0.5);
                 if (age % 100 == 20) {
                     say("placing " + player.getMainHandItem() + " at " + game.hitResult.getLocation());
+                    // One press only: a creative player keeps the item, so holding the key places another one.
                     KeyMapping.click(game.options.keyUse.getKey());
-                    game.options.keyUse.setDown(true);
                 }
                 for (EntityVehicleF_Physics found : WrapperWorld.getWrapperFor(level).getEntitiesOfType(EntityVehicleF_Physics.class)) {
                     vehicle = found;
-                }
-                if (vehicle != null || age % 100 == 90) {
-                    game.options.keyUse.setDown(false);
                 }
                 if (vehicle != null) {
                     say("vehicle " + vehicle.definition.packID + ":" + vehicle.definition.systemName);
@@ -98,6 +95,10 @@ final class DriveProbe {
                 }
                 if (WrapperPlayer.getWrapperFor(player).getEntityRiding() instanceof PartSeat seat) {
                     game.options.keyUse.setDown(false);
+                    int here = vehicles();
+                    if (here != 1 || seat.vehicleOn != vehicle) {
+                        return end(here + " vehicles in the world, sitting in the watched one: " + (seat.vehicleOn == vehicle));
+                    }
                     say("sitting, driver seat " + seat.placementDefinition.isController + ", parts " + vehicle.allParts.size());
                     seen.put("vehicle", vehicle.definition.packID + ":" + vehicle.definition.systemName);
                     seen.put("parts", vehicle.allParts.size());
@@ -147,13 +148,21 @@ final class DriveProbe {
         age = 0;
     }
 
+    private static int vehicles() {
+        int count = 0;
+        for (EntityVehicleF_Physics found : WrapperWorld.getWrapperFor(Minecraft.getInstance().level).getEntitiesOfType(EntityVehicleF_Physics.class)) {
+            count++;
+        }
+        return count;
+    }
+
     private Vec3 place() {
         return new Vec3(vehicle.position.x, vehicle.position.y, vehicle.position.z);
     }
 
     private String state() {
-        StringBuilder text = new StringBuilder(String.format(Locale.ROOT, "player creative=%s speed=%.3f x=%.2f y=%.2f z=%.2f angles=%.0f,%.0f,%.0f battery=%.1f parked=%s throttle=%.2f brake=%.2f fuel=%.1f creative=%s",
-                Minecraft.getInstance().player.isCreative(), vehicle.axialVelocity, vehicle.position.x, vehicle.position.y, vehicle.position.z,
+        StringBuilder text = new StringBuilder(String.format(Locale.ROOT, "vehicles=%d player creative=%s speed=%.3f x=%.2f y=%.2f z=%.2f angles=%.0f,%.0f,%.0f battery=%.1f parked=%s throttle=%.2f brake=%.2f fuel=%.1f creative=%s",
+                vehicles(), Minecraft.getInstance().player.isCreative(), vehicle.axialVelocity, vehicle.position.x, vehicle.position.y, vehicle.position.z,
                 vehicle.orientation.angles.x, vehicle.orientation.angles.y, vehicle.orientation.angles.z, vehicle.electricPower, vehicle.parkingBrakeVar.isActive, vehicle.throttleVar.currentValue, vehicle.brakeVar.currentValue,
                 vehicle.fuelTank.getFluidLevel(), vehicle.isCreative));
         for (PartEngine engine : vehicle.engines) {
