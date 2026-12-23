@@ -36,6 +36,15 @@ class CommittedSuite(unittest.TestCase):
                 self.assertEqual(text, suite_tool.render_pin(entry))
                 tomllib.loads(text)
 
+    def test_readme_names_the_neoforge_version_to_choose(self):
+        # packwiz users choose NeoForge by hand, so the guide must follow the manifest.
+        guide = (suite_tool.SUITE_DIR / "README.md").read_text(encoding="utf-8")
+        for channel in suite_tool.CHANNELS:
+            version = COMMITTED["channels"][channel]["neoforge"]
+            with self.subTest(channel=channel):
+                self.assertRegex(guide, rf"\| \*\*{channel}\*\*[^|]*\| {version} \|")
+                self.assertRegex(guide, rf"\*\*{version}\*\* for {channel}")
+
     def test_index_and_pack_hashes_match_the_files(self):
         for channel in suite_tool.CHANNELS:
             directory = suite_tool.SUITE_DIR / channel
