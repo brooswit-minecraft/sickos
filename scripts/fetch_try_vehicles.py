@@ -29,7 +29,8 @@ if "--look" in sys.argv:
     print("LOOK nested jars", [n for n in names if n.endswith(".jar")])
     for name in names:
         if "/jsondefs/vehicles/" in name and name.endswith(".json"):
-            text = re.sub(r",(\s*[}\]])", r"\1", archive.read(name).decode("utf-8-sig"))
+            text = re.sub(r"(?m)//.*$|/\*(?s:.*?)\*/", "", archive.read(name).decode("utf-8-sig"))
+            text = re.sub(r",(\s*[}\]])", r"\1", text)
             try:
                 car = json.loads(text)
             except ValueError as error:
@@ -37,7 +38,7 @@ if "--look" in sys.argv:
                 continue
             defaults = [p.get("defaultPart") for p in car.get("parts", []) if p.get("defaultPart")]
             print("LOOK", name.split("/jsondefs/")[1], "aircraft", car["motorized"].get("isAircraft"),
-                  [d["subName"] if "subName" in d else "" for d in car.get("definitions", [])][:3], "defaults", defaults[:14])
+                  [d["subName"] if "subName" in d else "" for d in car.get("definitions", [])][:3], "defaults", defaults[:14], "fuel", car["motorized"].get("defaultFuelQty"))
             if "merc" in name:
                 for i, p in enumerate(car["parts"]):
                     print("LOOK part", i, p.get("types"), p.get("defaultPart"), p.get("isController"), p.get("pos"), p.get("conditionalDefaultParts"))
