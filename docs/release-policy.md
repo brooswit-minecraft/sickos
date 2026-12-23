@@ -1,5 +1,8 @@
 # Accepted-change release policy and shared workflow contract
 
+> **Since 0.74.0** no workflow here deploys to a server: `server-update.yml` and the other
+> server workflows named below are gone, and `tests/test_no_server_deploy.py` keeps them out.
+
 Implements MINECRAFT-39 (implements epic MINECRAFT-12). This document is the
 release/publication contract for `brooswit-minecraft/sickos`: which merged
 changes actually reach Modrinth, how, and how the pipeline proves it. It is

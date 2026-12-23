@@ -6,11 +6,16 @@ During 0.x: fixes bump patch; features and breaking changes bump minor, with bre
 changes explicitly labeled and migration documented. After 1.0, breaking changes
 bump major. Documentation/listing/CI-only edits need no pack release.
 
-Preserve published versions. Use pack.toml and the existing CI release/deployment
-chain. Check client/server dependency sides and report only verification actually
+Preserve published versions. Use pack.toml and the existing CI release
+chain. Nothing here deploys to a server, and tests/test_no_server_deploy.py keeps it so:
+never bring back a workflow or script that updates, restarts, configures or resets one. Check client/server dependency sides and report only verification actually
 performed; server readiness alone does not prove the client can launch or join.
 
-Only add mods hosted on Modrinth with native NeoForge builds for Minecraft 1.21.1.
-Do not add CurseForge-only jars or Fabric compatibility bridges.
-The separate pack in active-suite/ also pins our own mods from their GitHub releases;
-edit only its suite.toml and see active-suite/README.md.
+The root pack is a closed list. Edit only pack/roster.toml, then run `make pack`; don't use
+packwiz add/remove/update. The 26 mods are the user's and John's choice: adding or removing
+one needs their word. [[library]] entries are only for what a listed mod requires, and no
+dependency may bring back a mod they left out. Pin exact files: our own mods from their
+GitHub releases, others from the authors' own Modrinth files, native NeoForge 1.21.1 builds
+only, no CurseForge-only jars and no Fabric compatibility bridges.
+The separate pack in active-suite/ has its own list; edit only its suite.toml and see
+active-suite/README.md.

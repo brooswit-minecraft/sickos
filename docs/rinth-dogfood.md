@@ -1,5 +1,8 @@
 # rinth dogfood: v0.2.0, the first sickos release published through rinth
 
+> **Since 0.74.0** no workflow here deploys to a server: `server-update.yml` and the other
+> server workflows named below are gone, and `tests/test_no_server_deploy.py` keeps them out.
+
 sickos v0.1.0 and v0.1.1 were published to Modrinth by `Kir-Antipov/mc-publish`, a
 third-party GitHub Action. SCHEM-6 replaced that with `rinth publish` inside
 `schematic`'s `reusable-release.yml`. **v0.2.0 is the first sickos version published

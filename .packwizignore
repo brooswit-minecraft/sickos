@@ -10,11 +10,11 @@ Makefile
 .github/
 .modrinth/
 active-suite/
+pack/
 docs/
 changelog.d/
 scripts/
 tests/
-server-config.json
 build/
 *.mrpack
 *.zip

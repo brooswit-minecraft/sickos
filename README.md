@@ -1,263 +1,71 @@
 # Sickos
 
-See [CONTRIBUTING.md](CONTRIBUTING.md) for version categories and the automated
-release process. Features advance minor; fixes advance patch.
+A lean Minecraft **1.21.1 / NeoForge** modpack for a **new world**: Brooswit's layered
+terrain, atmosphere, vehicles and Nether mods with FreeTerraForged, Create and a few
+extras. See [CONTRIBUTING.md](CONTRIBUTING.md) for version categories and the automated
+release process.
 
-## Dynamic Skateboards
+> **0.74.0 is a breaking release.** It is a different set of mods from 0.73.0. Do not
+> open an older Sickos world with it: every block and item of a removed mod would be lost.
+> Make a new instance and a new world, and keep the old instance for old worlds.
 
-Sickos 0.50.0 adds Dynamic Skateboards 0.3.0 on both client and server. Craft
-or select a skateboard in the main hand to skate, then use ollies, flips,
-grabs, manuals, geometry-derived grinds, and recover a board after a bail.
-The mod requires Sable, which is already included in the pack. Use the same
-Sickos version on both sides when playing together.
+## The mods
 
-A [Create](https://modrinth.com/mod/create)-focused Minecraft **1.21.1 / NeoForge
-21.1.250** modpack, built from the [schematic](https://github.com/brooswit-minecraft/schematic)
-template below. Pinned mods live under `mods/`; `Rediculous Ore Generation` and
-`Immersive Weathering` are intentionally omitted — neither has a 1.21.1 release.
-`Project Atmosphere` (and its library dependency, GabouLibs) is also omitted: Modrinth
-stopped indexing both as of 2026-09-10 (see `docs/unknown-files-options.md`), so the pack
-can no longer pin them without triggering the Modrinth App's "Unknown files" warning.
+26 mods, picked by John, and the 3 libraries they require. Exact versions, hashes and
+sources are in [pack/roster.toml](pack/roster.toml); the generated
+[client](pack/client-manifest.json) and [server](pack/server-manifest.json) manifests list
+what each side gets.
 
-## Dynamic Terrain and Dynamic Vehicles
+| Group | Mods |
+|---|---|
+| Layers | Layered Blocks, Layered Block Slopes, Layered Block Generation, Layered Block Vanilla Immersion, Layered Blocks Flowing Fluids Immersion |
+| World | FreeTerraForged, Nether Depths, Flowing Fluids, Dynamic Atmosphere (prerelease) |
+| Vehicles | Immersive Vehicles, Dynamic Immersive Vehicles (experimental), Sable |
+| Create | Create, Create Diesel Generators, Create Power Grid |
+| Food | Pam's HarvestCraft 2 Food Core, Crops, Trees, Food Extended |
+| Play | Dynamic Backpacks, Dynamic Despawn, Passable Foliage |
+| Client only | Distant Horizons, Xaero's Minimap, Xaero's World Map, Default Options |
+| Libraries | Architectury API (for Power Grid), Kiwi (for Passable Foliage), Balm (client only, for Default Options) |
 
-Sickos 0.42.0 pins Dynamic Terrain 0.22.1 and Dynamic Vehicles 0.17.0 (car headlights (H cycles auto, on, off), exhaust and dust through Dynamic Atmosphere, and cars wearing the ground, more when accelerating; Countered's Terrain Slabs is removed, so this release needs a new world; wheel steering range, lock and curve options in the `[wheel]` client config; steering wheel and pedal support; the Logitech G29 works out of the box, keyboard still works, see `/dvwheel`; adds a trophy truck; adds a truck that climbs a half slab; car sounds and a horn on space: engine, tires, skids and impacts; the car now rides on Sable physics with per-wheel suspension; set `useSablePhysics = false` in `dynamicvehicles-server.toml` for the old simple model) (both alpha, client and
-server). Terrain: Layered Dirt, Grass, Sand, Gravel, Stone, Cobblestone, Smooth Stone, Deepslate
-and Cobbled Deepslate in 1/16 layers (creative, Natural Blocks tab); **right-click with a pickaxe**
-to pull one sixteenth of a block, slab or grass block toward you. Newly generated terrain is
-smoothed with layered blocks (`worldgenSmoothing`, on by default; chunks that already exist keep
-their steps, so the border between old and new terrain can show a step). Erosion and cave-ins are
-**off by default**: set `erosionEnabled = true` / `caveInsEnabled = true` in
-`dynamicterrain-server.toml` and restart to try them. Vehicles: a placeholder-looking 4-wheel Car
-(creative, Tools & Utilities) that reports tire slip to Dynamic Terrain. Adding either is
-compatible with existing worlds; removing them later would delete the placed blocks and cars.
-The client and the server must run the same Sickos version.
+Sable already contains its Companion library. Our own mods come from their GitHub
+releases, the others from their authors' own Modrinth files.
 
-## Passable Foliage
+## Install
 
-Sickos adds [Passable Foliage](https://modrinth.com/mod/passable-foliage)
-9.3.2+neoforge and its required [Kiwi](https://modrinth.com/mod/kiwi) library
-15.8.7+neoforge on both client and server. Passable Foliage removes collision from
-leaf blocks and reduces fall damage when landing in leaves, so vehicles and players
-can pass through tree canopies. Short grass and tall grass already have no solid
-collision and are not changed by this pack integration. The mod controls additional
-passable blocks with its block tag; Sickos adds no tag or configuration override, so
-other foliage keeps its upstream/default behavior. Follow-on vehicle-resistance work
-must therefore treat leaves as passable rather than as a collision obstacle.
+Use a new, empty instance, with Java 21.
 
-## Dynamic Atmosphere
+- **Prism Launcher:** download `Sickos-<version>.mrpack` from the
+  [release](https://github.com/brooswit-minecraft/sickos/releases), then **Add Instance >
+  Import**.
+- **packwiz:** point
+  [packwiz-installer](https://packwiz.infra.link/tutorials/installing/packwiz-installer/)
+  at this repository's `pack.toml` for the release's tag. Use `-s server` on a dedicated
+  server; it leaves the client-only mods out.
 
-**Sickos 0.23.0 is a breaking update. Back up your world before upgrading.**
-Dust, Ender Gas, Exhaust, Void Gas and Slime atmosphere data saved by earlier
-versions is cleared when the world loads; there is no migration by design.
-The old `violence` server and client config sections reset to their defaults
-under a new `voidGas` section, so re-apply any tuning you had. The client and
-the server must run the same version; the network protocol changed. Smoke is
-lighter in this version: if you played earlier versions, your client keeps
-its old, saved `smokeOpticalDensity` setting until you open
-`config/dynamicatmosphere-client.toml` and set it to `2`, or delete that file
-to take the new default. This is a client-side visual setting only; it does
-not affect the server or world data.
+## Make a FreeTerraForged world
 
-Sickos 0.23.2 pins Dynamic Atmosphere 0.20.2-alpha.1 for client and server.
-The Vapor spawn gate is scoped to the Overworld only: natural and chunk-generation
-monster spawns in the Nether and End no longer require dense local Vapor and follow
-vanilla rules again. The Overworld rule (qualifying terrain above, or Vapor strictly
-more than half full) is unchanged, and Endermen and Ender Gas are untouched.
-Create fan transfers run independently every five seconds, without a skip roll.
-Positive RPM pulls evenly from the five non-facing neighbors before pushing forward.
-Negative RPM draws from the facing neighbor before distributing evenly to the other
-five. Intake works from an empty fan cell, and blocked output retains intake.
-Fans affect every material's 4x4x4 cells: Vapor, Smoke, Dust, Exhaust, Ender Gas,
-Void Gas, and Slime. Void Gas and Slime became fan-transportable once they moved
-onto the same 4x4x4 cell size as the rest.
-Destinations with empty space can be overfilled, causing normal pressure handling
-and possible block destruction. Fan cadence and movement counters are in status.
-Ender Gas now uses 4x4x4 cells, the same size as every other atmosphere material.
-Random full-moon Ender Gas bursts are removed, while portal and other sources remain.
-Lava now produces one tenth as much Smoke (4 units instead of 40), including
-add/remove events. Existing material is preserved.
-This minor gameplay release enables all seven independent materials: Vapor, Smoke,
-Dust, Ender Gas, Void Gas, Exhaust, and Slime. Producers and interactions include
-movement dust, explosion smoke, portal gas, crop growth, suffocation, and mob spawning.
-Smoke has twice the optical density; Void Gas and Slime have four times; Ender Gas has 40x.
-All materials share configurable 200-tick simulation and 300-tick scheduled production
-intervals, and now share the same 4x4x4 cell size. Crying Obsidian produces Ender Gas.
-Fan intake and output each share a budget of 1.0 material per absolute RPM per pass.
-A 256 RPM fan requests up to 256 units per stage per supported material, bounded by
-available material and the numeric storage ceiling, not spare capacity. Shortfalls
-redistribute and integer remainders rotate to avoid fixed-axis bias.
-The mod fixes X/Z and source-order bias in spreading.
-Smoke interaction chances are ten times their old defaults,
-capped at 100%. Gameplay and rendering settings are configurable without rebuilding.
-Pressure can break neighboring blocks with a chance proportional to the source
-cell's empty space. Liquids count as capacity, but liquids and bedrock prevent downward
-transfers. Update both sides together for protocol 10; no world reset is required.
-Peaceful Nights is removed: natural surface hostile spawning instead requires
-more than 50% Vapor fullness, without consuming material, and retains other normal
-spawn restrictions. Existing worlds and accumulated material are preserved.
-The preceding rendering optimization remains: near-volume rendering uses four
-slices instead of eight while preserving integrated opacity and skips empty geometry.
-The preceding 0.16.0 minor release added snow/ice vapor.
-Sampled surface snow and ice add 40 material without removing blocks, using the
-existing producer gate and WORLD_SURFACE heightmap.
-Each due simulation turn has a 50% chance to skip work until its next normal turn;
-the 200-tick base schedule remains. Loaded-chunk capacity caching avoids repeated
-terrain scans until air occupancy changes, and redundant sync sorting/persistence
-rewrites are removed. No world reset or accumulated-atmosphere clear is performed.
-The fluid-transport false-emission fix remains enabled.
-Biome-driven evaporation remains; existing accumulated atmosphere is not removed.
-Loaded-chunk producer passes run every 15 seconds with a 10% per-chunk gate.
-Vapor volumes use Minecraft's current fog/horizon color; Smoke is black, replacing
-local light-based grayscale and distance color blending. Loaded-chunk producers remain.
-Condensation behavior
-per due check and the persistent client visual cache are retained.
+FreeTerraForged only shapes a world that has one of its presets. Without one you get
+ordinary Minecraft terrain.
 
-**BREAKING behavior: 0.9.0 includes default-enabled destructive pressure, which
-can damage terrain and player builds without claim/protected-area support.
-Back up your world before upgrading. A downgrade does not restore broken blocks;
-restore the backup to undo terrain damage. This is a minor bump under the 0.x
-breaking-change policy. This release retains this terrain-damage risk;
-hosted runtime/client verification is left to user testing.**
+1. **Create New World**, then the **World** tab.
+2. Keep **World Type: Default** and press **Customize**.
+3. Pick a preset, press **Done** and create the world.
 
-**New water condensation also changes the world: water sources flow normally
-and can wet builds. Back up worlds before upgrading.** On each cell's scheduled
-check, fullness above 50% gives a linear chance: 0% at 50%, 5% at 75%, and a
-maximum of 10% at or above 100%. At or below 50%, no placement occurs. A successful
-roll tries one water source at a random air block in the same cell, never solids.
-Only successful placement consumes 25% of the current material, rounded down
-with a minimum of 1 unit. No air or failed placement consumes nothing. Ultrawarm
-dimensions, including the Nether, skip both placement and consumption. This uses
-the fixed 200-tick (10-second at 20 TPS) simulation cadence, subject to work budgets; it is
-not Minecraft rain. No data or world reset is required.
+FreeTerraForged 1.0.0 has no such screen on a dedicated server. Make the world once in
+singleplayer, then copy its `datapacks/freeterraforged-preset.zip` into the new server's
+`world/datapacks/` **before the first start**.
 
-Water fog, clouds, cloud-height rain emissions, and dark exposed ground feed 4x4x4-block cells. The new
-grid equalizes fullness across six face neighbors, with capacity proportional to
-vacant air blocks and opacity based on fullness. Zero-air cells block transfer;
-these coarse checks do not simulate exact airtight walls. Overfull excess seeks
-nearby capacity farther outward within bounded loaded-area searches. Confirmed
-blockage can trigger bounded pressure destruction; unknown unloaded boundaries
-and exhausted budgets leave work pending, never authorize destruction. The weakest-hardness
-eligible source-cell block breaks with drops; once source blocks are gone,
-relief proceeds outward. Each broken block adds 1 material unit. Intrinsically
-unbreakable blocks are exempt; excess that still cannot escape remains blocked
-and reported, not deleted.
+The pack turns on Nether Depths' Nether floor in the bottom 64 blocks of the Overworld
+(`config/netherdepths-overlay-server.toml`), because it is off by default. Change that file
+before you make a world; chunks that already exist keep what they have.
 
-There is no natural decay: daylight stops the dark-ground source but does not
-clear existing fog. Simulation now uses fixed 200-tick checks (10 seconds at
-20 TPS), replacing the old size-based 250-tick cadence. Producers independently
-schedule passes every 300 ticks (15 seconds at 20 TPS) across all loaded chunks.
-Each chunk has a random 10% default gate and one random X/Z column per pass.
-A bounded fair queue allows backlog, so a scheduled pass need not finish within
-15 seconds. No chunks are force-loaded. Cache/render/sync intervals are unchanged.
-Each passed rain check splits 320 units: a random integer 0..320 goes to ground,
-and the remainder to a uniformly random height between ground and Y=192.
-The total is not doubled. High-terrain clouds and dark exposed-ground sources remain.
-Sampled water now evaporates: plain water fluid blocks become air; waterlogged
-blocks retain their host with WATERLOGGED cleared. Non-water solids and unsupported
-water-containing hosts are preserved. This removes real water, including condensed
-water, and natural fluid updates may refill it. No world reset or migration is required.
-Evaporation traces contiguous water down the sampled column and targets its bottom.
-If bottom water is directly above magma, it bypasses the temperature roll and also
-targets the original surface, once if both coincide. The outer 10% chunk gate remains.
-Otherwise, scheduled water evaporation gets a second chance
-of `clamp(biome temperature / 2, 0, 1)`: temperature 0.8 gives 40%, 2 gives 100%,
-and 0 or below never evaporates. Only the scheduled producer uses this roll.
-Every successful non-transport water-to-nonwater mutation, including manual removals, emits
-`round(10 + 70 * clamp(biome downfall, 0, 1))` material units (10 dry to 80 wet).
-Downfall is a biome humidity proxy, not instantaneous rain or weather; climate
-comes from the loaded chunk's biome. Humidity is captured at removal and queued
-amounts are added without a second producer emission. Ordinary water-level
-changes, failed mutations, and chunk unloads do not trigger this source.
+---
 
-Fluid transport during vanilla/Flowing Fluids fluid ticks does not emit removal
-material. The fluid-tick scope includes Flowing Fluids 1.0.6's injected movement
-and always clears on return or exception. Direct bucket/removal, block replacement,
-and scheduled atmospheric evaporation outside transport still emit by humidity.
-This fix does not delete accumulated atmosphere or reset worlds; existing material
-and simulation backlog remain.
-
-After bounded spreading, a selected due cell with at most 10 units can move its
-entire amount into an existing, loaded cell on one of the four horizontal faces or directly below (never above), with strictly more
-material and enough free capacity for the whole amount. Equal amounts never merge.
-Prefer the largest eligible destination with deterministic ties; no new cell,
-chunk load, or pressure overflow is created. The empty source is removed and both
-changes are persisted and synchronized. Solitary or blocked cells retain material.
-
-Live cell visibility follows Minecraft's tracked chunks and effective client render
-distance, loaded chunks, and frustum, without fixed atmospheric radii or
-nearest-cell caps. Protocol 6 requires updating both client and server together;
-large snapshots complete with world identity, scope, and chunk freshness. Delta/full sync
-remain 20/200 ticks; work remains at most 128 source cells per tick. Pressure is
-still limited to four attempts per sampling interval.
-Sparse amounts save with Minecraft chunks and restore on
-reload/restart, with capacity recomputed. Unload releases the simulation mirror;
-there is no range-based deletion or global 1,024-cell cap. No world reset is
-required, but both atmospheric amounts and terrain damage persist. Update
-client and server together. Operators can use `/dynamicatmosphere status` and
-`/dynamicatmosphere demo` for runtime checks; this remains an alpha simulation.
-
-Client rendering uses three non-overlapping LOD bands. With Minecraft client
-view distance `V` expressed in blocks, render 4x4x4-block volumes below `V/2`,
-8x8x8 in `[V/2, V)`, and 16x16x16 in `[V, 2V]`. Smoke uses the same sizes
-and bands. Both stop at 2V, including cached fallback. Every LOD uses the same
-detailed slice spacing as nearby atmosphere; distant cells are still aggregated.
-Each coarser volume recursively averages eight children, including empty volumes;
-coarse parents are not drawn on top of their finer children. This reduces the
-number of volumes and slices at distance, not server simulation resolution.
-Actual performance requires user verification; no measured FPS improvement or
-runtime verification is claimed. Cache/render/sync intervals remain unchanged.
-Aligned boundary volumes can remain finer; selection is spatially bounded and
-cached in 16-block camera regions. New views use temporary coarse cached
-coverage while refining, and unloaded near chunks retain 16-block cached fog.
-Parents and detailed children never render over each other.
-Vapor uses Minecraft's current fog/horizon color from one snapshot per frame;
-Smoke is black. Mixed-material slices merge far-to-near across bounded GPU batches.
-The Vapor disk cache format is preserved; Smoke has independent client state.
-
-The client visual cache retains previously seen areas across sessions and
-adds coarse far Vapor out to twice the client view distance. It is approximate
-and can be stale, not server simulation or a way to load distant chunks. A stable
-world UUID in server SavedData separates worlds; a newly reset world gets a fresh
-UUID. No reset is required for this upgrade.
-
-Client data lives under `gameDirectory/dynamicatmosphere-cache`, keyed by hashed
-server/world/dimension/layout identity. Changed chunks are written atomically
-every 10 seconds and on disconnect. Disk limits are 64 MiB and 8,192 files;
-RAM restore is limited to 200,000 cells. Fresh server observations supersede
-cached visuals for their scope; cached visuals never restore server material.
-Local runtime tests are intentionally skipped. CI and hosted status verification
-do not replace user-run server/client visual and save/reload checks.
-
-## HarvestCraft
-
-Sickos 0.3.0 adds Pam's HarvestCraft 2 Food Core, Crops, Trees, and Food Extended
-on both client and server, using the author's NeoForge 1.21.1 Modrinth builds.
-Existing worlds are retained. Explore newly generated chunks for natural crop
-gardens and fruit trees; existing terrain is not regenerated. Clients must update
-to the same pack release as the server.
-
-The separate **Reset hosted world** workflow is destructive, manual maintenance:
-dispatch with `confirm=RESET` only when intentionally starting over. It waits for
-the shared deployment lock, selects a fresh world, restarts and verifies it,
-grants `brooswit` operator access, then deletes the previous world without backup.
-It never runs on releases. Normal updates preserve the world.
-
-Everything from here down is inherited from the template, kept intact so future
-`git merge template/main` pulls stay cheap.
-
-## Default multiplayer server
-
-Fresh installations include **Sickos** at `breezy-trident848.modrinth.gg` in
-the multiplayer list. Client-only Default Options and Balm load the bundled
-`config/defaultoptions/servers.dat` only when the player has no existing server
-list. Updates preserve player-added servers; no graphics or keybinding defaults
-are bundled.
-
-To change the default entry, edit `scripts/generate-default-servers.py`, run
-`uv run --with nbtlib scripts/generate-default-servers.py`, then `make refresh`.
-Commit the generated file and index with a `pack.toml` version bump; CI packages
-and publishes it through the normal release workflow.
+Most of what follows is inherited from the
+[schematic](https://github.com/brooswit-minecraft/schematic) template, kept so future
+`git merge template/main` pulls stay cheap. Where it mentions `server-update.yml`: Sickos
+removed that workflow on purpose, so keep it removed when you merge the template (see
+[No hosted server](#no-hosted-server)).
 
 ## Managed Modrinth listing
 
@@ -433,9 +241,7 @@ still finishes green) when it isn't configured.
 
 | Name | Kind | Used by | Purpose |
 |---|---|---|---|
-| `MODRINTH_TOKEN` | secret | `server-update.yml`, `da-auto-bump.yml`, `mod-auto-bump-poll.yml` | Auth token for updating a Modrinth-hosted server, and resolving Modrinth projects during an automated mod bump. Configured today -- rotating or revoking it stops both auto-bump mechanisms from resolving anything, surfacing as `resolution_failed`/`integrity_failure`. |
-| `MODRINTH_PROJECT_ID` | variable | `server-update.yml` | Identifies which Modrinth project the server follows |
-| `MODRINTH_SERVER_ID` | variable | `server-update.yml` | The Modrinth-hosted server to keep in sync |
+| `MODRINTH_TOKEN` | secret | `da-auto-bump.yml`, `mod-auto-bump-poll.yml` | Auth token for resolving Modrinth projects during an automated mod bump. Configured today -- rotating or revoking it stops both auto-bump mechanisms from resolving anything, surfacing as `resolution_failed`/`integrity_failure`. |
 | `SICKOS_DISPATCH_APP_ID` | variable | `da-auto-bump.yml`, `mod-auto-bump-poll.yml` | GitHub App ID used to mint the push token for an automated mod bump (DA's own dispatch, or the generalized poll). Not set today. |
 | `SICKOS_DISPATCH_APP_PRIVATE_KEY` | secret | `da-auto-bump.yml`, `mod-auto-bump-poll.yml` | Private key for the App above. Not set today. |
 | `SICKOS_DISPATCH_TOKEN` | secret | `da-auto-bump.yml`, `mod-auto-bump-poll.yml` | Fine-grained PAT fallback push credential, used only if the App pair above is not configured. Not set today. |
@@ -656,110 +462,14 @@ makes AT MOST ONE real bump commit, then stops -- see
 point is still reported in the run's summary; pins after it are picked
 up by the next scheduled run, not reported as any kind of failure.
 
-## Deploying to a Modrinth Server
+## No hosted server
 
-`.github/workflows/server-update.yml` runs after the Release workflow succeeds, or on demand
-via `workflow_dispatch` (with an optional `version` input; it otherwise falls back to
-the `version` field in `pack.toml`). Publishing to Modrinth happens on release (see
-[Releasing](#releasing) above); a [Modrinth-hosted server](https://modrinth.com/servers)
-follows the published project automatically — this workflow re-points it at the
-newly-published version and restarts it.
-
-One-time setup:
-
-1. Buy a Modrinth Server.
-2. Install the pack on it once from your Modrinth project, so its upstream points at
-   your project.
-3. Find the server's id: it's the UUID in the dashboard URL
-   `modrinth.com/hosting/manage/<server_id>`. It's also returned as `server_id` by
-   `rinth servers list` (or `GET https://archon.modrinth.com/modrinth/v0/servers`).
-4. Set the `MODRINTH_SERVER_ID` and `MODRINTH_PROJECT_ID` repo variables (and
-   `MODRINTH_TOKEN`, if you haven't already set it for publishing).
-
-This **skips cleanly** (the workflow still finishes green) when `MODRINTH_SERVER_ID` /
-`MODRINTH_TOKEN` aren't configured, so this works out of the box on a fresh clone — you
-opt in by adding the variable/secret above whenever you're ready. Once configured,
-`MODRINTH_PROJECT_ID` is required too — the workflow fails loudly rather than skipping
-if it's missing. The workflow re-points and restarts the server via the
-[`rinth`](https://github.com/brooswit-minecraft/rinth) CLI, invoked at a pinned version
-through `bunx`, so nothing needs installing in your repo.
-
-### Live server tuning
-
-Repository-owned settings in `server-config.json` are synchronized by
-`.github/workflows/server-tuning.yml` whenever that file (or the sync script/tests)
-changes, after the "Server update" workflow completes (so a Dynamic Atmosphere
-version bump re-applies automatically — see below), or on manual dispatch. The
-workflow reads `level-name` from the hosted `server.properties`, then resolves
-which Dynamic Atmosphere config file this sync treats as authoritative for that
-world — a persisted-file precedence rule, not by itself a claim about what the
-running server has loaded into memory right now (see the reload caveat below).
-DA's server config is a NeoForge `ModConfig.Type.SERVER` file, which NeoForge
-loads from `<level-name>/serverconfig/dynamicatmosphere-server.toml` in
-preference to the global `config/dynamicatmosphere-server.toml` copy on a
-startup where that per-world override already exists — not the other way
-around, and not an either-or "modern vs. legacy" choice. This sync follows the
-same rule: the per-world file wins whenever it exists on disk, even as a bare,
-not-yet-populated `configVersion`-only stub (DA writes exactly that the first
-time a world loads), and the global file is used only for a world that has
-never had a per-world override created. It updates only the listed fields
-through strict-host-key SFTP and verifies the atomic upload and the SFTP
-readback. It uses the same `SERVER_SFTP_*` repository variables and secrets as
-the SFTP deployment route (`reset-world.yml`) and shares that route's
-concurrency lock.
-
-**Persistence versus same-session reload.** The sync workflow never restarts
-Minecraft, and NeoForge does reload a SERVER-type config it already has open
-when the file underneath it changes. But if a per-world override is created
-or changes to exist for the first time *during* the current server session —
-e.g. right after a world reset, before DA has ever written anything there in
-this run — whether the already-running process is watching that new path at
-all in this same session is NOT verified by a successful sync. A successful
-run proves the file was written and reads back correctly; it does not by
-itself prove the live process applied it without a restart. Treat that case
-as unverified until confirmed by other means (log evidence, or observing the
-behavior change in-game) or until the next coordinated restart while the
-server is empty naturally re-reads it from a clean startup.
-
-`server-config.json` must define every field in the sync script's `ALLOWED` map
-exactly once — a config missing one, or naming a field outside that map, is refused
-rather than partially applied. The allow-list currently covers:
-
-- `runtime.simulationSkipChance` (default 0.75) — applies to every atmospheric
-  material.
-- `runtime.simulationIntervalTicks` (default 200) and `runtime.producerIntervalTicks`
-  (default 300) — the main simulation/production cadence; lower is faster.
-- `vapor.rainCloudHeight` (default 192) and `heavyGas.dissipationFactor` (default 3) —
-  shared by Void Gas, Ender Gas and Slime's own dissipation.
-- Per-material emission amounts under `obsidianPowder.*`, `voidGas.*`, `dust.*`,
-  `exhaust.*` and `slime.*` (e.g. `obsidianPowder.portalBlockEmission`, default 100,
-  zero disables it).
-- `integrations.createFanTransportPerRpm` (default 1.0), `integrations.createFanIntervalTicks`
-  (100 ticks, five seconds) and `integrations.maxFanChunksPerTick` (32) — the
-  independent Create fan pass; it never uses the ordinary simulation skip setting.
-
-Ranges, types and defaults are taken from Dynamic Atmosphere's own `ModConfigSpec`
-(`DynamicAtmosphereServerConfig.java`) at the version pinned in
-`mods/dynamic-atmosphere.pw.toml` — re-verify against that source, not against this
-list, on a DA bump that changes these fields' bounds.
-
-**Client-side values are out of reach on purpose.** Settings like
-`smokeOpticalDensity` or reach live in `config/dynamicatmosphere-client.toml` on each
-player's own machine, not on the server. A server-side sync structurally cannot
-reach them — that's not a gap in the allow-list, it's a different file on a
-different computer.
-
-**Re-applying after a DA version bump.** DA's rename-aside config versioning
-renames the live toml aside and regenerates it at defaults when its internal
-`configVersion` no longer matches, discarding every key this sync manages. Because
-the sync is chained to run after "Server update" completes (not on a path trigger
-for `mods/dynamic-atmosphere.pw.toml`, which would race ahead of the actual deploy —
-see the comment in `server-tuning.yml`), a DA bump's regeneration gets patched back
-to the repository's tuning on the very next run. The sync already reads the live
-config back before patching; when a field is found sitting at DA's default instead
-of the value this repository last wrote, that's the regeneration signature, and the
-run surfaces it (a `::warning::` and a job-summary section) instead of silently
-re-patching over the evidence.
+Nothing in this repository deploys to, restarts, configures or resets a server. The
+workflows that once did (server update, tuning, world reset, save-on, demo car) were
+removed with 0.74.0, because that pack must never land on an older world.
+`tests/test_no_server_deploy.py` runs in CI and fails if a workflow gets a server secret, a
+server tool or an unlisted shared workflow back. A server owner installs a release by hand,
+with a new world.
 
 ## Active Mod Suite
 
@@ -769,25 +479,19 @@ Prism Launcher and packwiz. It is not part of the Sickos pack or its releases.
 
 ## Working on the pack
 
-World resets are separate from releases. The manual `Reset world` workflow requires
-the exact current world directory and a new, nonexistent `world-`-prefixed directory.
-It requires an empty server, saves, selects a fresh survival world, restarts, verifies
-the new world was created, then deletes the old world. This deliberately deletes old
-builds, inventories, and progression; normal deployments never invoke it.
+The mods are listed once, by hand, in [`pack/roster.toml`](pack/roster.toml). Edit it, then:
 
 ```sh
-packwiz modrinth add <slug>     # e.g. packwiz modrinth add jei
-packwiz remove <name>           # e.g. packwiz remove jei
+make pack        # rewrites mods/, both manifests, index.toml and pack.toml's index hash
+make pack-check  # fails if anything committed differs from the roster (offline)
+make pack-verify # compares every pin with its official source, the ids and dependencies
+                 # inside the jars, and the exported .mrpack
 ```
 
-Both commands update `index.toml` for you. Commit the resulting `mods/<name>.pw.toml`
-along with the changed `index.toml` and `pack.toml` (`packwiz refresh` writes the new
-index hash into `pack.toml`'s `[index]` block) — **CI fails if the index does not
-match what is on disk.**
-
-packwiz also has `packwiz curseforge add` and `packwiz url add` if a mod is not on
-Modrinth. Note that `packwiz modrinth export` restricts downloads to domains Modrinth
-allows, so URL-sourced mods may not be exportable.
+Do not use `packwiz add`, `remove` or `update` here: the checks refuse a mod that is not on
+the roster. The pins have no `[update]` table, so the automatic updaters below can't move
+them. CI also installs the pack with packwiz and Prism Launcher and starts a fresh
+FreeTerraForged world on a throwaway server (`.github/workflows/sickos-pack.yml`).
 
 ```sh
 make check     # fails if the committed index.toml is stale
@@ -810,13 +514,15 @@ make tools     # installs the pinned packwiz into ./bin (needs Go)
 ### What is in the repo
 
 ```
-pack.toml                           pack metadata — name, version, Minecraft and Forge versions
+pack.toml                           pack metadata — name, version, Minecraft and NeoForge versions
 index.toml                          generated file list with hashes; do not edit by hand
-mods/                                one *.pw.toml file per mod, pinning a version and its hash — empty by default
+mods/                                generated: one *.pw.toml file per mod, pinning a file and its hash
+pack/roster.toml                    the hand-edited list of mods; the manifests beside it are generated
+config/                             the pack's own settings
 .packwizignore                      repo files (docs, CI, Makefile) kept out of the pack
 .github/workflows/ci.yml            validates the index and builds the .mrpack on every push
 .github/workflows/release.yml       cuts a release (see Releasing above)
-.github/workflows/server-update.yml keeps a Modrinth-hosted server in sync (see Deploying to a Modrinth Server above)
+.github/workflows/sickos-pack.yml   checks the pins, real installs and a fresh world
 .github/workflows/tag-v1.yml        template-only (see Template-only files above)
 Makefile                            the build entry point, shared by humans and CI
 ```
@@ -834,7 +540,3 @@ pack, and uploads the resulting `.mrpack` as a workflow artifact.
 
 - No releases? Delete `.github/workflows/release.yml` and the [Releasing](#releasing)
   section above.
-- No server to keep in sync? Delete `.github/workflows/server-update.yml`, the
-  [Deploying to a Modrinth Server](#deploying-to-a-modrinth-server) section, and the
-  `MODRINTH_SERVER_ID` row in the [secrets & variables](#secrets--variables) table
-  above.

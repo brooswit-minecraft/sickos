@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
 """Fail closed when Sickos' exported and server NeoForge pins diverge.
 
-The historical failure was invisible to a source-only packwiz refresh: Quark's
-metadata required NeoForge 21.1.252 while both the published mrpack and server
-received 21.1.250.  This verifier checks the exported artifact, Quark's actual
-metadata, and the files created by the official NeoForge server installer.
+The historical failure was invisible to a source-only packwiz refresh: a mod's
+metadata required a newer NeoForge than the published mrpack and server
+received.  This verifier checks the exported artifact, the actual metadata of
+the mod with the highest floor (Dynamic Immersive Vehicles, 21.1.265), and the
+files created by the official NeoForge server installer.
 """
 
 from __future__ import annotations
@@ -42,23 +43,23 @@ def download(url: str, destination: Path) -> None:
         shutil.copyfileobj(response, out)
 
 
-def quark_requirement(quark_jar: Path) -> str:
-    with zipfile.ZipFile(quark_jar) as archive:
+def neoforge_requirement(mod_jar: Path) -> str:
+    with zipfile.ZipFile(mod_jar) as archive:
         metadata = archive.read("META-INF/neoforge.mods.toml").decode("utf-8")
     match = re.search(
         r'modId\s*=\s*"neoforge".*?versionRange\s*=\s*"([^"]+)"',
         metadata,
         flags=re.DOTALL,
     )
-    require(match is not None, "Quark metadata has no NeoForge dependency range")
+    require(match is not None, "the mod's metadata has no NeoForge dependency range")
     return match.group(1)
 
 
 def range_allows(requirement: str, version: str) -> bool:
-    # Quark 4.1-487 declares the conventional inclusive lower-bound form
-    # [21.1.252,).  Refuse any unrecognised form rather than guessing.
+    # Dynamic Immersive Vehicles declares the conventional inclusive
+    # lower-bound form [21.1.265,).  Refuse any unrecognised form rather than guessing.
     match = re.fullmatch(r"\[\s*(\d+(?:\.\d+)+)\s*,\s*\)", requirement)
-    require(match is not None, f"unsupported Quark NeoForge range {requirement!r}")
+    require(match is not None, f"unsupported NeoForge range {requirement!r}")
     return version_tuple(version) >= version_tuple(match.group(1))
 
 
@@ -105,18 +106,18 @@ def main() -> int:
 
     with tempfile.TemporaryDirectory(prefix="sickos-neoforge-") as temporary:
         temporary_path = Path(temporary)
-        quark_jar = temporary_path / "quark.jar"
-        with (ROOT / "mods/quark.pw.toml").open("rb") as quark_file:
-            quark = tomllib.load(quark_file)
-        download(quark["download"]["url"], quark_jar)
-        requirement = quark_requirement(quark_jar)
+        mod_jar = temporary_path / "mod.jar"
+        with (ROOT / "mods/dynamic-immersive-vehicles.pw.toml").open("rb") as pin_file:
+            pin = tomllib.load(pin_file)
+        download(pin["download"]["url"], mod_jar)
+        requirement = neoforge_requirement(mod_jar)
         require(
             range_allows(requirement, expected_pin),
-            f"Quark requires NeoForge {requirement}, but candidate pins {expected_pin}",
+            f"Dynamic Immersive Vehicles requires NeoForge {requirement}, but candidate pins {expected_pin}",
         )
         materialize_server(expected_pin, temporary_path)
 
-    print(f"OK: mrpack and materialized server pin NeoForge {expected_pin}; Quark allows {requirement}.")
+    print(f"OK: mrpack and materialized server pin NeoForge {expected_pin}; Dynamic Immersive Vehicles allows {requirement}.")
     return 0
 
 

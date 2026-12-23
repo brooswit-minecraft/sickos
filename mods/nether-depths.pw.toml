@@ -1,0 +1,8 @@
+name = "Nether Depths"
+filename = "netherdepths-0.5.0.jar"
+side = "both"
+
+[download]
+url = "https://github.com/brooswit-minecraft/nether-depths/releases/download/v0.5.0/netherdepths-0.5.0.jar"
+hash-format = "sha256"
+hash = "c8a4c2250662373022e308c245dc60832b999e4da46bb8ea2accd13ce03af889"

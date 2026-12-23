@@ -1,0 +1,156 @@
+name: Sickos Pack
+
+# Checks the root pack: the roster, every pin against its official source, and
+# real installs with packwiz and Prism Launcher, then a fresh world on a
+# throwaway server inside the job. Read-only: it has no secrets, creates no
+# release, uploads no jars and can't reach a hosted server.
+
+on:
+  pull_request:
+    paths: &paths
+      - pack.toml
+      - index.toml
+      - mods/**
+      - config/**
+      - pack/**
+      - scripts/sickos_pack.py
+      - scripts/prove_sickos_world.py
+      - scripts/prove_sickos_install.py
+      - scripts/prove_active_suite_install.py
+      - scripts/active_suite.py
+      - scripts/dependency_closure_check.py
+      - tests/test_sickos_pack.py
+      - tests/fixtures/preset-writer/**
+      - .github/workflows/sickos-pack.yml
+      - .packwizignore
+      - Makefile
+  push:
+    branches: [main]
+    paths: *paths
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: sickos-pack-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  pins:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-go@v5
+        with:
+          go-version: stable
+      - name: The committed pack is exactly the roster
+        run: make pack-check
+      - name: Lint this workflow
+        run: |
+          go install github.com/rhysd/actionlint/cmd/actionlint@v1.7.12
+          "$(go env GOPATH)/bin/actionlint" .github/workflows/sickos-pack.yml
+      - name: Every pin, jar and dependency, and the Prism import file
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          make tools
+          make check pack-verify PACKWIZ="$PWD/bin/packwiz"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sickos-prism-import
+          path: build/Sickos-*.mrpack
+          if-no-files-found: error
+      - name: Nothing excluded, and the checks notice mistakes
+        run: python3 -m unittest discover -s tests -p 'test_sickos_pack.py'
+
+  fresh-world:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Fetch the pinned official packwiz installer
+        run: &packwiz-installer |
+          mkdir -p build/tools
+          curl -fsSL --retry 3 -o build/tools/bootstrap.jar \
+            https://github.com/packwiz/packwiz-installer-bootstrap/releases/download/v0.0.3/packwiz-installer-bootstrap.jar
+          curl -fsSL --retry 3 -o build/tools/installer.jar \
+            https://github.com/packwiz/packwiz-installer/releases/download/v0.5.14/packwiz-installer.jar
+          sha256sum -c <<'SUMS'
+          a8fbb24dc604278e97f4688e82d3d91a318b98efc08d5dbfcbcbcab6443d116c  build/tools/bootstrap.jar
+          c9f646908d340d84773948a9a7d98bc1dae250d35e1016dc6e2b8459760b5598  build/tools/installer.jar
+          SUMS
+      - name: Install the server side and prove a fresh world
+        run: |
+          python3 scripts/prove_sickos_world.py --work build/fresh-world \
+            --bootstrap build/tools/bootstrap.jar --installer build/tools/installer.jar
+      - name: Keep the server logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: sickos-fresh-world-logs
+          path: build/fresh-world/logs
+          if-no-files-found: ignore
+
+  client-install:
+    needs: pins
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Fetch the pinned official packwiz installer
+        run: *packwiz-installer
+      - name: Install the client with packwiz
+        run: |
+          python3 scripts/prove_sickos_install.py packwiz \
+            --bootstrap build/tools/bootstrap.jar --installer build/tools/installer.jar
+      - uses: actions/download-artifact@v4
+        with:
+          name: sickos-prism-import
+          path: build
+      - name: Fetch the pinned official Prism Launcher and a virtual screen
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq xvfb xdotool imagemagick libgl1 libegl1 libopengl0 \
+            libxkbcommon-x11-0 libxcb-cursor0 libxcb-icccm4 libxcb-image0 libxcb-keysyms1 \
+            libxcb-randr0 libxcb-render-util0 libxcb-shape0 libxcb-xinerama0
+          mkdir -p build/prism
+          curl -fsSL --retry 3 -o build/prism.tar.gz \
+            https://github.com/PrismLauncher/PrismLauncher/releases/download/12.0.0/PrismLauncher-Linux-Qt6-Portable-12.0.0.tar.gz
+          echo "2a3e849fa41c1b19721c13d8b9a4058eb883ba75bcd8986982811fbb5b4390bb  build/prism.tar.gz" | sha256sum -c
+          tar -xzf build/prism.tar.gz -C build/prism
+      - name: Import the pack into Prism
+        run: |
+          xvfb-run -a -s "-screen 0 1280x900x24" python3 scripts/prove_sickos_install.py prism \
+            --prism build/prism --mrpack build/Sickos-*.mrpack --pictures build/prism-pictures
+      - name: Keep the screen pictures
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: sickos-prism-pictures
+          path: build/prism-pictures
+          if-no-files-found: ignore

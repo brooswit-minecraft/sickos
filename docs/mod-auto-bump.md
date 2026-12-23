@@ -1,5 +1,9 @@
 # Generalized mod auto-bump (MINECRAFT-362)
 
+> **Since 0.74.0** no workflow here deploys to a server: `server-update.yml` and the other
+> server workflows named below are gone, and `tests/test_no_server_deploy.py` keeps them out. The root pack's pins
+> have had no `[update]` table since then either, so the updaters follow none of them.
+
 Status and design for "any managed mod's verified release should update
 Sickos and cut a release," generalizing `docs/da-auto-bump.md`'s
 Dynamic-Atmosphere-only engine to every Modrinth-tracked pin. This

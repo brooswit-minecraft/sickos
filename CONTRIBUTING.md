@@ -42,10 +42,10 @@ this policy to future releases; do not republish or renumber existing artifacts.
 
 1. Classify the change and explain the selected bump in the commit or PR. For
    breaking changes, include the migration plan and backup/rollback implications.
-2. Update `pack.toml` once per release, pin compatible mods, and verify client/server
-   side metadata for every dependency.
-3. Run `make refresh`, stage the intended pack changes, then `make check` and
-   `make build`. Inspect the exported `.mrpack` for the required files and sides.
+2. Update `pack.toml` once per release and edit `pack/roster.toml`, the only
+   hand-edited list of mods.
+3. Run `make pack`, commit what it changed, then `make pack-check` and
+   `make pack-verify`, which also checks the exported `.mrpack`.
 4. Push the reviewed change to `main`. CI creates the GitHub release and
    confirms it by reading it back. GitHub is the only release channel; nothing is
    published to Modrinth. Do not create releases manually.
@@ -74,15 +74,13 @@ this policy to future releases; do not republish or renumber existing artifacts.
    merge commit" and "Squash and merge," not for "Rebase and merge" unless
    placed in that rebase's last commit. See `docs/release-policy.md` for
    the full contract.
-   To publish without automatically deploying hosting, put `Release-Only: true`
-   in the final git-trailer paragraph of the commit landing on `main`. GitHub
-   publication still runs normally; Server update checks the originating
-   release commit and skips its hosting job. This applies only to that release,
-   preserves normal deployment for other releases, and does not prevent a later
-   explicitly authorized Server update dispatch. Invalid values fail closed.
+   A release never reaches a server: no workflow in this repository deploys to,
+   restarts or resets one, and `tests/test_no_server_deploy.py` keeps it that way.
+   Older commits may carry `Release-Only: true` or other server trailers; they
+   have nothing left to control.
 
-5. Verify release and deployment results, including restart and health. Distinguish
-   a successful server start from an actual client launch/join test in reporting.
+5. Verify the release. Distinguish a successful server start from an actual client
+   launch/join test in reporting.
 
 The current workflow reads the version from `pack.toml`; it does not infer the
 semantic category from commit messages. Contributors and agents select the bump.
