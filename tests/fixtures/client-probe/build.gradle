@@ -21,3 +21,8 @@ neoForge {
         sickostestclient { sourceSet(sourceSets.main) }
     }
 }
+
+// TEMPORARY: the driving probe reads Immersive Vehicles' own state.
+dependencies {
+    compileOnly fileTree(dir: "${findProperty('gameDir')}/mods", include: '*.jar')
+}

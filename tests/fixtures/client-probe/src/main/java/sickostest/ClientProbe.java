@@ -23,6 +23,8 @@ public final class ClientProbe {
     private int ticks;
     private int openTicks;
     private int closed;
+    private final DriveProbe drive = "true".equals(System.getenv("SICKOS_DRIVE")) ? new DriveProbe() : null;
+    private boolean reported;
 
     public ClientProbe() {
         NeoForge.EVENT_BUS.addListener(this::tick);
@@ -48,6 +50,12 @@ public final class ClientProbe {
         } else {
             openTicks = 0;
         }
+        if (reported) {
+            if (game.player != null && drive.tick(game)) {
+                game.stop();
+            }
+            return;
+        }
         if (game.level == null || game.player == null || game.levelRenderer.countRenderedSections() < 20) {
             return;
         }
@@ -55,7 +63,11 @@ public final class ClientProbe {
             Screenshot.grab(game.gameDirectory, "sickos-client.png", game.getMainRenderTarget(), message -> { });
         } else if (ticks == TICKS_WITH_TERRAIN + 40) {
             report(game);
-            game.stop();
+            System.out.println("SICKOS REPORT written");
+            reported = drive != null;
+            if (!reported) {
+                game.stop();
+            }
         }
     }
 

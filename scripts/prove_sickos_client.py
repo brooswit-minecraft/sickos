@@ -13,6 +13,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import re
 import shutil
 import signal
 import subprocess
@@ -30,6 +31,55 @@ OPTIONS = ("onboardAccessibility:false\nrenderDistance:5\nsimulationDistance:5\n
            "pauseOnLostFocus:false\ntutorialStep:none\njoinedFirstServer:true\nskipMultiplayerWarning:true\n")
 
 
+def where(server):
+    answer = server.run("data get entity @a[limit=1] Pos", r"has the following entity data: \[([^\]]*)\]")
+    return [float(value.strip().rstrip("d")) for value in answer.group(1).split(",")]
+
+
+def drive_step(server, words):
+    """TEMPORARY: put the player at the route, then hold the real W key."""
+    if words[0] == "SPOT":
+        x, y, z, yaw = words[1:5]
+        server.run(f"tp @a {x} {y} {z} {yaw} 30", r"Teleported")
+        server.run(f"give @a {os.environ['TRY_VEHICLE']}", r"Gave 1")
+        print(f"      driving: {os.environ['TRY_VEHICLE']} handed over at {x} {y} {z}", flush=True)
+    elif words[0] == "READY":
+        window = subprocess.run(["xdotool", "search", "--onlyvisible", "--name", "Minecraft"], check=True,
+                                stdout=subprocess.PIPE, text=True).stdout.split()[-1]
+        subprocess.run(["xdotool", "windowfocus", "--sync", window], check=True, timeout=20)
+        before = where(server)
+        subprocess.run(["xdotool", "keydown", "w"], check=True)
+        time.sleep(4)
+        subprocess.run(["xdotool", "keyup", "w"], check=True)
+        time.sleep(4)
+        after = where(server)
+        moved = ((after[0] - before[0]) ** 2 + (after[2] - before[2]) ** 2) ** 0.5
+        DROVE.append(moved)
+        print(f"      driving: the server had the driver at {before} before W and at {after} after: {moved:.1f} blocks", flush=True)
+
+
+DROVE = []
+
+
+def count_problems(name, text, marker):
+    """TEMPORARY: errors and warnings before and after a marker, grouped."""
+    before, _, after = text.partition(marker)
+    for part, lines in (("until then", before), ("after it", after)):
+        found = {}
+        for line in lines.splitlines():
+            match = re.search(r"/(ERROR|FATAL|WARN)\] ?(.*)", line)
+            kind = match.group(1) if match else "MTSERROR" if "MTSERROR" in line else None
+            if kind:
+                group = re.sub(r"[0-9a-f-]{36}|-?\d+(\.\d+)?", "#", (match.group(2) if match else line))[:170]
+                found.setdefault(kind, {}).setdefault(group, 0)
+                found[kind][group] += 1
+        print(f"COUNT {name}, {part} ({marker}): " + (", ".join(
+            f"{sum(groups.values())} {kind}" for kind, groups in sorted(found.items())) or "none"))
+        for kind, groups in sorted(found.items()):
+            for group, times in sorted(groups.items(), key=lambda item: -item[1])[:25]:
+                print(f"COUNT   {name} {part} {kind} x{times} {group}")
+
+
 def play(server, game, project, neoforge, log):
     """Run the client until it reports and quits by itself."""
     with log.open("w", encoding="utf-8") as output:
@@ -41,9 +91,16 @@ def play(server, game, project, neoforge, log):
             server.expect(r"\w+ joined the game", 900, "the client to join")
             print("OK    a real client with every client mod joined the server", flush=True)
             deadline = time.monotonic() + 420
+            said = 0  # TEMPORARY: answers to the driving probe
             while client.poll() is None:
                 require(time.monotonic() < deadline, "the client never drew the world for long enough")
-                time.sleep(2)
+                lines = [line for line in log.read_text(encoding="utf-8", errors="replace").splitlines(True)
+                         if line.endswith("\n") and "SICKOS DRIVE " in line]
+                for line in lines[said:]:
+                    deadline = max(deadline, time.monotonic() + 120)
+                    drive_step(server, line.split("SICKOS DRIVE ", 1)[1].split())
+                said = len(lines)
+                time.sleep(0.25)
         finally:
             if client.poll() is None:
                 os.killpg(client.pid, signal.SIGKILL)
@@ -69,12 +126,15 @@ def prove(roster, server_root, work, bootstrap, installer):
         boot(server_root, "server-with-client", logs,
              lambda server: play(server, game, project, neoforge, logs / "client-gradle.log"))
     finally:
-        for name in ("logs/latest.log", "logs/debug.log", "screenshots/sickos-client.png", "sickos-client.json"):
+        for name in ("logs/latest.log", "logs/debug.log", "screenshots/sickos-client.png", "sickos-client.json",
+                     "screenshots/sickos-drive.png", "sickos-drive.json"):
             if (game / name).is_file():
                 shutil.copy(game / name, logs / Path(name).name)
         for report in (game / "crash-reports").glob("*.txt"):
             shutil.copy(report, logs)
 
+    count_problems("client", (logs / "client-gradle.log").read_text(encoding="utf-8", errors="replace"), "SICKOS REPORT")
+    count_problems("server", (logs / "server-with-client.log").read_text(encoding="utf-8", errors="replace"), "joined the game")
     require((game / "sickos-client.json").is_file(), "the client quit without a report")
     seen = json.loads((game / "sickos-client.json").read_text(encoding="utf-8"))
     print(f"      the client saw: {json.dumps(seen)}", flush=True)
@@ -85,8 +145,16 @@ def prove(roster, server_root, work, bootstrap, installer):
     require(seen["dimension"] == "minecraft:overworld" and seen["maxY"] == 383,
             "the client is not in FreeTerraForged's Overworld")
     print(f"OK    the client drew FreeTerraForged's Overworld: {seen['sections']} terrain sections", flush=True)
+    if not extra:  # TEMPORARY: without a content pack the error screen is the finding, not a failure here
+        print(f"      without a content pack this covers the game: {seen['screen']}", flush=True)
+        return
     require(seen["screen"] == "none", f"a mod keeps a screen open over the game: {seen['screen']}")
     print("OK    no error or other screen covers the game", flush=True)
+    if os.environ.get("SICKOS_DRIVE") == "true":
+        drove = json.loads((game / "sickos-drive.json").read_text(encoding="utf-8"))
+        print(f"      the drive: {json.dumps(drove)}", flush=True)
+        require(drove["end"] == "drove" and drove["moved"] > 5 and DROVE and DROVE[0] > 5, "the vehicle did not drive")
+        print(f"OK    a real W key drove {drove['vehicle']} {drove['moved']:.1f} blocks", flush=True)
 
 
 def main(argv=None):

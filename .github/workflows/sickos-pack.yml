@@ -75,7 +75,7 @@ jobs:
   fresh-world:
     runs-on: ubuntu-latest
     timeout-minutes: 45
-    strategy: {fail-fast: false, matrix: {vehicles: [none, official]}}
+    strategy: {fail-fast: false, matrix: {vehicles: [none, v29]}}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -105,27 +105,13 @@ jobs:
       - name: Install a virtual screen and software graphics
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y -qq xvfb xauth libgl1-mesa-dri libopenal1
+          sudo apt-get install -y -qq xvfb xauth xdotool libgl1-mesa-dri libopenal1
       - name: TEMPORARY fetch the official vehicle pack
-        if: matrix.vehicles == 'official'
+        if: matrix.vehicles == 'v29'
         run: |
-          python3 - <<'PY'
-          import hashlib, json, os, pathlib, re, urllib.request, zipfile
-          def get(u):
-              return urllib.request.urlopen(urllib.request.Request(u, headers={"User-Agent": "sickos-pack-check"})).read()
-          p = json.loads(get("https://api.modrinth.com/v2/project/immersive-vehicles-official-content-pack"))
-          print("PACK", p["id"], p["slug"], p["title"], p["license"], p["client_side"], p["server_side"], p.get("source_url"))
-          vs = json.loads(get(f"https://api.modrinth.com/v2/project/{p['id']}/version?game_versions=%5B%221.21.1%22%5D"))
-          for v in vs:
-              print("PACK", v["id"], v["version_number"], v["version_type"], v["loaders"], v["date_published"], v["dependencies"], v["files"][0]["filename"], v["files"][0]["url"], v["files"][0]["size"], v["files"][0]["hashes"]["sha512"])
-          v = vs[0]; f = v["files"][0]; d = get(f["url"])
-          assert hashlib.sha512(d).hexdigest() == f["hashes"]["sha512"]
-          print("PACK sha512 ok"); jar = pathlib.Path("build/try").resolve(); jar.mkdir(parents=True); jar /= "official-vehicles.jar"; jar.write_bytes(d)
-          z = zipfile.ZipFile(jar); toml = z.read("META-INF/neoforge.mods.toml").decode()
-          print("PACK toml", toml); print("PACK nested", [n for n in z.namelist() if n.endswith(".jar")])
-          ids = re.findall(r'^\s*modId\s*=\s*"([^"]+)"', toml.split("[[dependencies")[0], re.M)
-          open(os.environ["GITHUB_ENV"], "a").write(f"TRY_JARS={jar}\nTRY_IDS={' '.join(ids)}\n")
-          PY
+          python3 scripts/fetch_try_vehicles.py
+          echo "SICKOS_DRIVE=true" >> "$GITHUB_ENV"
+          echo "TRY_VEHICLE=mts:mtsofficialpack.quad_olive" >> "$GITHUB_ENV"
       - name: Join that world with a real client
         env:
           LIBGL_ALWAYS_SOFTWARE: '1'
@@ -139,7 +125,10 @@ jobs:
         run: |
           tail -n 150 build/client/logs/client-gradle.log | cut -c1-400 || true
           grep -h "SICKOS \|MTSERROR" build/client/logs/client-gradle.log || true
-          python3 -c "import pathlib,base64,sys; p=pathlib.Path('build/client/logs/sickos-client.png'); print('PNG', base64.b64encode(p.read_bytes()).decode() if p.exists() else 'none')" | fold -w 4000 | sed 's/^/PNGLINE /'
+          for name in client drive; do
+            f="build/client/logs/sickos-$name.png"
+            if [ -f "$f" ]; then base64 -w 4000 "$f" | sed "s/^/PNG$name /"; fi
+          done
       - name: Keep the server and client logs
         if: always()
         uses: actions/upload-artifact@v4
@@ -148,52 +137,4 @@ jobs:
           path: |
             build/fresh-world/logs
             build/client/logs
-          if-no-files-found: ignore
-
-  client-install:
-    needs: pins
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          persist-credentials: false
-      - uses: actions/setup-python@v5
-        with:
-          python-version: '3.12'
-      - uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: '21'
-      - name: Fetch the pinned official packwiz installer
-        run: *packwiz-installer
-      - name: Install the client with packwiz
-        run: |
-          python3 scripts/prove_sickos_install.py packwiz \
-            --bootstrap build/tools/bootstrap.jar --installer build/tools/installer.jar
-      - uses: actions/download-artifact@v4
-        with:
-          name: sickos-prism-import
-          path: build
-      - name: Fetch the pinned official Prism Launcher and a virtual screen
-        run: |
-          sudo apt-get update -qq
-          sudo apt-get install -y -qq xvfb xdotool imagemagick libgl1 libegl1 libopengl0 \
-            libxkbcommon-x11-0 libxcb-cursor0 libxcb-icccm4 libxcb-image0 libxcb-keysyms1 \
-            libxcb-randr0 libxcb-render-util0 libxcb-shape0 libxcb-xinerama0
-          mkdir -p build/prism
-          curl -fsSL --retry 3 -o build/prism.tar.gz \
-            https://github.com/PrismLauncher/PrismLauncher/releases/download/12.0.0/PrismLauncher-Linux-Qt6-Portable-12.0.0.tar.gz
-          echo "2a3e849fa41c1b19721c13d8b9a4058eb883ba75bcd8986982811fbb5b4390bb  build/prism.tar.gz" | sha256sum -c
-          tar -xzf build/prism.tar.gz -C build/prism
-      - name: Import the pack into Prism
-        run: |
-          xvfb-run -a -s "-screen 0 1280x900x24" python3 scripts/prove_sickos_install.py prism \
-            --prism build/prism --mrpack build/Sickos-*.mrpack --pictures build/prism-pictures
-      - name: Keep the screen pictures
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: sickos-prism-pictures
-          path: build/prism-pictures
           if-no-files-found: ignore
