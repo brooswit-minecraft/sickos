@@ -26,7 +26,6 @@ ALLOWED_SECRETS = {
     "da-auto-bump.yml": AUTO_BUMP | {"GITHUB_TOKEN"},
     "mod-auto-bump-poll.yml": AUTO_BUMP,
     "rinth-dogfood.yml": {"MODRINTH_TOKEN"},
-    "rinth-icon.yml": {"MODRINTH_TOKEN"},
     "rinth-listing.yml": {"MODRINTH_TOKEN"},
     READ_ONLY_WORKFLOW: {
         "SERVER_SFTP_USERNAME", "SERVER_SFTP_PASSWORD",
@@ -40,7 +39,7 @@ REMOVED = (
     ".github/workflows/server-update.yml", ".github/workflows/server-tuning.yml",
     ".github/workflows/reset-world.yml", ".github/workflows/save-on.yml",
     ".github/workflows/place-demo-car.yml", ".github/workflows/inspect-reset-target.yml",
-    ".github/workflows/modrinth-sync.yml",
+    ".github/workflows/modrinth-sync.yml", ".github/workflows/rinth-icon.yml",
     "scripts/sync-server-config.py", "scripts/reset-server-world.py",
     "scripts/reset-world.py", "scripts/save-on.py", "scripts/place-demo-car.py",
     "scripts/inspect-reset-target.py", "scripts/generate-default-servers.py",
