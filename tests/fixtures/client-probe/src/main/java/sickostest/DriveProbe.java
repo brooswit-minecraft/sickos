@@ -45,8 +45,11 @@ final class DriveProbe {
         LocalPlayer player = game.player;
         ClientLevel level = game.level;
         age++;
-        if (age > 900) {
-            return end("gave up in stage " + stage);
+        if (age == 900) {
+            Screenshot.grab(game.gameDirectory, "sickos-drive.png", game.getMainRenderTarget(), message -> { });
+        }
+        if (age >= 900) {
+            return age > 940 && end("gave up in stage " + stage);
         }
         switch (stage) {
             case 0 -> {
@@ -59,10 +62,13 @@ final class DriveProbe {
                 next();
             }
             case 1 -> { // The script teleports the player there and hands over the vehicle.
-                boolean there = player.position().distanceTo(stand) < 1.5 && player.onGround()
-                        && !player.getInventory().getItem(0).isEmpty();
+                int slot = 0; // New players already hold Immersive Vehicles' manuals.
+                while (slot < 9 && !player.getInventory().getItem(slot).getItem().toString().contains("quad")) {
+                    slot++;
+                }
+                boolean there = player.position().distanceTo(stand) < 1.5 && player.onGround() && slot < 9;
                 if (there && game.levelRenderer.countRenderedSections() >= 20 && age > 60) {
-                    player.getInventory().selected = 0;
+                    player.getInventory().selected = slot;
                     look(player, start.getX() + 0.5, start.getY(), start.getZ() + 0.5);
                     next();
                 }
@@ -193,8 +199,8 @@ final class DriveProbe {
         }
         if (start != null) {
             // An Immersive Vehicles car is placed facing the player's left, so stand on its right side.
-            int sx = start.getX() + 3 * dz;
-            int sz = start.getZ() - 3 * dx;
+            int sx = start.getX() + 2 * dz;
+            int sz = start.getZ() - 2 * dx;
             stand = new Vec3(sx + 0.5, height(level, sx, sz), sz + 0.5);
             say("route from " + start + " towards " + dx + "," + dz + ", unevenness " + best);
         }
@@ -211,6 +217,10 @@ final class DriveProbe {
                 }
                 int here = height(level, px, pz);
                 if (!level.getFluidState(new BlockPos(px, here - 1, pz)).isEmpty()) {
+                    return Integer.MAX_VALUE;
+                }
+                // Nothing may stand between the player and the spot the vehicle goes to.
+                if (along == 0 && side <= 0 && !level.getBlockState(new BlockPos(px, here, pz)).isAir()) {
                     return Integer.MAX_VALUE;
                 }
                 int step = Math.abs(here - height(level, px + dx, pz + dz));

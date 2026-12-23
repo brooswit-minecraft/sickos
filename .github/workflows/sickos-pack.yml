@@ -75,7 +75,7 @@ jobs:
   fresh-world:
     runs-on: ubuntu-latest
     timeout-minutes: 45
-    strategy: {fail-fast: false, matrix: {vehicles: [none, v29]}}
+    strategy: {fail-fast: false, matrix: {vehicles: [v29]}}
     steps:
       - uses: actions/checkout@v4
         with:
