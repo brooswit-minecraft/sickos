@@ -1,0 +1,16 @@
+name: TEMPORARY look at vehicle pack V29
+on:
+  push:
+    branches: [claude/sickos-client-check]
+    paths: [scripts/fetch_try_vehicles.py, .github/workflows/try-vehicles-look.yml]
+permissions:
+  contents: read
+jobs:
+  look:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: python3 scripts/fetch_try_vehicles.py --look
