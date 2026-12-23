@@ -27,9 +27,21 @@ jobs:
           python-version: '3.12'
       - run: python3 -m unittest discover -s tests -p 'test_server_update_policy.py'
 
+  # Nothing here may deploy to, restart or reset a hosted server.
+  no-server-deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python3 -m unittest discover -s tests -p 'test_no_server_deploy.py'
+
   build:
     uses: brooswit-minecraft/schematic/.github/workflows/reusable-ci.yml@v1
-    secrets: inherit
+    # No `secrets:` on purpose: this build needs none.
 
   # MINECRAFT-38: fail when a pinned mod's required dependency is missing or
   # out of range. Pin the reviewed checker workflow to its immutable commit.

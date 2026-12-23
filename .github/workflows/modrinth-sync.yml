@@ -12,5 +12,8 @@ permissions:
 
 jobs:
   sync:
-    uses: brooswit-minecraft/schematic/.github/workflows/reusable-modrinth-sync.yml@v1
+    # Pinned to a reviewed commit, not @v1: `inherit` also hands over the former
+    # server's credentials, and this commit reads only MODRINTH_TOKEN. The shared
+    # workflow declares no secrets, so naming just the one is not possible.
+    uses: brooswit-minecraft/schematic/.github/workflows/reusable-modrinth-sync.yml@e9f415720c06dfbd0ef4c790f5b1ccaa5ac41ce9
     secrets: inherit
