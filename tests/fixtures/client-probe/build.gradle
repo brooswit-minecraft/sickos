@@ -1,0 +1,23 @@
+plugins {
+    id 'java-library'
+    id 'net.neoforged.moddev' version '2.0.147'
+}
+
+java.toolchain.languageVersion = JavaLanguageVersion.of(21)
+
+// -PneoVersion, -PgameDir and -Pjoin come from scripts/prove_sickos_client.py.
+// The pack's jars are not dependencies: NeoForge finds them in gameDir/mods.
+neoForge {
+    version = findProperty('neoVersion')
+    runs {
+        client {
+            client()
+            gameDirectory = file(findProperty('gameDir'))
+            programArguments.addAll('--quickPlayMultiplayer', findProperty('join') as String)
+            jvmArgument '-Xmx4G'
+        }
+    }
+    mods {
+        sickostestclient { sourceSet(sourceSets.main) }
+    }
+}
