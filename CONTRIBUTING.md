@@ -46,15 +46,16 @@ this policy to future releases; do not republish or renumber existing artifacts.
    side metadata for every dependency.
 3. Run `make refresh`, stage the intended pack changes, then `make check` and
    `make build`. Inspect the exported `.mrpack` for the required files and sides.
-4. Push the reviewed change to `main`. CI creates the GitHub release, publishes to
-   Modrinth, and triggers hosted deployment. Do not create releases manually.
+4. Push the reviewed change to `main`. CI creates the GitHub release and
+   confirms it by reading it back. GitHub is the only release channel; nothing is
+   published to Modrinth. Do not create releases manually.
    (For a Dynamic Atmosphere bump specifically, steps 1-4 can run unattended via
    `.github/workflows/da-auto-bump.yml`, which prepares the bump with
    `scripts/bump-dynamic-atmosphere.py` and pushes it -- see
    `docs/da-auto-bump.md`, including its pause switch and fail-closed behavior.
    When that commit's `docs/releases/<version>.md` exists, `release.yml`
-   passes it to the shared release workflow as `notes-file`, filling both
-   the GitHub release body and the Modrinth changelog.) For the
+   passes it to the shared release workflow as `notes-file`, filling the
+   GitHub release body.) For the
    accepted-change release policy -- which changes are release-eligible,
    version-concurrency and retry/idempotency handling, the outcome-state
    contract, and recovery after a partial failure -- see
@@ -74,8 +75,8 @@ this policy to future releases; do not republish or renumber existing artifacts.
    placed in that rebase's last commit. See `docs/release-policy.md` for
    the full contract.
    To publish without automatically deploying hosting, put `Release-Only: true`
-   in the final git-trailer paragraph of the commit landing on `main`. GitHub and
-   Modrinth publication still run normally; Server update checks the originating
+   in the final git-trailer paragraph of the commit landing on `main`. GitHub
+   publication still runs normally; Server update checks the originating
    release commit and skips its hosting job. This applies only to that release,
    preserves normal deployment for other releases, and does not prevent a later
    explicitly authorized Server update dispatch. Invalid values fail closed.
