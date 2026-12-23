@@ -52,7 +52,7 @@ def drive_step(server, words):
         subprocess.run(["xdotool", "windowfocus", "--sync", window], check=True, timeout=20)
         before = where(server)
         subprocess.run(["xdotool", "keydown", "w"], check=True)
-        time.sleep(4)
+        time.sleep(6)
         subprocess.run(["xdotool", "keyup", "w"], check=True)
         time.sleep(4)
         after = where(server)
@@ -118,10 +118,6 @@ def prove(roster, server_root, work, bootstrap, installer):
     game, project = work / "client", work / "probe"
     install(game, bootstrap, installer, "client")
     check_install(roster, game, "client")
-    extra = [Path(p) for p in os.environ.get("TRY_JARS", "").split()]  # TEMPORARY
-    for jar in extra:
-        shutil.copy(jar, game / "mods")
-        shutil.copy(jar, server_root / "mods")
     (game / "options.txt").write_text(OPTIONS, encoding="utf-8")
     shutil.copytree(FIXTURE, project)
     neoforge = roster["pack"]["versions"]["neoforge"]
@@ -142,15 +138,11 @@ def prove(roster, server_root, work, bootstrap, installer):
     seen = json.loads((game / "sickos-client.json").read_text(encoding="utf-8"))
     print(f"      the client saw: {json.dumps(seen)}", flush=True)
     expected = expected_mods(roster, "client") | {"sickostestclient"}
-    expected |= set(os.environ.get("TRY_IDS", "").split())  # TEMPORARY
     require(set(seen["mods"]) == expected, f"loaded mods differ: {sorted(set(seen['mods']) ^ expected)}")
     print(f"OK    the client loaded exactly the {len(expected) - 1} expected mod ids", flush=True)
     require(seen["dimension"] == "minecraft:overworld" and seen["maxY"] == 383,
             "the client is not in FreeTerraForged's Overworld")
     print(f"OK    the client drew FreeTerraForged's Overworld: {seen['sections']} terrain sections", flush=True)
-    if not extra:  # TEMPORARY: without a content pack the error screen is the finding, not a failure here
-        print(f"      without a content pack this covers the game: {seen['screen']}", flush=True)
-        return
     require(seen["screen"] == "none", f"a mod keeps a screen open over the game: {seen['screen']}")
     print("OK    no error or other screen covers the game", flush=True)
     if os.environ.get("SICKOS_DRIVE") == "true":
