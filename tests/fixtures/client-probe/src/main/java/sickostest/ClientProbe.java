@@ -18,9 +18,11 @@ import net.neoforged.neoforgespi.language.IModInfo;
 /** Reports what a real client sees after it joins the throwaway server, then quits. */
 @Mod(value = "sickostestclient", dist = Dist.CLIENT)
 public final class ClientProbe {
-    private static final int TICKS_WITH_TERRAIN = 400;
+    private static final int TICKS_WITH_TERRAIN = 700;
     private String screen = "";
     private int ticks;
+    private int openTicks;
+    private int closed;
 
     public ClientProbe() {
         NeoForge.EVENT_BUS.addListener(this::tick);
@@ -32,6 +34,19 @@ public final class ClientProbe {
         if (!now.equals(screen)) {
             screen = now;
             System.out.println("SICKOS SCREEN " + now);
+        }
+        // TEMPORARY: close a mod's own screen after two seconds, as a player would, and time how fast it returns.
+        if (game.screen != null && game.player != null && game.screen.getClass().getName().startsWith("mcinterface")) {
+            if (++openTicks == 1) {
+                System.out.println("SICKOS POPUP opened at player tick " + game.player.tickCount);
+            } else if (openTicks == 40 && closed < 3) {
+                closed++;
+                game.setScreen(null);
+                System.out.println("SICKOS POPUP closed at player tick " + game.player.tickCount);
+                openTicks = 0;
+            }
+        } else {
+            openTicks = 0;
         }
         if (game.level == null || game.player == null || game.levelRenderer.countRenderedSections() < 20) {
             return;

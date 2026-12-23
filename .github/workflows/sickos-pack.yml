@@ -75,6 +75,7 @@ jobs:
   fresh-world:
     runs-on: ubuntu-latest
     timeout-minutes: 45
+    strategy: {fail-fast: false, matrix: {vehicles: [none, official]}}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -106,6 +107,7 @@ jobs:
           sudo apt-get update -qq
           sudo apt-get install -y -qq xvfb xauth libgl1-mesa-dri libopenal1
       - name: TEMPORARY fetch the official vehicle pack
+        if: matrix.vehicles == 'official'
         run: |
           python3 - <<'PY'
           import hashlib, json, os, pathlib, re, urllib.request, zipfile
@@ -118,7 +120,7 @@ jobs:
               print("PACK", v["id"], v["version_number"], v["version_type"], v["loaders"], v["date_published"], v["dependencies"], v["files"][0]["filename"], v["files"][0]["url"], v["files"][0]["size"], v["files"][0]["hashes"]["sha512"])
           v = vs[0]; f = v["files"][0]; d = get(f["url"])
           assert hashlib.sha512(d).hexdigest() == f["hashes"]["sha512"]
-          jar = pathlib.Path("build/try").resolve(); jar.mkdir(parents=True); jar /= "official-vehicles.jar"; jar.write_bytes(d)
+          print("PACK sha512 ok"); jar = pathlib.Path("build/try").resolve(); jar.mkdir(parents=True); jar /= "official-vehicles.jar"; jar.write_bytes(d)
           z = zipfile.ZipFile(jar); toml = z.read("META-INF/neoforge.mods.toml").decode()
           print("PACK toml", toml); print("PACK nested", [n for n in z.namelist() if n.endswith(".jar")])
           ids = re.findall(r'^\s*modId\s*=\s*"([^"]+)"', toml.split("[[dependencies")[0], re.M)
@@ -136,13 +138,13 @@ jobs:
         if: always()
         run: |
           tail -n 150 build/client/logs/client-gradle.log | cut -c1-400 || true
-          grep -h "SICKOS SCREEN" build/client/logs/client-gradle.log || true
+          grep -h "SICKOS \|MTSERROR" build/client/logs/client-gradle.log || true
           python3 -c "import pathlib,base64,sys; p=pathlib.Path('build/client/logs/sickos-client.png'); print('PNG', base64.b64encode(p.read_bytes()).decode() if p.exists() else 'none')" | fold -w 4000 | sed 's/^/PNGLINE /'
       - name: Keep the server and client logs
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: sickos-fresh-world-logs
+          name: sickos-fresh-world-logs-${{ matrix.vehicles }}
           path: |
             build/fresh-world/logs
             build/client/logs
