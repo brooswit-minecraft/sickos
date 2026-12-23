@@ -1,0 +1,15 @@
+modLoader = "javafml"
+loaderVersion = "[1,)"
+license = "MIT"
+
+[[mods]]
+modId = "sickostestpreset"
+version = "1.0.0"
+displayName = "Sickos test preset writer"
+
+[[dependencies.sickostestpreset]]
+modId = "freeterraforged"
+type = "required"
+versionRange = "*"
+ordering = "AFTER"
+side = "BOTH"

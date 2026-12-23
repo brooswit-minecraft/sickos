@@ -1,0 +1,4 @@
+# Puts the Nether floor at the bottom of the Overworld, under the terrain
+# FreeTerraForged makes. Without this line Nether Depths leaves the Overworld
+# alone. The mod writes its other settings, at their defaults, below it.
+netherFloorOverlayDimensions = ["minecraft:overworld"]

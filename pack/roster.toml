@@ -1,0 +1,415 @@
+# The Sickos pack: the only hand-edited list of its mods.
+#
+# `make pack` turns this file into mods/*.pw.toml, client-manifest.json and
+# server-manifest.json. The pack version and the Minecraft and NeoForge
+# versions live in the root pack.toml.
+#
+# [[github]], [[modrinth]] and [[curseforge]] entries are the 27 mods John picked.
+# Nothing else may be added there: scripts/sickos_pack.py holds the same 27 ids.
+# [[library]] entries exist only because a listed mod declares them as required.
+#
+# `mods` are the mod ids a jar must contain and `bundled` the ids of the jars
+# packed inside it, so a new file can't quietly bring another mod along.
+
+format = 1
+
+[[github]]
+id = "layered-blocks"
+name = "Layered Blocks"
+side = "both"
+repository = "brooswit-minecraft/layered-blocks"
+tag = "v0.8.0"
+commit = "e8440df2ae6003ddbc822645f55ddb5f2c5c5c8c"
+prerelease = false
+filename = "layeredslopes-0.8.0.jar"
+sha256 = "2c5e42fb4ca134560200c1ae9f2f04729851963e17c32b903a7b907c495a6e32"
+mods = ["layeredslopes"]
+bundled = []
+
+[[github]]
+id = "layered-block-slopes"
+name = "Layered Block Slopes"
+side = "both"
+repository = "brooswit-minecraft/layered-block-slopes"
+tag = "v0.1.0"
+commit = "387c4ee4e4b8a4414bc1b63a5a457237512a8a0f"
+prerelease = false
+filename = "layeredblockslopes-0.1.0.jar"
+sha256 = "a24f6d85f9f6e9de0c1a7fc69d195813a40bcb40074608ffc0d34dbebfee5ccc"
+mods = ["layeredblockslopes"]
+bundled = []
+
+[[github]]
+id = "layered-block-generation"
+name = "Layered Block Generation"
+side = "both"
+repository = "brooswit-minecraft/layered-block-generation"
+tag = "v0.6.0"
+commit = "17e12702bbff6ae0da38f1edcef3ef6e9cc31067"
+prerelease = false
+filename = "smoothslopes-0.6.0.jar"
+sha256 = "90e8fd8b1216d96ce5736028c016fa8e292d49f3cfbbae92c924668922ec2834"
+mods = ["smoothslopes"]
+bundled = []
+
+[[github]]
+id = "layered-block-vanilla-immersion"
+name = "Layered Block Vanilla Immersion"
+side = "both"
+repository = "brooswit-minecraft/layered-block-vanilla-immersion"
+tag = "v0.6.0"
+commit = "7d7595182ac536b2d05782e6189bdf712da88482"
+prerelease = false
+filename = "layeredslopegrading-0.6.0.jar"
+sha256 = "fd59d5a740e6fb540278af21c15c0945d3ea0a41f88a383cce8c826ad836f354"
+mods = ["layeredslopedynamicpaths", "layeredslopegrading"]
+bundled = []
+
+[[github]]
+id = "layered-blocks-flowing-fluids-immersion"
+name = "Layered Blocks Flowing Fluids Immersion"
+side = "both"
+repository = "brooswit-minecraft/layered-blocks-flowing-fluids-immersion"
+tag = "v0.2.3"
+commit = "4abdbffd8327a7b3b6b5d66cb2be81fa80823da9"
+prerelease = false
+filename = "layeredslopesflowingfluids-0.2.3.jar"
+sha256 = "3c27abf1d477a948a67e164dd695f7fd98fed2b3cd2d15bccae1f45cd48dae9c"
+mods = ["layeredslopesflowingfluids"]
+bundled = []
+
+[[github]]
+id = "dynamic-atmosphere"
+name = "Dynamic Atmosphere"
+side = "both"
+repository = "brooswit-minecraft/dynamic-atmosphere"
+tag = "v1.4.0-alpha.1"
+commit = "88222647ca88e9f821dab77c491b42c085a1c8a0"
+prerelease = true
+filename = "dynamicatmosphere-1.4.0-alpha.1.jar"
+sha256 = "1008a43e6952fee951a3a7d92baa72b2c31132051cb842707faf5e25fa803180"
+mods = ["dynamicatmosphere"]
+bundled = []
+
+[[github]]
+id = "dynamic-immersive-vehicles"
+name = "Dynamic Immersive Vehicles"
+side = "both"
+repository = "brooswit-minecraft/dynamic-immersive-vehicles"
+tag = "v0.1.0-experimental.8"
+commit = "ca53aaf9dd34dddefa50d2b884896aba898c89c7"
+prerelease = true
+filename = "dynamic-immersive-vehicles-0.1.0-experimental.8.jar"
+sha256 = "db8b635550877072c1599a8a51ddd24b417b5319e88205b944ce192ead2ee266"
+mods = ["dynamicimmersivevehicles"]
+bundled = []
+
+[[github]]
+id = "nether-depths"
+name = "Nether Depths"
+side = "both"
+repository = "brooswit-minecraft/nether-depths"
+tag = "v0.5.0"
+commit = "5a569d61eff661fbc68bb1de9bd0901438c3c756"
+prerelease = false
+filename = "netherdepths-0.5.0.jar"
+sha256 = "c8a4c2250662373022e308c245dc60832b999e4da46bb8ea2accd13ce03af889"
+mods = ["netherdepths"]
+bundled = []
+
+[[github]]
+id = "dynamic-backpacks"
+name = "Dynamic Backpacks"
+side = "both"
+repository = "brooswit-minecraft/dynamic-backpacks"
+tag = "v0.3.0"
+commit = "90464c99f5ac181bd014db4c9490ca880a1700e7"
+prerelease = false
+filename = "dynamicbackpacks-0.3.0.jar"
+sha256 = "9dfb5e050769a490626e706098e14cae7de83dac42dc2bcd328a0a42e8c58858"
+mods = ["dynamicbackpacks"]
+bundled = []
+
+[[github]]
+id = "dynamic-despawn"
+name = "Dynamic Despawn"
+side = "both"
+repository = "brooswit-minecraft/dynamic-despawn"
+tag = "v0.3.3"
+commit = "35c4e76ec10ac3558f3a5aba327505c59529f404"
+prerelease = false
+filename = "dynamicdespawn-0.3.3.jar"
+sha256 = "7473968d9f4a512f590320b9aa00c98388e04feab93dd694a29f36fcf98baf33"
+mods = ["dynamicdespawn"]
+bundled = []
+
+# Newest release our own Flowing Fluids mods are tested with; 2.x is not.
+[[modrinth]]
+id = "flowing-fluids"
+name = "Flowing Fluids"
+side = "both"
+project = "s1I3BT95"
+version = "eacsLDPg"
+release = "1.0.8"
+filename = "flowing_fluids-1.0.8-1.21-neoforge.jar"
+url = "https://cdn.modrinth.com/data/s1I3BT95/versions/eacsLDPg/flowing_fluids-1.0.8-1.21-neoforge.jar"
+sha512 = "0f52b6e0e6e04c9bd6fffd3b049c428e45f022fd70f040f92d5fa5b4427e9b9a7de8bc67bbcb5b708076965401b82561e22815a1bd1afed43b8d3e0549ab5d3d"
+mods = ["flowing_fluids"]
+bundled = []
+
+# Newest release Dynamic Immersive Vehicles accepts: it requires [24.0.0,25).
+[[modrinth]]
+id = "immersive-vehicles"
+name = "Immersive Vehicles"
+side = "both"
+project = "BCzBuhJ5"
+version = "B9xnlDrC"
+release = "24.0.0"
+filename = "Immersive Vehicles-1.21.1-24.0.0.jar"
+url = "https://cdn.modrinth.com/data/BCzBuhJ5/versions/B9xnlDrC/Immersive%20Vehicles-1.21.1-24.0.0.jar"
+sha512 = "085c23a22e56fa3c2da1219cf6a8f2ff90974ae8fbc07d2efc2d11d258927075c32e2c645911db3055612d28b42556281f6711b6cc2455dc0da3e7371a505efc"
+mods = ["mts"]
+bundled = []
+
+# The vehicles for Immersive Vehicles, which has none of its own and shows every
+# player an error screen without a vehicle pack. V29 is the one for 24.0.0; V30 is
+# made for 25. All Rights Reserved and only on CurseForge: the pack may point to
+# the authors' file, never contain it.
+[[curseforge]]
+id = "mts-official-content-pack"
+name = "MTS Official Content Pack"
+side = "both"
+project = 292217
+slug = "transport-simulator-official-vehicle-set"
+file = 7933734
+release = "29"
+filename = "MTS Official Pack-1.21.1-V29.jar"
+url = "https://mediafilez.forgecdn.net/files/7933/734/MTS%20Official%20Pack-1.21.1-V29.jar"
+sha512 = "b7c3ced28a8a13a78c0a02a583cb92839b89f0565160fa1ce5943d40efd10c74cb5bee4bc4026cf42e66541320b4e53c360c49087bdab821887dd712a156734e"
+mods = ["mtsofficialpack"]
+bundled = []
+
+# Carries Sable Companion inside its own jar, so that is not pinned again.
+[[modrinth]]
+id = "sable"
+name = "Sable"
+side = "both"
+project = "T9PomCSv"
+version = "vmXpTRHT"
+release = "2.0.7"
+filename = "sable-neoforge-1.21.1-2.0.7.jar"
+url = "https://cdn.modrinth.com/data/T9PomCSv/versions/vmXpTRHT/sable-neoforge-1.21.1-2.0.7.jar"
+sha512 = "3256611d44bb29e496e529adbaa00e9c7afea63b8f78241ee75bc8109d84526e32d92f040affa5491b8d4e5165d3c307474256607fe10545eb7ee130dd31f3eb"
+mods = ["sable"]
+bundled = ["sablecompanion", "veil"]
+
+[[modrinth]]
+id = "freeterraforged"
+name = "FreeTerraForged"
+side = "both"
+project = "4ZFPRF02"
+version = "gU4J7GiI"
+release = "1.0.0"
+filename = "freeterraforged-1.0.0-neoforge-1.21.1.jar"
+url = "https://cdn.modrinth.com/data/4ZFPRF02/versions/gU4J7GiI/freeterraforged-1.0.0-neoforge-1.21.1.jar"
+sha512 = "8e2adfe5a4ad7cbc5478966da63f6027f434dfaec948cee784d5a59715a1207be08cb96b75b808ee42844b765350890ec5fa378db603b93ba92ba2c9ec69251a"
+mods = ["freeterraforged"]
+bundled = []
+
+[[modrinth]]
+id = "create"
+name = "Create"
+side = "both"
+project = "LNytGWDc"
+version = "UjX6dr61"
+release = "6.0.10"
+filename = "create-1.21.1-6.0.10.jar"
+url = "https://cdn.modrinth.com/data/LNytGWDc/versions/UjX6dr61/create-1.21.1-6.0.10.jar"
+sha512 = "11cc8fc049d2f67f6548c7abfada6b82a3adb5c7ca410a742de04bbca76e03862c518721b88d806f6e6d768a4d68531fdb903a85859b25d1484d550cc7bafd4b"
+mods = ["create"]
+bundled = ["flywheel", "ponder"]
+
+[[modrinth]]
+id = "create-diesel-generators"
+name = "Create Diesel Generators"
+side = "both"
+project = "ZM3tt6p1"
+version = "yzsE99E2"
+release = "1.3.16"
+filename = "createdieselgenerators-1.21.1-1.3.16.jar"
+url = "https://cdn.modrinth.com/data/ZM3tt6p1/versions/yzsE99E2/createdieselgenerators-1.21.1-1.3.16.jar"
+sha512 = "af43bdbceb4b3443833ee8e97ff7b516516c3bd785efb7e4fd6befb436f65964e53ead3bec77a45ef86ebb2d8057f9cd6c85fda2eff87707c2c7becd0e3c85fb"
+mods = ["createdieselgenerators"]
+bundled = ["sablecompanion"]
+
+[[modrinth]]
+id = "power-grid"
+name = "Create Power Grid"
+side = "both"
+project = "eWiBLJ9R"
+version = "jCkPHjmP"
+release = "0.6.2"
+filename = "powergrid-mc1.21.1-0.6.2.jar"
+url = "https://cdn.modrinth.com/data/eWiBLJ9R/versions/jCkPHjmP/powergrid-mc1.21.1-0.6.2.jar"
+sha512 = "60307e23a27526d22bf753d387edef5a2f2a063a04a47b69e98b7f71bbad32fdf17e05f9838008e47a5999a60e5e77a91f0695215d0ab57694f0034fde9873ca"
+mods = ["powergrid"]
+bundled = ["sablecompanion"]
+
+[[modrinth]]
+id = "pams-harvestcraft-2-food-core"
+name = "Pam's HarvestCraft 2 Food Core"
+side = "both"
+project = "Z9OywhE4"
+version = "IHVdcpYW"
+release = "1.0.2"
+filename = "pamhc2foodcore-NEOFORGE-1.21.1-1.0.2.jar"
+url = "https://cdn.modrinth.com/data/Z9OywhE4/versions/IHVdcpYW/pamhc2foodcore-NEOFORGE-1.21.1-1.0.2.jar"
+sha512 = "9c0ab3dba4589d74e67829f565a013a586f0d94118c12c6fb1d60961614bd46a1a5433030601dcfdce2b727437e5c8089d85d85d16a2fa210059d8cc6ec878ce"
+mods = ["pamhc2foodcore"]
+bundled = []
+
+[[modrinth]]
+id = "pams-harvestcraft-2-crops"
+name = "Pam's HarvestCraft 2 Crops"
+side = "both"
+project = "5xO6VNlk"
+version = "zlZevQk0"
+release = "1.0.0"
+filename = "pamhc2crops-NEOFORGE-1.21.1-1.0.0.jar"
+url = "https://cdn.modrinth.com/data/5xO6VNlk/versions/zlZevQk0/pamhc2crops-NEOFORGE-1.21.1-1.0.0.jar"
+sha512 = "bc84f119a25fa58c61c826b543ab26b4c430a5cf9e4f9506840429666f5638878d65e04ec4a05c4d8a00ea4e374c1b4214c696ecfb8d871a5b2e8578b9359ede"
+mods = ["pamhc2crops"]
+bundled = []
+
+[[modrinth]]
+id = "pams-harvestcraft-2-trees"
+name = "Pam's HarvestCraft 2 Trees"
+side = "both"
+project = "KDzWXxuG"
+version = "8AQrMyL9"
+release = "1.0.4"
+filename = "pamhc2trees-NEOFORGE-1.21.1-1.0.4.jar"
+url = "https://cdn.modrinth.com/data/KDzWXxuG/versions/8AQrMyL9/pamhc2trees-NEOFORGE-1.21.1-1.0.4.jar"
+sha512 = "3451264bf892838b745e07f06abd427224dfc7c64c182ea56d08fc010d584a60d4735afaac99a479db718c76cafea7dbc70e34764b6f7db49e7bfdf584a4f865"
+mods = ["pamhc2trees"]
+bundled = []
+
+[[modrinth]]
+id = "pams-harvestcraft-2-food-extended"
+name = "Pam's HarvestCraft 2 Food Extended"
+side = "both"
+project = "bdPeAbPS"
+version = "8Jv3MDxv"
+release = "1.0.0"
+filename = "pamhc2foodextended-NEOFORGE-1.21.1-1.0.0.jar"
+url = "https://cdn.modrinth.com/data/bdPeAbPS/versions/8Jv3MDxv/pamhc2foodextended-NEOFORGE-1.21.1-1.0.0.jar"
+sha512 = "bda4ab7dcd172a8f6cd1aa98de7c663bc6803aa2856df95d0c21ced90e4a2c6c27e9976a78809ca078e7489678c0106fd81b07eec7ac429628dd9945375eecb0"
+mods = ["pamhc2foodextended"]
+bundled = []
+
+[[modrinth]]
+id = "passable-foliage"
+name = "Passable Foliage"
+side = "both"
+project = "uaLW6JVR"
+version = "YU7X3l1D"
+release = "9.3.2"
+filename = "PassableFoliage-1.21.1-NeoForge-9.3.2.jar"
+url = "https://cdn.modrinth.com/data/uaLW6JVR/versions/YU7X3l1D/PassableFoliage-1.21.1-NeoForge-9.3.2.jar"
+sha512 = "9eeeaf01d18dd8861b4f8bb4af810b15c51b5682f022ba39566cf0da6b6881c7020ef598037d4325c6fc82e810a98a76ec578a9e5bb47695f7d353f42eb42b28"
+mods = ["passablefoliage"]
+bundled = []
+
+[[modrinth]]
+id = "distant-horizons"
+name = "Distant Horizons"
+side = "client"
+project = "uCdwusMi"
+version = "BoqqUsRP"
+release = "3.4.1"
+filename = "DistantHorizons-3.4.1-1.21.1-fabric-neoforge.jar"
+url = "https://cdn.modrinth.com/data/uCdwusMi/versions/BoqqUsRP/DistantHorizons-3.4.1-1.21.1-fabric-neoforge.jar"
+sha512 = "42c3f6ccb2b29f32e6c11d148dc5c2dae1e88df5571968807d089187ba765eee01b20d201bb0771054a731011c680820b29865ad38a7a57c77c0a04fcc236935"
+mods = ["distanthorizons"]
+bundled = []
+
+[[modrinth]]
+id = "xaeros-minimap"
+name = "Xaero Minimap"
+side = "client"
+project = "1bokaNcj"
+version = "irjR7dHk"
+release = "26.6.0"
+filename = "xaerominimap-neoforge-1.21.1-26.6.0.jar"
+url = "https://cdn.modrinth.com/data/1bokaNcj/versions/irjR7dHk/xaerominimap-neoforge-1.21.1-26.6.0.jar"
+sha512 = "d56b93ddb921285624b491d6a85aba23748bec9974867399c881c257eb25a746df92a735473adf3a6875e0928a56ff78245d5238eb9207b0e45c3fec20c896dc"
+mods = ["xaerominimap"]
+bundled = ["xaerolib"]
+
+[[modrinth]]
+id = "xaeros-world-map"
+name = "Xaero World Map"
+side = "client"
+project = "NcUtCpym"
+version = "SnQ4SoDe"
+release = "1.47.0"
+filename = "xaeroworldmap-neoforge-1.21.1-1.47.0.jar"
+url = "https://cdn.modrinth.com/data/NcUtCpym/versions/SnQ4SoDe/xaeroworldmap-neoforge-1.21.1-1.47.0.jar"
+sha512 = "4d2d78bc85afa002f682ef344b7284cf1baa4903cc5a11cd1d7bd260ac63952580ae717bab47079540ead633cdd5d8e4fdf230dc99a68bcb7a269500e7dada13"
+mods = ["xaeroworldmap"]
+bundled = ["xaerolib"]
+
+[[modrinth]]
+id = "default-options"
+name = "Default Options"
+side = "client"
+project = "WEg59z5b"
+version = "1zt17WsC"
+release = "21.1.8"
+filename = "defaultoptions-neoforge-1.21.1-21.1.8.jar"
+url = "https://cdn.modrinth.com/data/WEg59z5b/versions/1zt17WsC/defaultoptions-neoforge-1.21.1-21.1.8.jar"
+sha512 = "29f66777068d92b1e149630d569441e5176ac40ec5cb4ee6c63c565aa7d475587a5097f59c433d69a39fd238b64902e2ba742b30c26419de901c86a3300b848e"
+mods = ["defaultoptions"]
+bundled = []
+
+[[library]]
+id = "architectury-api"
+name = "Architectury API"
+side = "both"
+needed-by = ["power-grid"]
+project = "lhGA9TYQ"
+version = "xGfBrBzj"
+release = "13.0.12"
+filename = "architectury-13.0.12-neoforge.jar"
+url = "https://cdn.modrinth.com/data/lhGA9TYQ/versions/xGfBrBzj/architectury-13.0.12-neoforge.jar"
+sha512 = "286127f99708d1e2723e1dcc9104ebcab258f04db92040fc2394e5b7faf36d731ef3b84e592d94ec0d0f7f899eca84f806b1e012223da4894d4d8af5030ffe0f"
+mods = ["architectury"]
+bundled = []
+
+[[library]]
+id = "kiwi"
+name = "Kiwi"
+side = "both"
+needed-by = ["passable-foliage"]
+project = "ufdDoWPd"
+version = "YOY80nwg"
+release = "15.8.9"
+filename = "Kiwi-1.21.1-NeoForge-15.8.9.jar"
+url = "https://cdn.modrinth.com/data/ufdDoWPd/versions/YOY80nwg/Kiwi-1.21.1-NeoForge-15.8.9.jar"
+sha512 = "b1be3f9721cf58bd72e10c17a616fe2db3d4cac7c32b86830a32fc1fc10815516f2f3e0e3f4e1dfd94ea71bebce485137af9a64777678172bcf88dd24a4ab2f9"
+mods = ["kiwi"]
+bundled = ["fabric_api_base"]
+
+[[library]]
+id = "balm"
+name = "Balm"
+side = "client"
+needed-by = ["default-options"]
+project = "MBAkmtvl"
+version = "b9HO7oBA"
+release = "21.0.68"
+filename = "balm-neoforge-1.21.1-21.0.68.jar"
+url = "https://cdn.modrinth.com/data/MBAkmtvl/versions/b9HO7oBA/balm-neoforge-1.21.1-21.0.68.jar"
+sha512 = "a581c766b6a286e8534f7a5a18d12850e24f7665daa4a74c39bfb44c44cc93ba2b1e6f8ee3ef621040fde4436f17ab15a43741668eeee8f1b4774e0a99a0c760"
+mods = ["balm"]
+bundled = ["kuma_api"]

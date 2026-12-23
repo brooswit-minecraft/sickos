@@ -3,9 +3,8 @@ name: DA auto-bump dispatch
 # Wired for SICKOS-78 (implements SICKOS-73/SICKOS-70). Turns a
 # `dynamic-atmosphere-released` repository_dispatch into a pushed commit on
 # main via scripts/bump-dynamic-atmosphere.py (contract:
-# docs/da-auto-bump.md), so the existing release.yml -> Modrinth publish ->
-# server-update.yml chain fires exactly as it does for a hand-pushed
-# version bump. See docs/da-auto-bump.md's "CI wiring" section for the full
+# docs/da-auto-bump.md), so release.yml fires exactly as it does for a
+# hand-pushed version bump. No server is involved. See docs/da-auto-bump.md's "CI wiring" section for the full
 # contract, the pause switch, and the fail-closed no-credential path.
 #
 # github.event.client_payload is UNTRUSTED input from the DA repo. It is

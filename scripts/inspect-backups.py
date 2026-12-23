@@ -63,7 +63,7 @@ def inspect(sftp, root):
 
 
 def main():
-    # Same established SFTP session as inspect-reset-target.py, loaded from the
+    # SFTP session helper loaded from the
     # workflow's immutable Schematic checkout; importing does not deploy.
     spec = importlib.util.spec_from_file_location(
         "schematic_server_deploy", Path(".schematic-tools/scripts/server_deploy.py"))

@@ -1,0 +1,183 @@
+"""The root pack is exactly John's list, and the checks notice when it isn't."""
+
+import contextlib
+import json
+import re
+import shutil
+import sys
+import tempfile
+import tomllib
+import unittest
+import zipfile
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "scripts"))
+import sickos_pack  # noqa: E402
+from mod_eligibility import discover_eligible_pins, discover_github_pins  # noqa: E402
+from prove_sickos_world import read_nbt  # noqa: E402
+
+# Mods John left out, however they might come back: as a pin, a file or a jar
+# inside another jar.
+EXCLUDED = re.compile(
+    "aeronautics|simulated|yungs?|alexs|iceandfire|ice-and-fire|naturalist|ribbits|immersive-?_?caves"
+    "|dynamic-?_?population|isometric|battle-?_?axe|skateboard|whip|serene|quark|zeta|supplementaries|moonlight"
+    "|biomes-?_?o|terralith|tectonic|lithostitched|terrablender|dungeon|structory|farmers-?_?delight"
+    "|dynamic-?_?vehicles|dynamic-terrain|citadel|geckolib")
+
+
+class CommittedPackTest(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.roster = sickos_pack.load_roster()
+        cls.pins = {path.name.removesuffix(".pw.toml"): tomllib.loads(path.read_text(encoding="utf-8"))
+                    for path in (ROOT / "mods").glob("*.pw.toml")}
+
+    def test_every_committed_file_matches_the_roster(self):
+        sickos_pack.check()
+
+    def test_the_pack_is_johns_27_mods_and_their_libraries(self):
+        self.assertEqual(len(sickos_pack.ALLOWED), 27)
+        libraries = {entry["id"] for entry in self.roster["library"]}
+        self.assertEqual(libraries, {"architectury-api", "kiwi", "balm"})
+        self.assertEqual(set(self.pins), sickos_pack.ALLOWED | libraries)
+
+    def test_no_excluded_mod_is_pinned_or_packed_inside_another(self):
+        for entry in sickos_pack.entries(self.roster):
+            self.assertTrue(entry["mods"], entry["id"])
+            for name in (entry["id"], entry["name"].lower(), entry["filename"].lower(),
+                         *entry["mods"], *entry["bundled"]):
+                self.assertNotRegex(name, EXCLUDED)
+
+    def test_the_only_curseforge_file_is_v29_on_both_sides(self):
+        entry, = self.roster["curseforge"]
+        self.assertEqual((entry["id"], entry["project"], entry["file"], entry["release"], entry["side"]),
+                         ("mts-official-content-pack", 292217, 7933734, "29", "both"))
+        vehicles = next(entry for entry in self.roster["modrinth"] if entry["id"] == "immersive-vehicles")
+        self.assertEqual(vehicles["release"], "24.0.0")
+
+    def test_no_jar_is_committed(self):
+        for folder in ("mods", "pack", *sickos_pack.CONFIG_FOLDERS):
+            self.assertEqual(list((ROOT / folder).rglob("*.jar")), [])
+
+    def test_client_only_mods_stay_off_the_server(self):
+        client = {name for name, pin in self.pins.items() if pin["side"] == "client"}
+        self.assertEqual(client, sickos_pack.CLIENT_ONLY | {"balm"})
+        server = json.loads((ROOT / "pack/server-manifest.json").read_text(encoding="utf-8"))
+        everyone = json.loads((ROOT / "pack/client-manifest.json").read_text(encoding="utf-8"))
+        self.assertEqual({mod["id"] for mod in everyone["mods"]}, set(self.pins))
+        self.assertEqual({mod["id"] for mod in server["mods"]}, set(self.pins) - client)
+
+    def test_the_automatic_updaters_have_nothing_to_move(self):
+        self.assertEqual([name for name, pin in self.pins.items() if "update" in pin], [])
+        self.assertEqual(discover_eligible_pins(ROOT)[0], [])
+        self.assertEqual(discover_github_pins(ROOT), [])
+
+    def test_versions(self):
+        versions = self.roster["pack"]["versions"]
+        self.assertEqual(versions["minecraft"], "1.21.1")
+        self.assertGreaterEqual([int(part) for part in versions["neoforge"].split(".")], [21, 1, 265])
+        prereleases = {entry["id"] for entry in self.roster["github"] if entry["prerelease"]}
+        self.assertEqual(prereleases, {"dynamic-atmosphere", "dynamic-immersive-vehicles"})
+
+    def test_no_server_list_and_no_world(self):
+        for folder in (*sickos_pack.CONFIG_FOLDERS, "pack", "mods"):
+            for path in (ROOT / folder).rglob("*"):
+                self.assertNotIn(path.name, ("servers.dat", "level.dat", "options.txt"))
+        for name in ("saves", "world"):
+            self.assertFalse((ROOT / name).exists())
+
+
+class ChecksNoticeTest(unittest.TestCase):
+    def setUp(self):
+        temporary = tempfile.TemporaryDirectory()
+        self.addCleanup(temporary.cleanup)
+        self.root = Path(temporary.name)
+        for name in ("mods", "pack", "config"):
+            shutil.copytree(ROOT / name, self.root / name)
+        for name in ("pack.toml", "index.toml"):
+            shutil.copy(ROOT / name, self.root / name)
+
+    def edit(self, name, old, new):
+        text = (self.root / name).read_text(encoding="utf-8")
+        self.assertIn(old, text)
+        (self.root / name).write_text(text.replace(old, new, 1), encoding="utf-8")
+
+    @contextlib.contextmanager
+    def refused(self, reason):
+        sickos_pack.check(self.root)
+        yield
+        with self.assertRaisesRegex(sickos_pack.SuiteError, reason):
+            sickos_pack.check(self.root)
+
+    def test_an_extra_pin(self):
+        with self.refused("mods/quark.pw.toml is not in the roster"):
+            shutil.copy(self.root / "mods/create.pw.toml", self.root / "mods/quark.pw.toml")
+
+    def test_a_changed_hash_or_side(self):
+        with self.refused("mods/create.pw.toml is missing or differs"):
+            self.edit("mods/create.pw.toml", 'hash = "', 'hash = "0')
+        self.edit("mods/create.pw.toml", 'hash = "0', 'hash = "')
+        with self.refused("mods/distant-horizons.pw.toml is missing or differs"):
+            self.edit("mods/distant-horizons.pw.toml", 'side = "client"', 'side = "both"')
+
+    def test_a_mod_that_is_not_on_johns_list(self):
+        with self.refused("differs from John's list"):
+            self.edit("pack/roster.toml", 'id = "sable"', 'id = "aeronautics"')
+
+    def test_an_unneeded_library(self):
+        with self.refused("needed-by must name mods in this pack"):
+            self.edit("pack/roster.toml", 'needed-by = ["power-grid"]', "needed-by = []")
+
+    def test_a_client_only_mod_on_the_server(self):
+        with self.refused("are client-only"):
+            text = (self.root / "pack/roster.toml").read_text(encoding="utf-8")
+            self.assertIn('side = "client"', text)
+            (self.root / "pack/roster.toml").write_text(
+                text.replace('side = "client"', 'side = "both"'), encoding="utf-8")
+
+    def test_a_download_from_somewhere_else(self):
+        with self.refused("own file on cdn.modrinth.com"):
+            self.edit("pack/roster.toml", "https://cdn.modrinth.com/", "https://example.com/")
+
+    def test_another_curseforge_file(self):
+        with self.refused("own address on mediafilez.forgecdn.net"):
+            self.edit("pack/roster.toml", "file = 7933734", "file = 7933735")
+
+    def test_curseforge_serving_another_file(self):
+        entry, = sickos_pack.load_roster()["curseforge"]
+        sickos_pack.check_curseforge_record(entry, entry["url"])
+        with self.assertRaisesRegex(sickos_pack.SuiteError, "CurseForge gives"):
+            sickos_pack.check_curseforge_record(entry, entry["url"].replace("V29", "V30"))
+
+    def test_a_mod_packed_inside_the_import_file(self):
+        mrpack = self.root / "pack.mrpack"
+        with zipfile.ZipFile(mrpack, "w") as archive:
+            archive.writestr("modrinth.index.json", "{}")
+            for name in sickos_pack.CONFIG_FILES:
+                archive.write(ROOT / name, f"overrides/{name}")
+            archive.writestr("overrides/mods/MTS Official Pack-1.21.1-V29.jar", b"jar")
+        with self.assertRaisesRegex(sickos_pack.SuiteError, "unexpected contents.*V29"):
+            sickos_pack.check_mrpack(sickos_pack.load_roster(), mrpack, self.root)
+
+    def test_a_leftover_setting(self):
+        with self.refused("config/defaultoptions/servers.dat is not one of the pack's settings"):
+            (self.root / "config/defaultoptions").mkdir()
+            (self.root / "config/defaultoptions/servers.dat").write_bytes(b"old")
+
+    def test_a_stale_index(self):
+        with self.refused("pack.toml has an old hash"):
+            with open(self.root / "index.toml", "a", encoding="utf-8") as handle:
+                handle.write("\n")
+
+
+class WorldReaderTest(unittest.TestCase):
+    def test_reads_names_and_skips_arrays(self):
+        data = (b"\x0a\x00\x00" b"\x08\x00\x06Status\x00\x04full"
+                b"\x0c\x00\x01a\x00\x00\x00\x01" + bytes(8) +
+                b"\x09\x00\x01l\x01\x00\x00\x00\x02\xfc\x05" b"\x00")
+        self.assertEqual(read_nbt(data), {"Status": "full", "a": None, "l": [-4, 5]})
+
+
+if __name__ == "__main__":
+    unittest.main()

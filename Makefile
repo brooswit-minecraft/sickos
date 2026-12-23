@@ -15,7 +15,7 @@ MRPACK       := $(BUILD_DIR)/$(PACK_NAME)-$(PACK_VERSION).mrpack
 # Prefer a packwiz already on PATH; otherwise use the one `make tools` installs.
 PACKWIZ ?= $(shell command -v packwiz 2>/dev/null || echo $(CURDIR)/bin/packwiz)
 
-.PHONY: all build refresh check verify-runtime tools clean \
+.PHONY: all build pack pack-check pack-verify refresh check verify-runtime tools clean \
 	active-suite active-suite-check active-suite-verify active-suite-mrpack
 
 all: build
@@ -24,6 +24,20 @@ all: build
 tools:
 	@mkdir -p bin
 	GOBIN=$(CURDIR)/bin go install github.com/packwiz/packwiz@$(PACKWIZ_REF)
+
+## pack: rewrite mods/, the manifests and the index from pack/roster.toml.
+pack:
+	python3 scripts/sickos_pack.py generate --packwiz $(PACKWIZ)
+
+## pack-check: fail if the committed pack differs from the roster (offline).
+pack-check:
+	python3 scripts/sickos_pack.py check
+
+## pack-verify: compare every pin with its official source, check the mod ids
+## and dependencies inside the jars, then check the exported mrpack.
+pack-verify: build
+	python3 scripts/sickos_pack.py verify --download-dir $(BUILD_DIR)/jars
+	python3 scripts/sickos_pack.py check-mrpack --mrpack $(MRPACK) --jars $(BUILD_DIR)/jars
 
 ## refresh: rewrite index.toml from the files on disk.
 refresh:
@@ -39,14 +53,16 @@ check: refresh
 	@echo "OK: index is up to date."
 
 ## verify-runtime: prove the exported mrpack and a materialized server use the
-## same NeoForge version accepted by Quark's own metadata.
+## same NeoForge version, and that Dynamic Immersive Vehicles accepts it.
 verify-runtime: build
 	python3 scripts/verify-neoforge-runtime.py --mrpack $(MRPACK)
 
 ## build: export the pack to build/$(PACK_NAME)-$(PACK_VERSION).mrpack.
+# Without --restrictDomains=false packwiz puts a CurseForge jar inside the .mrpack,
+# which its license doesn't allow. With it the file holds only a link and the hashes.
 build: refresh
 	@mkdir -p $(BUILD_DIR)
-	$(PACKWIZ) modrinth export -o $(MRPACK)
+	$(PACKWIZ) modrinth export --restrictDomains=false -o $(MRPACK)
 	@echo "Built $(MRPACK)"
 
 ## active-suite: regenerate active-suite/stable and /preview from suite.toml.
