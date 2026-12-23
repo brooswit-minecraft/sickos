@@ -6,7 +6,7 @@ NeoForge versions come from pack.toml.
 
     generate       rewrite mods/, the two manifests and the packwiz index
     check          fail if anything committed differs from the roster (offline)
-    verify         compare every pin with GitHub, Modrinth and the real files,
+    verify         compare every pin with GitHub, Modrinth, CurseForge and the files,
                    then check the ids and dependencies inside the jars
     check-mrpack   fail if the exported .mrpack holds anything but references
                    to the exact files the roster names, plus the pack's config
@@ -19,13 +19,16 @@ from __future__ import annotations
 import argparse
 import concurrent.futures
 import hashlib
+import http.cookiejar
 import json
 import re
 import shutil
 import subprocess
 import sys
+import time
 import tomllib
 import urllib.parse
+import urllib.request
 import zipfile
 from pathlib import Path
 
@@ -42,7 +45,7 @@ ALLOWED = frozenset("""
     layered-blocks layered-block-slopes layered-block-generation
     layered-block-vanilla-immersion layered-blocks-flowing-fluids-immersion
     dynamic-atmosphere flowing-fluids dynamic-immersive-vehicles
-    immersive-vehicles sable nether-depths freeterraforged
+    immersive-vehicles mts-official-content-pack sable nether-depths freeterraforged
     create create-diesel-generators power-grid
     dynamic-backpacks dynamic-despawn
     pams-harvestcraft-2-food-core pams-harvestcraft-2-crops
@@ -59,7 +62,8 @@ CONFIG_FILES = ("config/netherdepths-overlay-server.toml",)
 COMMON = {"id", "name", "side", "filename", "mods", "bundled"}
 GITHUB_FIELDS = COMMON | {"repository", "tag", "commit", "prerelease", "sha256"}
 MODRINTH_FIELDS = COMMON | {"project", "version", "release", "url", "sha512"}
-FIELDS = {"github": GITHUB_FIELDS, "modrinth": MODRINTH_FIELDS,
+CURSEFORGE_FIELDS = COMMON | {"project", "slug", "file", "release", "url", "sha512"}
+FIELDS = {"github": GITHUB_FIELDS, "modrinth": MODRINTH_FIELDS, "curseforge": CURSEFORGE_FIELDS,
           "library": MODRINTH_FIELDS | {"needed-by"}}
 
 
@@ -77,6 +81,16 @@ def load_roster(root=ROOT):
 def entries(roster, side=None):
     found = [entry for kind in FIELDS for entry in roster.get(kind, [])]
     return [entry for entry in found if side is None or entry["side"] in ("both", side)]
+
+
+def is_curseforge(entry):
+    return "file" in entry
+
+
+def curseforge_url(entry):
+    """CurseForge's own address for a file; its folders are the file's number."""
+    return (f"https://mediafilez.forgecdn.net/files/{entry['file'] // 1000}/{entry['file'] % 1000}/"
+            f"{urllib.parse.quote(entry['filename'])}")
 
 
 def version_of(entry):
@@ -107,19 +121,26 @@ def validate(roster):
                 require(re.fullmatch(r"[0-9a-f]{64}", entry["sha256"]), f"{label}: bad sha256")
                 require(entry["prerelease"] is ("-" in entry["tag"]),
                         f"{label}: prerelease must say whether {entry['tag']} is one")
+            elif kind == "curseforge":
+                require(re.fullmatch(r"[0-9a-f]{128}", entry["sha512"]), f"{label}: bad sha512")
+                require(all(type(entry[name]) is int and entry[name] > 0 for name in ("project", "file")),
+                        f"{label}: project and file must be CurseForge numbers")
+                require(entry["url"] == curseforge_url(entry),
+                        f"{label}: url must be that file's own address on mediafilez.forgecdn.net")
             else:
                 require(re.fullmatch(r"[0-9a-f]{128}", entry["sha512"]), f"{label}: bad sha512")
                 require(entry["url"] == suite_tool.modrinth_url(entry),
                         f"{label}: url must be the project's own file on cdn.modrinth.com")
 
-    listed = {entry["id"] for kind in ("github", "modrinth") for entry in roster.get(kind, [])}
+    listed = {entry["id"] for kind in ("github", "modrinth", "curseforge")
+              for entry in roster.get(kind, [])}
     require(listed == ALLOWED, f"roster.toml: differs from John's list: {sorted(listed ^ ALLOWED)}")
     for field in ("id", "filename"):
         values = [entry[field].lower() for entry in entries(roster)]
         repeated = sorted({value for value in values if values.count(value) > 1})
         require(not repeated, f"roster.toml: repeated {field} {repeated}")
     require({entry["id"] for entry in roster["modrinth"] if entry["side"] == "client"} == CLIENT_ONLY
-            and all(entry["side"] == "both" for entry in roster["github"]),
+            and all(entry["side"] == "both" for entry in roster["github"] + roster["curseforge"]),
             f"roster.toml: exactly {sorted(CLIENT_ONLY)} are client-only")
     sides = {entry["id"]: entry["side"] for entry in entries(roster)}
     for entry in roster.get("library", []):
@@ -148,6 +169,8 @@ def render_pin(entry):
 def source_page(entry):
     if is_ours(entry):
         return f"https://github.com/{entry['repository']}/releases/tag/{entry['tag']}"
+    if is_curseforge(entry):
+        return f"https://www.curseforge.com/minecraft/mc-mods/{entry['slug']}/files/{entry['file']}"
     return f"https://modrinth.com/mod/{entry['project']}/version/{entry['version']}"
 
 
@@ -228,12 +251,35 @@ def check(root=ROOT):
 
 # -------------------------------------------------------------------- verify
 
+def check_curseforge_record(entry, found):
+    require(found == file_url(entry), f"{entry['id']}: CurseForge gives {found} for project "
+            f"{entry['project']}, file {entry['file']}, the roster says {file_url(entry)}")
+
+
+def curseforge_file(entry):
+    """Where CurseForge's public download button for this project and file leads."""
+    request = urllib.request.Request(
+        f"https://www.curseforge.com/api/v1/mods/{entry['project']}/files/{entry['file']}/download",
+        headers={"User-Agent": "sickos-pack-check"})
+    opener = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar()))
+    for attempt in range(3):
+        try:
+            with opener.open(request, timeout=60) as response:
+                return response.geturl().split("?")[0]
+        except OSError as error:
+            if attempt == 2:
+                raise SuiteError(f"{request.full_url}: {error}") from error
+        time.sleep(2 * (attempt + 1))
+
+
 def fetch_entry(entry, minecraft):
     if is_ours(entry):
         repository, tag = entry["repository"], entry["tag"]
         release = suite_tool.github_api(f"repos/{repository}/releases/tags/{tag}")
         suite_tool.check_github_record(
             entry, release, suite_tool.github_api(f"repos/{repository}/commits/{tag}")["sha"])
+    elif is_curseforge(entry):
+        check_curseforge_record(entry, curseforge_file(entry))
     else:
         version = suite_tool.modrinth_api(f"version/{entry['version']}")
         suite_tool.check_modrinth_record({**entry, "channels": ["stable"]}, version, minecraft)

@@ -189,6 +189,17 @@
       "source": "https://github.com/brooswit-minecraft/layered-blocks-flowing-fluids-immersion/releases/tag/v0.2.3"
     },
     {
+      "id": "mts-official-content-pack",
+      "name": "MTS Official Content Pack",
+      "version": "29",
+      "side": "both",
+      "prerelease": false,
+      "file": "mods/MTS Official Pack-1.21.1-V29.jar",
+      "url": "https://mediafilez.forgecdn.net/files/7933/734/MTS%20Official%20Pack-1.21.1-V29.jar",
+      "sha512": "b7c3ced28a8a13a78c0a02a583cb92839b89f0565160fa1ce5943d40efd10c74cb5bee4bc4026cf42e66541320b4e53c360c49087bdab821887dd712a156734e",
+      "source": "https://www.curseforge.com/minecraft/mc-mods/transport-simulator-official-vehicle-set/files/7933734"
+    },
+    {
       "id": "nether-depths",
       "name": "Nether Depths",
       "version": "0.5.0",

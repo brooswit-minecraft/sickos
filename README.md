@@ -11,7 +11,7 @@ release process.
 
 ## The mods
 
-26 mods, picked by John, and the 3 libraries they require. Exact versions, hashes and
+27 mods, picked by John, and the 3 libraries they require. Exact versions, hashes and
 sources are in [pack/roster.toml](pack/roster.toml); the generated
 [client](pack/client-manifest.json) and [server](pack/server-manifest.json) manifests list
 what each side gets.
@@ -20,7 +20,7 @@ what each side gets.
 |---|---|
 | Layers | Layered Blocks, Layered Block Slopes, Layered Block Generation, Layered Block Vanilla Immersion, Layered Blocks Flowing Fluids Immersion |
 | World | FreeTerraForged, Nether Depths, Flowing Fluids, Dynamic Atmosphere (prerelease) |
-| Vehicles | Immersive Vehicles, Dynamic Immersive Vehicles (experimental), Sable |
+| Vehicles | Immersive Vehicles, MTS Official Content Pack (its vehicles), Dynamic Immersive Vehicles (experimental), Sable |
 | Create | Create, Create Diesel Generators, Create Power Grid |
 | Food | Pam's HarvestCraft 2 Food Core, Crops, Trees, Food Extended |
 | Play | Dynamic Backpacks, Dynamic Despawn, Passable Foliage |
@@ -28,7 +28,8 @@ what each side gets.
 | Libraries | Architectury API (for Power Grid), Kiwi (for Passable Foliage), Balm (client only, for Default Options) |
 
 Sable already contains its Companion library. Our own mods come from their GitHub
-releases, the others from their authors' own Modrinth files.
+releases, the others from their authors' own Modrinth files, except MTS Official Content
+Pack: that one is downloaded from CurseForge.
 
 ## Install
 
@@ -63,21 +64,15 @@ before you make a world; chunks that already exist keep what they have.
 
 Most of what follows is inherited from the
 [schematic](https://github.com/brooswit-minecraft/schematic) template, kept so future
-`git merge template/main` pulls stay cheap. Where it mentions `server-update.yml`: Sickos
-removed that workflow on purpose, so keep it removed when you merge the template (see
+`git merge template/main` pulls stay cheap. Sickos removed `server-update.yml` and
+`modrinth-sync.yml` on purpose, so keep them removed when you merge the template (see
 [No hosted server](#no-hosted-server)).
 
-## Managed Modrinth listing
+## Modrinth listing (retired)
 
-The public Modrinth listing is repository-owned. Edit structured fields in
-`.modrinth/project.json` and formatted copy in `.modrinth/description.md`.
-After a merge to `main`, `.github/workflows/modrinth-sync.yml` updates the
-Modrinth project and verifies the resulting values by reading them back.
-
-Do not put credentials in either file. CI reads `MODRINTH_PROJECT_ID` from a
-repository variable and `MODRINTH_TOKEN` from a repository secret. Moderation,
-permissions, members, monetization, gallery media, and deletion remain manual
-controls and are intentionally outside the sync schema.
+Sickos is no longer published on Modrinth, and nothing updates that listing
+after a merge any more. `.modrinth/` keeps its last text. The third-party mods
+this pack uses are still downloaded from their authors' own Modrinth pages.
 
 ---
 

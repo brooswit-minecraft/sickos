@@ -26,7 +26,6 @@ ALLOWED_SECRETS = {
     "da-auto-bump.yml": AUTO_BUMP | {"GITHUB_TOKEN"},
     "mod-auto-bump-poll.yml": AUTO_BUMP,
     "rinth-dogfood.yml": {"MODRINTH_TOKEN"},
-    "rinth-icon.yml": {"MODRINTH_TOKEN"},
     "rinth-listing.yml": {"MODRINTH_TOKEN"},
     READ_ONLY_WORKFLOW: {
         "SERVER_SFTP_USERNAME", "SERVER_SFTP_PASSWORD",
@@ -34,20 +33,13 @@ ALLOWED_SECRETS = {
     },
 }
 ALLOWED_SHARED_WORKFLOWS = {
-    "reusable-ci.yml", "reusable-dependency-check.yml",
-    "reusable-release.yml", "reusable-modrinth-sync.yml",
-}
-# The shared Modrinth listing workflow declares no secrets, so it can only be
-# given all of them. That is allowed for this one reviewed commit, which reads
-# MODRINTH_TOKEN alone, and for nothing else.
-INHERIT_ALLOWED = {
-    "modrinth-sync.yml": "brooswit-minecraft/schematic/.github/workflows/"
-                         "reusable-modrinth-sync.yml@e9f415720c06dfbd0ef4c790f5b1ccaa5ac41ce9",
+    "reusable-ci.yml", "reusable-dependency-check.yml", "reusable-release.yml",
 }
 REMOVED = (
     ".github/workflows/server-update.yml", ".github/workflows/server-tuning.yml",
     ".github/workflows/reset-world.yml", ".github/workflows/save-on.yml",
     ".github/workflows/place-demo-car.yml", ".github/workflows/inspect-reset-target.yml",
+    ".github/workflows/modrinth-sync.yml", ".github/workflows/rinth-icon.yml",
     "scripts/sync-server-config.py", "scripts/reset-server-world.py",
     "scripts/reset-world.py", "scripts/save-on.py", "scripts/place-demo-car.py",
     "scripts/inspect-reset-target.py", "scripts/generate-default-servers.py",
@@ -74,8 +66,7 @@ def workflow_problems(name, text):
     if re.search(r"^\s*workflow_run\s*:", text, re.MULTILINE) or re.search(
             r"^on:.*\bworkflow_run\b", text, re.MULTILINE):
         problems.append("runs after another workflow (workflow_run)")
-    callers = re.findall(r"uses:\s*(\S+/\.github/workflows/\S+)", text)
-    if re.search(r"secrets:\s*[\"']?inherit", text) and callers != [INHERIT_ALLOWED.get(name)]:
+    if re.search(r"secrets:\s*[\"']?inherit", text):
         problems.append("passes every repository secret on (secrets: inherit)")
     if re.search(r"secrets\s*\[|toJSON\(\s*secrets", text, re.IGNORECASE):
         problems.append("reads secrets by a computed name")
