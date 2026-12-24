@@ -9,7 +9,10 @@ GitHub only runs a manual or chained workflow that exists on the default
 branch, so a workflow that is absent here cannot be started from the Actions
 page, by a release, or from an old branch or tag either.
 """
+import os
 import re
+import subprocess
+import tempfile
 import unittest
 from pathlib import Path
 
@@ -64,7 +67,7 @@ def workflow_problems(name, text):
     """Why this workflow could reach a hosted server; empty when it can't."""
     text = code(text)
     problems = []
-    if name != "staging-server-deploy.yml" and (re.search(r"^\s*workflow_run\s*:", text, re.MULTILINE) or re.search(
+    if name != "verified-server-deploy.yml" and (re.search(r"^\s*workflow_run\s*:", text, re.MULTILINE) or re.search(
             r"^on:.*\bworkflow_run\b", text, re.MULTILINE)):
         problems.append("runs after another workflow (workflow_run)")
     if re.search(r"secrets:\s*[\"']?inherit", text):
@@ -115,34 +118,85 @@ class NoServerDeployTest(unittest.TestCase):
         self.assertNotIn("SERVER_RCON", workflow + source)
 
     def test_new_deploy_contract_is_narrow(self):
-        staging = code((WORKFLOWS / "staging-server-deploy.yml").read_text())
+        deploy = code((WORKFLOWS / "verified-server-deploy.yml").read_text())
         for fragment in ("workflows: [CI]", "types: [completed]", "branches: [main]",
                          "workflow_run.conclusion == 'success'", "workflow_run.event == 'push'",
-                         "workflow_run.head_branch == 'main'",
-                         "workflow_run.head_repository.full_name == github.repository"):
-            self.assertIn(fragment, staging)
-        self.assertNotIn("secrets.", staging)
-        deploy = code((WORKFLOWS / "verified-server-deploy.yml").read_text())
-        for fragment in ("workflow_call:", "environment: sickos-", "cancel-in-progress: false",
+                         "workflow_run.head_branch == 'main'", "workflow_dispatch:",
+                         "github.ref == 'refs/heads/main'",
+                         "workflow_run.head_repository.full_name == github.repository",
+                         "environment: sickos-${{ needs.preflight.outputs.target }}", "cancel-in-progress: false",
                          "needs: preflight", "needs.preflight.outputs.decision == 'eligible'",
                          "vars.SICKOS_DEPLOY_ENABLED == 'true'", "StrictHostKeyChecking=yes",
                          "GlobalKnownHostsFile=/dev/null", "UserKnownHostsFile=", "ClearAllForwardings=yes",
                          "steps.recheck.outputs.asset_digest == steps.gate.outputs.asset_digest",
                          '"$USER@$HOST" sickos-receive < "$RUNNER_TEMP/sickos-runtime.tar.gz"'):
             self.assertIn(fragment, deploy)
+        preflight, protected = deploy.split("\n  deploy:\n", 1)
+        self.assertNotIn("secrets.", preflight)
+        self.assertNotIn("environment: sickos-", preflight)
+        self.assertNotIn("workflow_call:", deploy)
+        self.assertNotIn("secrets: inherit", deploy)
         self.assertNotIn("upload-artifact", deploy)
+        self.assertLess(protected.index("Check protected deployment credentials before building"),
+                        protected.index("Materialize private exact server bundle"))
         release = code((WORKFLOWS / "release.yml").read_text())
         self.assertIn("needs.verify-release.outputs.outcome == 'published'", release)
         self.assertIn("needs.check-existing.outputs.prerelease == 'false'", release)
         self.assertIn("github.event.action == 'published'", release)
         self.assertIn("!github.event.release.prerelease", release)
-        self.assertEqual(2, release.count("gh workflow run production-server-deploy.yml"))
-        production = code((WORKFLOWS / "production-server-deploy.yml").read_text())
-        self.assertIn("workflow_dispatch:", production)
-        self.assertIn("github.ref == 'refs/heads/main'", production)
-        self.assertIn("environment: production", production)
+        self.assertEqual(2, release.count("gh workflow run verified-server-deploy.yml"))
+        self.assertFalse((WORKFLOWS / "staging-server-deploy.yml").exists())
+        self.assertFalse((WORKFLOWS / "production-server-deploy.yml").exists())
         self.assertEqual({"server_host.py", "server_gate.py", "build_bundle.py"},
                          {p.name for p in (ROOT / "deploy").glob("*.py")})
+
+    def test_credential_diagnostics_are_early_and_do_not_print_contents(self):
+        good = {"HOST": "staging.example.invalid", "PORT": "22", "USER": "receiver",
+                "SSH_KEY": "fake-key-never-print", "KNOWN_HOSTS": "fake-host-key-never-print"}
+        def check(**changes):
+            env = {**os.environ, **good, **changes}
+            result = subprocess.run(["bash", str(ROOT / "deploy/check_credentials.sh")],
+                                    env=env, capture_output=True, text=True)
+            self.assertNotIn(good["SSH_KEY"], result.stdout + result.stderr)
+            self.assertNotIn(good["KNOWN_HOSTS"], result.stdout + result.stderr)
+            return result
+        self.assertEqual(0, check().returncode)
+        for key, name, value in (("SSH_KEY", "SICKOS_DEPLOY_SSH_KEY", ""),
+                                 ("KNOWN_HOSTS", "SICKOS_DEPLOY_KNOWN_HOSTS", ""),
+                                 ("HOST", "SICKOS_DEPLOY_HOST", ""),
+                                 ("USER", "SICKOS_DEPLOY_USER", ""),
+                                 ("PORT", "SICKOS_DEPLOY_PORT", "70000"),
+                                 ("PORT", "SICKOS_DEPLOY_PORT", "0")):
+            with self.subTest(key=key, value=value):
+                result = check(**{key: value})
+                self.assertNotEqual(0, result.returncode)
+                self.assertIn(name, result.stderr)
+
+    def test_direct_event_identity_rejects_malformed_inputs(self):
+        # Execute the actual workflow's no-credentials identity gate with fake inputs.
+        workflow = (WORKFLOWS / "verified-server-deploy.yml").read_text()
+        block = workflow.split("id: identify", 1)[1].split("        run: |\n", 1)[1].split("      - uses:", 1)[0]
+        script = "\n".join(line[10:] for line in block.splitlines())
+        good = {"TARGET": "production", "SOURCE_SHA": "a" * 40, "SEQUENCE": "41", "RELEASE_TAG": "v0.74.1"}
+        with tempfile.TemporaryDirectory() as d:
+            output = Path(d) / "output"
+            def check(**changes):
+                output.write_text("")
+                env = {**os.environ, **good, **changes, "GITHUB_OUTPUT": str(output)}
+                result = subprocess.run(["bash", "-e", "-c", script], env=env, capture_output=True, text=True)
+                return result, output.read_text()
+            result, body = check()
+            self.assertEqual(0, result.returncode)
+            self.assertEqual(f"target=production\nsha={'a'*40}\nsequence=41\ntag=v0.74.1\n", body)
+            result, body = check(TARGET="staging", RELEASE_TAG="")
+            self.assertEqual(0, result.returncode)
+            self.assertIn("target=staging\n", body)
+            for changes in ({"SEQUENCE": "1.5"}, {"SEQUENCE": "0"}, {"SOURCE_SHA": "abc"},
+                            {"RELEASE_TAG": "v0.75.0-beta.1"}, {"TARGET": "staging"}):
+                with self.subTest(changes=changes):
+                    result, body = check(**changes)
+                    self.assertNotEqual(0, result.returncode)
+                    self.assertEqual("", body)
 
     def test_a_release_carries_no_secrets(self):
         release = code((WORKFLOWS / "release.yml").read_text(encoding="utf-8"))

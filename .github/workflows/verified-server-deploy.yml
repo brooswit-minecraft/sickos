@@ -1,21 +1,26 @@
 name: Verified Sickos server deployment
 
+# Bind protected environment credentials directly in this workflow's job.
+# Caller-propagated secrets are not reliable for environment-only credentials.
 on:
-  workflow_call:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
     inputs:
-      environment:
+      sha:
+        description: Exact published release commit SHA
         required: true
         type: string
-      sha:
+      tag:
+        description: Published stable release tag
         required: true
         type: string
       sequence:
+        description: Release workflow run number (positive whole number)
         required: true
-        type: number
-      tag:
-        required: false
         type: string
-        default: ''
 
 permissions:
   contents: read
@@ -25,17 +30,47 @@ jobs:
   # completed old CI/release run must not replace the newest pending deploy.
   # This preflight has no environment or deploy credentials.
   preflight:
-    if: github.repository == 'brooswit-minecraft/sickos' && (inputs.environment == 'staging' || inputs.environment == 'production')
+    # Never accept pull request/fork output, or a manual dispatch off main.
+    if: |
+      github.repository == 'brooswit-minecraft/sickos' &&
+      github.ref == 'refs/heads/main' &&
+      (github.event_name == 'workflow_dispatch' ||
+       (github.event_name == 'workflow_run' &&
+        github.event.workflow_run.conclusion == 'success' &&
+        github.event.workflow_run.event == 'push' &&
+        github.event.workflow_run.head_branch == 'main' &&
+        github.event.workflow_run.head_repository.full_name == github.repository))
     runs-on: ubuntu-latest
     timeout-minutes: 5
     outputs:
       decision: ${{ steps.gate.outputs.decision }}
+      target: ${{ steps.identify.outputs.target }}
+      sha: ${{ steps.identify.outputs.sha }}
+      sequence: ${{ steps.identify.outputs.sequence }}
+      tag: ${{ steps.identify.outputs.tag }}
     defaults:
       run:
         working-directory: candidate
     env:
       SICKOS_SOURCE_ROOT: ${{ github.workspace }}/candidate
     steps:
+      - name: Identify authorized event
+        id: identify
+        working-directory: ${{ github.workspace }}
+        env:
+          TARGET: ${{ github.event_name == 'workflow_run' && 'staging' || 'production' }}
+          SOURCE_SHA: ${{ github.event_name == 'workflow_run' && github.event.workflow_run.head_sha || inputs.sha }}
+          SEQUENCE: ${{ github.event_name == 'workflow_run' && github.event.workflow_run.run_number || inputs.sequence }}
+          RELEASE_TAG: ${{ inputs.tag }}
+        run: |
+          [[ "$SOURCE_SHA" =~ ^[0-9a-f]{40}$ ]] || { echo '::error::Invalid source SHA'; exit 1; }
+          [[ "$SEQUENCE" =~ ^[1-9][0-9]*$ ]] || { echo '::error::Sequence must be a positive whole number'; exit 1; }
+          if [ "$TARGET" = production ]; then
+            [[ "$RELEASE_TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo '::error::Production requires an exact stable release tag'; exit 1; }
+          else
+            [[ -z "$RELEASE_TAG" ]] || { echo '::error::Unexpected staging release tag'; exit 1; }
+          fi
+          printf 'target=%s\nsha=%s\nsequence=%s\ntag=%s\n' "$TARGET" "$SOURCE_SHA" "$SEQUENCE" "$RELEASE_TAG" >> "$GITHUB_OUTPUT"
       - uses: actions/checkout@v4
         with:
           ref: ${{ github.sha }}
@@ -43,7 +78,7 @@ jobs:
           persist-credentials: false
       - uses: actions/checkout@v4
         with:
-          ref: ${{ inputs.sha }}
+          ref: ${{ steps.identify.outputs.sha }}
           path: candidate
           persist-credentials: false
       - uses: actions/setup-python@v5
@@ -53,22 +88,23 @@ jobs:
         id: gate
         env:
           GH_TOKEN: ${{ github.token }}
-          TARGET: ${{ inputs.environment }}
-          SOURCE_SHA: ${{ inputs.sha }}
-          RELEASE_TAG: ${{ inputs.tag }}
+          TARGET: ${{ steps.identify.outputs.target }}
+          SOURCE_SHA: ${{ steps.identify.outputs.sha }}
+          RELEASE_TAG: ${{ steps.identify.outputs.tag }}
         run: |
           python3 "$GITHUB_WORKSPACE/deployment-control/deploy/server_gate.py" --environment "$TARGET" --sha "$SOURCE_SHA" \
             --tag "$RELEASE_TAG" --output "$GITHUB_OUTPUT"
 
   deploy:
     needs: preflight
-    if: needs.preflight.outputs.decision == 'eligible'
+    if: needs.preflight.outputs.decision == 'eligible' && (needs.preflight.outputs.target == 'staging' || needs.preflight.outputs.target == 'production')
     runs-on: ubuntu-latest
     # Environment-specific protected variables and secrets; no repository-wide
-    # secret inheritance. A host is not touched until the owner enables it.
-    environment: sickos-${{ inputs.environment }}
+    # secret inheritance. This is a direct job, not a reusable workflow.
+    # A host is not touched until the owner enables it.
+    environment: sickos-${{ needs.preflight.outputs.target }}
     concurrency:
-      group: sickos-server-${{ inputs.environment }}
+      group: sickos-server-${{ needs.preflight.outputs.target }}
       cancel-in-progress: false
     timeout-minutes: 35
     defaults:
@@ -87,7 +123,7 @@ jobs:
           persist-credentials: false
       - uses: actions/checkout@v4
         with:
-          ref: ${{ inputs.sha }}
+          ref: ${{ needs.preflight.outputs.sha }}
           path: candidate
           persist-credentials: false
       - uses: actions/setup-python@v5
@@ -97,15 +133,24 @@ jobs:
         id: gate
         env:
           GH_TOKEN: ${{ github.token }}
-          TARGET: ${{ inputs.environment }}
-          SOURCE_SHA: ${{ inputs.sha }}
-          RELEASE_TAG: ${{ inputs.tag }}
+          TARGET: ${{ needs.preflight.outputs.target }}
+          SOURCE_SHA: ${{ needs.preflight.outputs.sha }}
+          RELEASE_TAG: ${{ needs.preflight.outputs.tag }}
         run: |
           python3 "$GITHUB_WORKSPACE/deployment-control/deploy/server_gate.py" --environment "$TARGET" --sha "$SOURCE_SHA" \
             --tag "$RELEASE_TAG" --output "$GITHUB_OUTPUT"
       - name: Hosting not yet enabled
         if: steps.gate.outputs.decision == 'eligible' && vars.SICKOS_DEPLOY_ENABLED != 'true'
         run: echo "Owner has not enabled this hosting environment; no deployment." >> "$GITHUB_STEP_SUMMARY"
+      - name: Check protected deployment credentials before building
+        if: steps.gate.outputs.decision == 'eligible' && vars.SICKOS_DEPLOY_ENABLED == 'true'
+        env:
+          HOST: ${{ vars.SICKOS_DEPLOY_HOST }}
+          PORT: ${{ vars.SICKOS_DEPLOY_PORT || '22' }}
+          USER: ${{ vars.SICKOS_DEPLOY_USER }}
+          SSH_KEY: ${{ secrets.SICKOS_DEPLOY_SSH_KEY }}
+          KNOWN_HOSTS: ${{ secrets.SICKOS_DEPLOY_KNOWN_HOSTS }}
+        run: bash "$GITHUB_WORKSPACE/deployment-control/deploy/check_credentials.sh"
       - uses: actions/setup-java@v4
         if: steps.gate.outputs.decision == 'eligible' && vars.SICKOS_DEPLOY_ENABLED == 'true'
         with:
@@ -126,10 +171,10 @@ jobs:
         if: steps.gate.outputs.decision == 'eligible' && vars.SICKOS_DEPLOY_ENABLED == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
-          TARGET: ${{ inputs.environment }}
-          SOURCE_SHA: ${{ inputs.sha }}
-          SEQUENCE: ${{ inputs.sequence }}
-          RELEASE_TAG: ${{ inputs.tag }}
+          TARGET: ${{ needs.preflight.outputs.target }}
+          SOURCE_SHA: ${{ needs.preflight.outputs.sha }}
+          SEQUENCE: ${{ needs.preflight.outputs.sequence }}
+          RELEASE_TAG: ${{ needs.preflight.outputs.tag }}
           RELEASE_ID: ${{ steps.gate.outputs.release_id }}
           PACK_VERSION: ${{ steps.gate.outputs.version }}
           ASSET_DIGEST: ${{ steps.gate.outputs.asset_digest }}
@@ -151,16 +196,16 @@ jobs:
         id: recheck
         env:
           GH_TOKEN: ${{ github.token }}
-          TARGET: ${{ inputs.environment }}
-          SOURCE_SHA: ${{ inputs.sha }}
-          RELEASE_TAG: ${{ inputs.tag }}
+          TARGET: ${{ needs.preflight.outputs.target }}
+          SOURCE_SHA: ${{ needs.preflight.outputs.sha }}
+          RELEASE_TAG: ${{ needs.preflight.outputs.tag }}
         run: |
           python3 "$GITHUB_WORKSPACE/deployment-control/deploy/server_gate.py" --environment "$TARGET" --sha "$SOURCE_SHA" \
             --tag "$RELEASE_TAG" --output "$GITHUB_OUTPUT"
       - name: Send verified bundle to the fixed receiver
         if: steps.recheck.outputs.decision == 'eligible' && steps.recheck.outputs.release_id == steps.gate.outputs.release_id && steps.recheck.outputs.asset_id == steps.gate.outputs.asset_id && steps.recheck.outputs.asset_digest == steps.gate.outputs.asset_digest
         env:
-          TARGET: ${{ inputs.environment }}
+          TARGET: ${{ needs.preflight.outputs.target }}
           HOST: ${{ vars.SICKOS_DEPLOY_HOST }}
           PORT: ${{ vars.SICKOS_DEPLOY_PORT || '22' }}
           USER: ${{ vars.SICKOS_DEPLOY_USER }}
@@ -169,8 +214,7 @@ jobs:
         run: |
           # No arbitrary remote command or public RCON. The trusted key is
           # forced to exactly one root-owned receiver/environment on the host.
-          [[ "$HOST" =~ ^[A-Za-z0-9.-]+$ && "$USER" =~ ^[a-z_][a-z0-9_-]*$ && "$PORT" =~ ^[0-9]+$ ]]
-          [[ -n "$SSH_KEY" && -n "$KNOWN_HOSTS" ]]
+          bash "$GITHUB_WORKSPACE/deployment-control/deploy/check_credentials.sh"
           dir=$(mktemp -d)
           trap 'rm -rf "$dir"' EXIT
           chmod 700 "$dir"

@@ -13,8 +13,8 @@ are published or uploaded as Actions artifacts.
   stale runs; the host also remembers the last accepted CI run number. A
   docs-only change with identical pack and index does not restart the server.
 - Production: the existing Release workflow's **verified** published
-  stable-version outcome, explicitly dispatching the separate production
-  workflow because releases created with GITHUB_TOKEN do not wake a release
+  stable-version outcome, explicitly dispatching `verified-server-deploy.yml`
+  on main because releases created with GITHUB_TOKEN do not wake a release
   event (workflow_dispatch is the documented exception). This avoids holding
   the existing release queue during a large deployment. A manually published
   stable release also invokes the same receiver after the existing packaging
@@ -37,6 +37,12 @@ are published or uploaded as Actions artifacts.
   the final fresh gate; the receiver additionally rejects stale sequences.
 - No deployment runs on a PR, fork, failed CI run, dry run, or unset enable
   flag. The latest tool/CI code must be on main before enabling the host.
+- Both entry points reach the same direct environment-bound job; no reusable
+  workflow secret inheritance is needed. The job validates the named protected
+  credentials without printing their contents before spending time on a bundle.
+  If GitHub reports a credential is missing after configuration has been
+  corrected, trigger a **fresh** CI push or authorized stable-release dispatch
+  rather than replaying an earlier workflow run's credential snapshot.
 
 ## Host provisioning (owner operation, not CI)
 

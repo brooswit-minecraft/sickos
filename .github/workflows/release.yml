@@ -402,7 +402,7 @@ jobs:
           RELEASE_TAG: v${{ needs.check-existing.outputs.version }}
           SEQUENCE: ${{ github.run_number }}
         run: |
-          gh workflow run production-server-deploy.yml --repo "$GITHUB_REPOSITORY" --ref main \
+          gh workflow run verified-server-deploy.yml --repo "$GITHUB_REPOSITORY" --ref main \
             -f sha="$SOURCE_SHA" -f tag="$RELEASE_TAG" -f sequence="$SEQUENCE"
 
   # A real manually published release follows the same tag/asset/stability
@@ -422,5 +422,5 @@ jobs:
           RELEASE_TAG: ${{ github.event.release.tag_name }}
           SEQUENCE: ${{ github.run_number }}
         run: |
-          gh workflow run production-server-deploy.yml --repo "$GITHUB_REPOSITORY" --ref main \
+          gh workflow run verified-server-deploy.yml --repo "$GITHUB_REPOSITORY" --ref main \
             -f sha="$SOURCE_SHA" -f tag="$RELEASE_TAG" -f sequence="$SEQUENCE"
