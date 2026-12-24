@@ -1,0 +1,197 @@
+# Sickos server deployment (provider-neutral)
+
+This is the only authorized hosted write path. The retired Modrinth hosting,
+SFTP, RCON, and world-reset workflows remain removed. The normal GitHub
+Release and pack exports are unchanged; no third-party JARs or server bundle
+are published or uploaded as Actions artifacts.
+
+## Entry points
+
+- Staging: successful **CI** workflow from a push to this repository's main
+  branch only. The checkout is the exact successful CI SHA, not a mutable
+  checkout. A fresh main-ref check before and after materialization excludes
+  stale runs; the host also remembers the last accepted CI run number. A
+  docs-only change with identical pack and index does not restart the server.
+- Production: the existing Release workflow's **verified** published
+  stable-version outcome, explicitly dispatching the separate production
+  workflow because releases created with GITHUB_TOKEN do not wake a release
+  event (workflow_dispatch is the documented exception). This avoids holding
+  the existing release queue during a large deployment. A manually published
+  stable release also invokes the same receiver after the existing packaging
+  job. No dry run, draft, prerelease, or older stable version may deploy.
+  The deployment tooling is checked out from the trusted main workflow SHA;
+  pack inputs come from the separate exact release checkout, so a historical
+  stable tag lacking deployment code can still be deliberately deployed.
+  The actual tag is peeled to the exact source commit, not inferred from
+  target_commitish. The stable release inventory, release id, asset id,
+  canonical asset SHA-256, manifest and exact server JAR hashes are checked.
+- A terminal `Release-Hold` trailer or `Release-Only: true` blocks either
+  hosting target. Invalid or stranded trailers fail closed. Deployment does
+  not affect whether GitHub publishes a release or categorizes it as beta.
+- Jobs and host operations serialize per environment. Replays are safe skips;
+  stale staging CI sequences and lower production versions are skipped.
+  Reused version/sequence with different content is refused. A newer commit
+  arriving while a prior job builds cannot make the prior run eligible after
+  the final fresh gate; the receiver additionally rejects stale sequences.
+- No deployment runs on a PR, fork, failed CI run, dry run, or unset enable
+  flag. The latest tool/CI code must be on main before enabling the host.
+
+## Host provisioning (owner operation, not CI)
+
+Create two isolated runtime users/groups, `sickos-staging` and
+`sickos-production`, without login or sudo. Separate roots are mandatory:
+
+```
+/srv/sickos/staging/      # root-owned non-writable by group/other
+  releases/             # root-owned directory
+  shared/               # root-owned directory
+    world/              # actual directory, owned by sickos-staging
+  backups/              # root-owned, mode 0700 recommended
+/srv/sickos/production/  # same structure, own world and runtime UID
+/etc/sickos/staging/    # root-owned, owner-supplied config
+  server.properties
+  user_jvm_args.txt
+  eula.txt
+/etc/sickos/production/ # same config shape, different port/limits
+```
+
+First deployment requires an empty `shared/world`, no `current` symlink,
+and no `state.json`. Do not point this receiver at an existing legacy world
+without a deliberate migration and backup. Never share staging/production
+worlds. The receiver installs the real FreeTerraForged default preset in
+`shared/world/datapacks/freeterraforged-preset.zip` **before the first real
+boot**; it rejects existing worlds missing the verified preset and changes
+to the preset until an owner-approved world migration.
+
+Install the reviewed `deploy/server_host.py` as
+`/usr/local/sbin/sickos-deploy`, owned by root and mode 0755, with Python 3.11+
+and Java 21 installed. It has no shell eval and never runs received files as
+root. It accepts only the single fixed `staging` or `production` argument;
+the archive is its stdin. The root-owned deployment identity should have a
+separate SSH key/account for each environment, a forced command exactly
+`sudo -n /usr/local/sbin/sickos-deploy staging` (or `production`), and
+`restrict` (no TTY, forwarding, user RC or agent). Sudoers permits ONLY that
+exact command and argument; never general sudo. Disable password login for
+these accounts. The runtime accounts have no deployment privileges.
+
+Example systemd unit for staging (production uses its own names and limits):
+
+```ini
+[Unit]
+Description=Sickos staging Minecraft
+After=network-online.target
+
+[Service]
+Type=simple
+User=sickos-staging
+Group=sickos-staging
+WorkingDirectory=/srv/sickos/staging/current
+ExecStart=/usr/bin/bash run.sh nogui
+StandardOutput=journal
+StandardError=journal
+KillSignal=SIGTERM
+TimeoutStopSec=180
+Restart=no
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/srv/sickos/staging
+MemoryMax=6G
+UMask=0027
+
+[Install]
+WantedBy=multi-user.target
+```
+
+The initial unit need not be started until the first bundle. Production
+`MemoryMax=14G` (or up to 16G only with measured OS/staging headroom). Example
+owner-managed JVM args: staging `-Xms1G -Xmx4G`, production
+`-Xms2G -Xmx12G`. Memory limits are cgroup limits, not the heap setting.
+Only open the two selected game TCP ports; SSH key access is restricted.
+No public RCON or query port. The local readiness check tests the game port
+and the specific systemd invocation's real Minecraft "Done" message.
+
+The root-owned `server.properties` must include explicit
+
+```properties
+server-ip=
+server-port=25566
+level-name=world
+online-mode=true
+enable-rcon=false
+enable-query=false
+enable-status=true
+max-players=4
+```
+
+Production uses 25565 and its owner-chosen player limit. Other reviewed
+properties are allowed, provided the syntax is simple `key=value` with no
+duplicate keys or escaping. Set whitelist/security policy deliberately,
+especially on staging. EULA must be accepted explicitly by the owner, and
+only as the host file `eula.txt` containing `eula=true`; it is never carried
+by a published pack or received bundle. The temporary local preset writer
+uses an isolated test-world EULA file, which is not part of the bundle.
+
+## GitHub environments
+
+Configure `sickos-staging` and `sickos-production` independently after the
+host receiver is installed. Environment variables:
+
+- `SICKOS_DEPLOY_ENABLED`: exactly `true` is the explicit enable switch;
+  absent/false leaves both the host and credentials untouched.
+- `SICKOS_DEPLOY_HOST`, `SICKOS_DEPLOY_PORT` (default 22),
+  `SICKOS_DEPLOY_USER`: the environment-specific restricted deploy account.
+- Environment-scoped secrets `SICKOS_DEPLOY_SSH_KEY` and
+  `SICKOS_DEPLOY_KNOWN_HOSTS`: private key and pinned known_hosts entry
+  obtained out-of-band from the real host. Never use ssh-keyscan as trust.
+
+Keep the key scope and environment branch protection limited to trusted
+repository workflows. The job streams its private runtime bundle over SSH to
+the fixed receiver, with a fixed harmless marker command (the forced receiver ignores it), never writes a public artifact,
+uses strict host key checking and deletes the local bundle/key afterward.
+No credential is read during the build/test steps.
+
+## Recovery and safety
+
+The server-only runtime uses the real pinned Packwiz installer and NeoForge
+installer, verifies all server-side JARs, generates the real FreeTerraForged
+preset in an isolated server and excludes its test helper/world/config.
+The receiver accepts regular files and strictly enumerated paths only; no
+archive symlinks/hardlinks/devices, absolute paths or traversal. It enforces
+size/count limits and SHA-256 for every file before stopping a service.
+
+Under a per-environment lock the receiver saves and stops only the selected
+service, requires the previously active invocation to log a clean dimension save, snapshots the entire shared directory (world and player lists),
+then atomically switches `current`. If candidate startup fails, it stops the
+candidate, preserves rejected shared data in the backup directory, restores
+the original shared snapshot and prior runtime, and waits for the old
+service to reach readiness. First-boot failure leaves no active current.
+Backups are deliberately retained; the owner must manage retention/free
+space. Do not remove a backup until its world restoring value is understood.
+A power loss or failed rollback leaves a root-owned `pending.json` and refuses
+any further deployment. An operator must inspect the actual service, root
+state, backup and old/new paths in that marker before resolving it. Never
+delete this marker blindly. The receiver does not provide a reset command.
+
+The service's game directory is the runtime's release folder; world and
+player lists are shared symlinks and remain isolated per environment.
+Each release installs the reviewed pack config, not a copy of the prior
+candidate's generated config. Host properties and heap are owner files.
+A successful host readiness check is not proof a real client joined.
+
+## Local verification
+
+```
+python3 -m unittest discover -s tests -p 'test_verified_deployment.py'
+python3 -m unittest discover -s tests -p 'test_no_server_deploy.py'
+```
+
+The fixtures exercise archive validation, first-install preset, held/stale/
+replay rules, malformed metadata, backup and rollback using a fake systemd
+adapter. CI also runs the existing pack/runtime checks. Deployment to a live
+host is never a test. To independently materialize the exact server bundle
+without connecting anywhere except official dependency sources, use
+`deploy/build_bundle.py` with the pinned installer files shown in the reusable
+workflow, a real checkout SHA, `--environment staging --sequence 1`, and an
+output file in a disposable directory. Never publish that private tarball.

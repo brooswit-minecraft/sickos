@@ -27,7 +27,8 @@ jobs:
           python-version: '3.12'
       - run: python3 -m unittest discover -s tests -p 'test_server_update_policy.py'
 
-  # Nothing here may deploy to, restart or reset a hosted server.
+  # Verify the only authorized provider-neutral deploy paths without connecting
+  # to a host. All prior Modrinth server controls stay removed.
   no-server-deploy:
     runs-on: ubuntu-latest
     steps:
@@ -38,6 +39,7 @@ jobs:
         with:
           python-version: '3.12'
       - run: python3 -m unittest discover -s tests -p 'test_no_server_deploy.py'
+      - run: python3 -m unittest discover -s tests -p 'test_verified_deployment.py'
 
   build:
     uses: brooswit-minecraft/schematic/.github/workflows/reusable-ci.yml@v1
