@@ -1,6 +1,6 @@
 {
   "name": "Sickos",
-  "version": "0.74.0",
+  "version": "0.74.1",
   "side": "server",
   "minecraft": "1.21.1",
   "neoforge": "21.1.268",
@@ -78,13 +78,13 @@
     {
       "id": "dynamic-immersive-vehicles",
       "name": "Dynamic Immersive Vehicles",
-      "version": "0.1.0-experimental.8",
+      "version": "0.1.0-experimental.9",
       "side": "both",
       "prerelease": true,
-      "file": "mods/dynamic-immersive-vehicles-0.1.0-experimental.8.jar",
-      "url": "https://github.com/brooswit-minecraft/dynamic-immersive-vehicles/releases/download/v0.1.0-experimental.8/dynamic-immersive-vehicles-0.1.0-experimental.8.jar",
-      "sha256": "db8b635550877072c1599a8a51ddd24b417b5319e88205b944ce192ead2ee266",
-      "source": "https://github.com/brooswit-minecraft/dynamic-immersive-vehicles/releases/tag/v0.1.0-experimental.8"
+      "file": "mods/dynamic-immersive-vehicles-0.1.0-experimental.9.jar",
+      "url": "https://github.com/brooswit-minecraft/dynamic-immersive-vehicles/releases/download/v0.1.0-experimental.9/dynamic-immersive-vehicles-0.1.0-experimental.9.jar",
+      "sha256": "8b8a5e003e05955ed58ee687a2156aa0e9090c93d877436e5152252105c2538c",
+      "source": "https://github.com/brooswit-minecraft/dynamic-immersive-vehicles/releases/tag/v0.1.0-experimental.9"
     },
     {
       "id": "flowing-fluids",
