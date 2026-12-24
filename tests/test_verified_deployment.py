@@ -12,10 +12,13 @@ import tempfile
 import unittest
 import zipfile
 from pathlib import Path
+from types import SimpleNamespace
+from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "deploy"))
-from server_host import (Config, deployment_decision, deploy, unpack, validate_manifest, PRESET)
+from server_host import (Config, deployment_decision, deploy, unpack, validate_manifest, PRESET,
+                         shared_usage, MIN_FREE_GROWTH_BYTES, MIN_FREE_GROWTH_INODES)
 from server_gate import verify_candidate
 from build_bundle import package, deterministic_preset
 
@@ -229,6 +232,98 @@ class HostTest(unittest.TestCase):
         self.assertEqual(["stop", "start", "stop", "start", "stop", "start"], self.system.calls)
         self.assertFalse((self.root / "pending.json").exists())
         self.assertEqual(6, json.loads((self.root / "state.json").read_text())["sequence"])
+
+    def test_low_capacity_keeps_running_world_and_releases_untouched(self):
+        value = manifest()
+        self.assertEqual("deployed", self.candidate(value))
+        shared = self.root / "shared"
+        # A sparse file counts by logical size, even when reflinks/cp might
+        # need much less. This ensures two copies are budgeted, not one.
+        world_file = shared / "world/region.mca"
+        with world_file.open("wb") as f:
+            f.truncate(64 * 1024**2)
+        block = 4096
+        size, entries = shared_usage(shared, self.root.stat().st_dev, block)
+        self.assertGreaterEqual(size, 64 * 1024**2)
+        margin = max(MIN_FREE_GROWTH_BYTES, size // 2)
+        inode_margin = max(MIN_FREE_GROWTH_INODES, entries // 2)
+        prior = (self.root / "current").resolve()
+        state = (self.root / "state.json").read_bytes()
+        releases = set((self.root / "releases").iterdir())
+        backups = set((self.root / "backups").iterdir())
+        before = ["stop", "start"]
+        changed = dict(value, sequence=6, sha=SHA2, pack_digest=DIGEST2)
+        for available, inodes, message in (
+                ((size + margin) // block, entries * 2 + inode_margin, "disk headroom"),
+                ((2 * size + margin + block - 1) // block, entries + inode_margin, "inode headroom")):
+            fs = SimpleNamespace(f_frsize=block, f_bsize=block, f_bavail=available, f_favail=inodes)
+            with self.subTest(message=message), patch("server_host.os.statvfs", return_value=fs):
+                with self.assertRaisesRegex(ValueError, message):
+                    self.candidate(changed)
+            self.assertEqual(before, self.system.calls)
+            self.assertEqual(prior, (self.root / "current").resolve())
+            self.assertEqual(state, (self.root / "state.json").read_bytes())
+            self.assertFalse((self.root / "pending.json").exists())
+            self.assertEqual(releases, set((self.root / "releases").iterdir()))
+            self.assertEqual(backups, set((self.root / "backups").iterdir()))
+            self.assertEqual(64 * 1024**2, world_file.stat().st_size)
+        # At the full two-copy-plus-margin threshold, a changed release can
+        # proceed. The old world is snapshotted and retained on failure.
+        enough = SimpleNamespace(f_frsize=block, f_bsize=block,
+                                 f_bavail=(2 * size + margin + block - 1) // block,
+                                 f_favail=2 * entries + inode_margin)
+        self.system.fail = True
+        with patch("server_host.os.statvfs", return_value=enough):
+            with self.assertRaisesRegex(RuntimeError, "failed candidate readiness"):
+                self.candidate(changed)
+        self.assertEqual(prior, (self.root / "current").resolve())
+        self.assertEqual(64 * 1024**2, world_file.stat().st_size)
+        self.assertEqual(state, (self.root / "state.json").read_bytes())
+        self.assertEqual(["stop", "start", "stop", "start", "stop", "start"], self.system.calls)
+        new_backup = (set((self.root / "backups").iterdir()) - backups).pop()
+        self.assertTrue((new_backup / "shared/world/region.mca").exists())
+        self.assertTrue((new_backup / "failed-shared/world/level.dat").exists())
+
+    def test_first_boot_low_space_and_replay_advance_do_not_restart(self):
+        value = manifest()
+        low = SimpleNamespace(f_frsize=4096, f_bsize=4096, f_bavail=1, f_favail=1)
+        with patch("server_host.os.statvfs", return_value=low):
+            with self.assertRaisesRegex(ValueError, "disk headroom"):
+                self.candidate(value)
+        # Availability can drop while the running world's tree is scanned.
+        high = SimpleNamespace(f_frsize=4096, f_bsize=4096, f_bavail=10**9, f_favail=10**9)
+        with patch("server_host.os.statvfs", side_effect=[high, low]):
+            with self.assertRaisesRegex(ValueError, "disk headroom"):
+                self.candidate(value)
+        self.assertEqual([], self.system.calls)
+        self.assertEqual([], list((self.root / "releases").iterdir()))
+        self.assertEqual([], list((self.root / "backups").iterdir()))
+        self.assertEqual(["world"], sorted(p.name for p in (self.root / "shared").iterdir()))
+        self.assertFalse((self.root / "pending.json").exists())
+        self.assertEqual("deployed", self.candidate(value))
+        with patch("server_host.require_snapshot_headroom", side_effect=AssertionError("no snapshot expected")):
+            self.assertEqual("replay", self.candidate(value))
+            self.assertEqual("advance", self.candidate(dict(value, sequence=6, sha=SHA2)))
+            self.assertEqual("stale", self.candidate(value))
+        self.assertEqual(["stop", "start"], self.system.calls)
+        self.assertEqual(6, json.loads((self.root / "state.json").read_text())["sequence"])
+
+    def test_shared_usage_never_follows_links(self):
+        external = self.dpath / "elsewhere"
+        external.mkdir()
+        huge = external / "not-in-shared"
+        with huge.open("wb") as f:
+            f.truncate(1024**3)
+        shared = self.root / "shared"
+        (shared / "world/link").symlink_to(huge)
+        size, entries = shared_usage(shared, shared.stat().st_dev, 4096)
+        self.assertEqual(3, entries)
+        self.assertLess(size, 1024**2)
+        with self.assertRaisesRegex(ValueError, "spans filesystems"):
+            shared_usage(shared, shared.stat().st_dev + 1, 4096)
+        os.mkfifo(shared / "world/special")
+        with self.assertRaisesRegex(ValueError, "special file"):
+            shared_usage(shared, shared.stat().st_dev, 4096)
 
     def test_refuse_unsafe_properties_and_unfinished_transaction(self):
         value = manifest()

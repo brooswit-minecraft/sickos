@@ -175,8 +175,25 @@ then atomically switches `current`. If candidate startup fails, it stops the
 candidate, preserves rejected shared data in the backup directory, restores
 the original shared snapshot and prior runtime, and waits for the old
 service to reach readiness. First-boot failure leaves no active current.
-Backups are deliberately retained; the owner must manage retention/free
-space. Do not remove a backup until its world restoring value is understood.
+Before a changed deployment mutates a running service, the receiver measures
+available bytes and inodes on the shared runtime/backup filesystem **after**
+validating and extracting the candidate. It conservatively budgets two full
+copies of the existing shared tree (snapshot plus restored copy while the
+failed shared tree is retained), counting sparse files at logical size and
+allowing metadata, at least 2 GiB and 4096 additional inodes for save/start
+writes or half the measured tree if larger. Cross-filesystem shared trees
+and unmeasurable/special data are refused. This is a pre-stop guard, not a
+reservation against other processes or unbounded world growth. Replay/stale
+and same-pack advances do not take a snapshot or restart the service.
+
+Backups and old releases are deliberately retained; there is no automatic
+retention/deletion. Monitor bytes and inodes (`df -h` and `df -i` on the
+runtime root) and archive or retire inactive content only after verifying
+recoverability and the active `current`/`state.json` references. Do not remove
+a backup until its world restoring value is understood; preserve anything
+named by a recovery marker. A capacity refusal leaves the service, world and
+current release untouched. Free space deliberately and use a fresh verified
+deployment rather than forcing a restart.
 A power loss or failed rollback leaves a root-owned `pending.json` and refuses
 any further deployment. An operator must inspect the actual service, root
 state, backup and old/new paths in that marker before resolving it. Never
