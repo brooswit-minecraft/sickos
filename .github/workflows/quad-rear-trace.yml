@@ -51,7 +51,7 @@ jobs:
           ALSOFT_DRIVERS: 'null'
         run: |
           xvfb-run -a -s "-screen 0 854x480x24" python3 scripts/quad_trace.py \
-            --work build/quad --ground ${{ matrix.ground }} \
+            --runs div-1,div-2 --work build/quad --ground ${{ matrix.ground }} \
             --bootstrap build/tools/bootstrap.jar --installer build/tools/installer.jar
       - name: Say what is still running
         if: always()
