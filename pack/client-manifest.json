@@ -1,6 +1,6 @@
 {
   "name": "Sickos",
-  "version": "0.74.1",
+  "version": "0.75.0-beta.1",
   "side": "client",
   "minecraft": "1.21.1",
   "neoforge": "21.1.268",
@@ -99,6 +99,17 @@
       "url": "https://github.com/brooswit-minecraft/dynamic-backpacks/releases/download/v0.3.0/dynamicbackpacks-0.3.0.jar",
       "sha256": "9dfb5e050769a490626e706098e14cae7de83dac42dc2bcd328a0a42e8c58858",
       "source": "https://github.com/brooswit-minecraft/dynamic-backpacks/releases/tag/v0.3.0"
+    },
+    {
+      "id": "dynamic-contracts",
+      "name": "Dynamic Contracts",
+      "version": "0.1.0-beta.1",
+      "side": "both",
+      "prerelease": true,
+      "file": "mods/dynamiccontracts-0.1.0-beta.1.jar",
+      "url": "https://github.com/brooswit-minecraft/dynamic-contracts/releases/download/v0.1.0-beta.1/dynamiccontracts-0.1.0-beta.1.jar",
+      "sha256": "ae0d9ae542b101700d3dcce41b5d1383d690312e04aeb7c0b34cac1ea0cdb2b5",
+      "source": "https://github.com/brooswit-minecraft/dynamic-contracts/releases/tag/v0.1.0-beta.1"
     },
     {
       "id": "dynamic-despawn",

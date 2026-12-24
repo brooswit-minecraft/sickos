@@ -46,6 +46,11 @@ hash = "5f90c8bdd878c451d7cd66920ee222e7373df483b9fdc08d0372f0bfd704005a"
 metafile = true
 
 [[files]]
+file = "mods/dynamic-contracts.pw.toml"
+hash = "28bf0143fe14683d7a7508d3ba9a51c16c088c5c6bc5aa2973a14b3f88751981"
+metafile = true
+
+[[files]]
 file = "mods/dynamic-despawn.pw.toml"
 hash = "f4137a27b7174dcf050f0deb819d6a6781ffcc51759c07146297c21d08783383"
 metafile = true

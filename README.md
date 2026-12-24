@@ -11,7 +11,7 @@ release process.
 
 ## The mods
 
-27 mods, picked by John, and the 3 libraries they require. Exact versions, hashes and
+28 mods, picked by John, and the 3 libraries they require. Exact versions, hashes and
 sources are in [pack/roster.toml](pack/roster.toml); the generated
 [client](pack/client-manifest.json) and [server](pack/server-manifest.json) manifests list
 what each side gets.
@@ -23,7 +23,7 @@ what each side gets.
 | Vehicles | Immersive Vehicles, MTS Official Content Pack (its vehicles), Dynamic Immersive Vehicles (experimental), Sable |
 | Create | Create, Create Diesel Generators, Create Power Grid |
 | Food | Pam's HarvestCraft 2 Food Core, Crops, Trees, Food Extended |
-| Play | Dynamic Backpacks, Dynamic Despawn, Passable Foliage |
+| Play | Dynamic Backpacks, Dynamic Despawn, Dynamic Contracts (beta), Passable Foliage |
 | Client only | Distant Horizons, Xaero's Minimap, Xaero's World Map, Default Options |
 | Libraries | Architectury API (for Power Grid), Kiwi (for Passable Foliage), Balm (client only, for Default Options) |
 

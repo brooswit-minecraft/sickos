@@ -36,8 +36,8 @@ class CommittedPackTest(unittest.TestCase):
     def test_every_committed_file_matches_the_roster(self):
         sickos_pack.check()
 
-    def test_the_pack_is_johns_27_mods_and_their_libraries(self):
-        self.assertEqual(len(sickos_pack.ALLOWED), 27)
+    def test_the_pack_is_johns_28_mods_and_their_libraries(self):
+        self.assertEqual(len(sickos_pack.ALLOWED), 28)
         libraries = {entry["id"] for entry in self.roster["library"]}
         self.assertEqual(libraries, {"architectury-api", "kiwi", "balm"})
         self.assertEqual(set(self.pins), sickos_pack.ALLOWED | libraries)
@@ -78,7 +78,7 @@ class CommittedPackTest(unittest.TestCase):
         self.assertEqual(versions["minecraft"], "1.21.1")
         self.assertGreaterEqual([int(part) for part in versions["neoforge"].split(".")], [21, 1, 265])
         prereleases = {entry["id"] for entry in self.roster["github"] if entry["prerelease"]}
-        self.assertEqual(prereleases, {"dynamic-atmosphere", "dynamic-immersive-vehicles"})
+        self.assertEqual(prereleases, {"dynamic-atmosphere", "dynamic-immersive-vehicles", "dynamic-contracts"})
 
     def test_no_server_list_and_no_world(self):
         for folder in (*sickos_pack.CONFIG_FOLDERS, "pack", "mods"):

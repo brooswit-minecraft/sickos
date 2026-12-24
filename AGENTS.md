@@ -12,7 +12,7 @@ never bring back a workflow or script that updates, restarts, configures or rese
 performed; server readiness alone does not prove the client can launch or join.
 
 The root pack is a closed list. Edit only pack/roster.toml, then run `make pack`; don't use
-packwiz add/remove/update. The 27 mods are the user's and John's choice: adding or removing
+packwiz add/remove/update. The 28 mods are the user's and John's choice: adding or removing
 one needs their word. [[library]] entries are only for what a listed mod requires, and no
 dependency may bring back a mod they left out. Pin exact files: our own mods from their
 GitHub releases, others from the authors' own Modrinth files, native NeoForge 1.21.1 builds
