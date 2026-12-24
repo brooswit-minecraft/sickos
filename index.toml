@@ -97,12 +97,12 @@ metafile = true
 
 [[files]]
 file = "mods/layered-blocks-flowing-fluids-immersion.pw.toml"
-hash = "53e6de8ecf56e84eddf4b85c1be21ec4fe10441d9c77f5f1ef97171916439022"
+hash = "500dd511e554dcaa552adf9dd646b805eb20e8a1d0af1ce92b21a061313a6b30"
 metafile = true
 
 [[files]]
 file = "mods/layered-blocks.pw.toml"
-hash = "9cade5088b9958c70cc99ce9f63c3a80a22ed1066a68ba5bdadc8fbf669352fd"
+hash = "632707aa2e625441c5590a856ee7107bfa3663d09d357757cd7d2da800041723"
 metafile = true
 
 [[files]]
