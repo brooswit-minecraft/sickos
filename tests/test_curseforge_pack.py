@@ -77,7 +77,7 @@ class ExportTest(unittest.TestCase):
                           "modLoaders": [{"id": f"neoforge-{versions['neoforge']}", "primary": True}]},
             "manifestType": "minecraftModpack", "manifestVersion": 1, "name": "Sickos",
             "version": roster["pack"]["version"], "author": "brooswit", "overrides": "overrides"})
-        self.assertEqual(len(files), 30)
+        self.assertEqual(len(files), 31)
         self.assertEqual({(item["projectID"], item["fileID"]) for item in files},
                          {(item["project"], item["file"]) for item in found.values()})
         self.assertTrue(all(item["required"] is True for item in files))

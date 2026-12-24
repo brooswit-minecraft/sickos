@@ -47,7 +47,7 @@ ALLOWED = frozenset("""
     dynamic-atmosphere flowing-fluids dynamic-immersive-vehicles
     immersive-vehicles mts-official-content-pack sable nether-depths freeterraforged
     create create-diesel-generators power-grid
-    dynamic-backpacks dynamic-despawn
+    dynamic-backpacks dynamic-despawn dynamic-contracts
     pams-harvestcraft-2-food-core pams-harvestcraft-2-crops
     pams-harvestcraft-2-trees pams-harvestcraft-2-food-extended
     passable-foliage distant-horizons xaeros-minimap xaeros-world-map

@@ -4,8 +4,8 @@
 # server-manifest.json. The pack version and the Minecraft and NeoForge
 # versions live in the root pack.toml.
 #
-# [[github]], [[modrinth]] and [[curseforge]] entries are the 27 mods John picked.
-# Nothing else may be added there: scripts/sickos_pack.py holds the same 27 ids.
+# [[github]], [[modrinth]] and [[curseforge]] entries are the 28 mods John picked.
+# Nothing else may be added there: scripts/sickos_pack.py holds the same 28 ids.
 # [[library]] entries exist only because a listed mod declares them as required.
 #
 # `mods` are the mod ids a jar must contain and `bundled` the ids of the jars
@@ -141,6 +141,20 @@ prerelease = false
 filename = "dynamicdespawn-0.3.3.jar"
 sha256 = "7473968d9f4a512f590320b9aa00c98388e04feab93dd694a29f36fcf98baf33"
 mods = ["dynamicdespawn"]
+bundled = []
+
+# Canonical public GitHub beta; exact tag commit and downloaded bytes verified.
+[[github]]
+id = "dynamic-contracts"
+name = "Dynamic Contracts"
+side = "both"
+repository = "brooswit-minecraft/dynamic-contracts"
+tag = "v0.1.0-beta.1"
+commit = "a9e27f53e50e9f65c5426aae6f13e6a7d023cc27"
+prerelease = true
+filename = "dynamiccontracts-0.1.0-beta.1.jar"
+sha256 = "ae0d9ae542b101700d3dcce41b5d1383d690312e04aeb7c0b34cac1ea0cdb2b5"
+mods = ["dynamiccontracts"]
 bundled = []
 
 # Newest release our own Flowing Fluids mods are tested with; 2.x is not.

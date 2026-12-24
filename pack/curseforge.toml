@@ -168,3 +168,7 @@ reason = "submitted to CurseForge, not public there yet"
 [[missing]]
 id = "dynamic-despawn"
 reason = "no public CurseForge project found"
+
+[[missing]]
+id = "dynamic-contracts"
+reason = "GitHub beta is public; exact public CurseForge file pending"
