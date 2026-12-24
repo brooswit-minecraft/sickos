@@ -124,6 +124,7 @@ class NoServerDeployTest(unittest.TestCase):
         self.assertNotIn("secrets.", staging)
         deploy = code((WORKFLOWS / "verified-server-deploy.yml").read_text())
         for fragment in ("workflow_call:", "environment: sickos-", "cancel-in-progress: false",
+                         "needs: preflight", "needs.preflight.outputs.decision == 'eligible'",
                          "vars.SICKOS_DEPLOY_ENABLED == 'true'", "StrictHostKeyChecking=yes",
                          "GlobalKnownHostsFile=/dev/null", "UserKnownHostsFile=", "ClearAllForwardings=yes",
                          "steps.recheck.outputs.asset_digest == steps.gate.outputs.asset_digest",

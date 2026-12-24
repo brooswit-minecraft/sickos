@@ -21,8 +21,48 @@ permissions:
   contents: read
 
 jobs:
-  deploy:
+  # Reject stale or held events BEFORE the deploy concurrency group. A late
+  # completed old CI/release run must not replace the newest pending deploy.
+  # This preflight has no environment or deploy credentials.
+  preflight:
     if: github.repository == 'brooswit-minecraft/sickos' && (inputs.environment == 'staging' || inputs.environment == 'production')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      decision: ${{ steps.gate.outputs.decision }}
+    defaults:
+      run:
+        working-directory: candidate
+    env:
+      SICKOS_SOURCE_ROOT: ${{ github.workspace }}/candidate
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          path: deployment-control
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.sha }}
+          path: candidate
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Check current main or verified release before queuing
+        id: gate
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TARGET: ${{ inputs.environment }}
+          SOURCE_SHA: ${{ inputs.sha }}
+          RELEASE_TAG: ${{ inputs.tag }}
+        run: |
+          python3 "$GITHUB_WORKSPACE/deployment-control/deploy/server_gate.py" --environment "$TARGET" --sha "$SOURCE_SHA" \
+            --tag "$RELEASE_TAG" --output "$GITHUB_OUTPUT"
+
+  deploy:
+    needs: preflight
+    if: needs.preflight.outputs.decision == 'eligible'
     runs-on: ubuntu-latest
     # Environment-specific protected variables and secrets; no repository-wide
     # secret inheritance. A host is not touched until the owner enables it.

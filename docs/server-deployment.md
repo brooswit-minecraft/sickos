@@ -28,7 +28,9 @@ are published or uploaded as Actions artifacts.
 - A terminal `Release-Hold` trailer or `Release-Only: true` blocks either
   hosting target. Invalid or stranded trailers fail closed. Deployment does
   not affect whether GitHub publishes a release or categorizes it as beta.
-- Jobs and host operations serialize per environment. Replays are safe skips;
+- A read-only preflight filters stale/held events before entering the
+  environment queue, so late obsolete CI events do not replace a pending
+  current deploy. Jobs and host operations serialize per environment. Replays are safe skips;
   stale staging CI sequences and lower production versions are skipped.
   Reused version/sequence with different content is refused. A newer commit
   arriving while a prior job builds cannot make the prior run eligible after
