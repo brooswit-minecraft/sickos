@@ -29,7 +29,7 @@ push to main (pack paths)
   check-existing --same version, other commit-------------> [failed]
       |  \--same version, same commit (replay)--\
       v                                          \
-  release (reusable-release.yml@v1)               \
+  release (stable)  /  release-prerelease         \
       builds, creates the GitHub Release           \
       v                                             v
   verify-release  reads the GitHub Release back --> [published] or [failed]
@@ -37,9 +37,16 @@ push to main (pack paths)
 
 - **`release`** calls the shared workflow without passing any secret. That workflow
   publishes to Modrinth only when it receives a token, so its Modrinth steps skip and say
-  so in the log. The shared workflow itself is unchanged.
+  so in the log. The shared workflow itself is unchanged. Stable SemVer versions use this path.
+- **`release-prerelease`** handles SemVer prerelease versions (for example `0.75.0-beta.1`)
+  with the same checked-out pack and pinned build targets, but explicitly creates a GitHub
+  prerelease with `make_latest: false`. Build metadata alone is not a prerelease. This keeps
+  prereleases out of the stable/latest channel from the instant they are created, rather than
+  briefly publishing a stable release and correcting it afterwards. It passes no secrets and
+  never reaches a hosted game server.
 - **`verify-release`** is the only job that can resolve a run to `published`. It requires
-  a public release with the right tag, the pushed commit as `target_commitish`, and
+  a public release with the right tag, the pushed commit as `target_commitish`, the correct
+  `prerelease` Boolean for that SemVer, and
   exactly one uploaded, non-empty `<pack>-<version>.mrpack`. A replay goes straight to
   this check and never creates anything a second time.
 - **Outcomes:** `published` now means "on GitHub". Missing Modrinth settings can no longer

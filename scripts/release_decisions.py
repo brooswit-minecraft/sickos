@@ -247,6 +247,25 @@ def resolve_notes_file(version: str, repo_root: Path) -> str:
 # --------------------------------------------------------------------------
 
 _SHA256_DIGEST_RE = re.compile(r"^sha256:[0-9a-f]{64}$")
+_SEMVER_RELEASE = re.compile(
+    r"(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)"
+    r"(?:-(?P<pre>[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*))?"
+    r"(?:\+[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?"
+)
+
+
+def release_is_prerelease(version: str) -> bool:
+    """SemVer prerelease suffix, not build metadata (which may contain hyphens).
+
+    Fail closed for invalid versions instead of accidentally publishing them as stable.
+    """
+    match = _SEMVER_RELEASE.fullmatch(version)
+    if not match:
+        raise ValueError(f"Invalid pack SemVer: {version!r}")
+    pre = match.group("pre")
+    if pre and any(len(part) > 1 and part.isdigit() and part.startswith("0") for part in pre.split(".")):
+        raise ValueError(f"Invalid numeric prerelease identifier: {version!r}")
+    return pre is not None
 
 
 def resolve_verify_release(
@@ -259,7 +278,8 @@ def resolve_verify_release(
     """`release_json` is GitHub's own record of the release (`GET
     /repos/{repo}/releases/tags/v<version>`), or None when it could not be
     read. "published" means all of: the right tag, made from this exact
-    commit, public rather than a draft, and exactly one file, the expected
+    commit, public rather than a draft, correct stable/prerelease metadata,
+    and exactly one file, the expected
     `<pack name>-<version>.mrpack`, fully uploaded with a SHA-256 on record.
     Returns {"outcome": "published"|"failed", "detail": str}."""
     if not release_json:
@@ -272,6 +292,10 @@ def resolve_verify_release(
         mismatches.append(f"made from {release_json.get('target_commitish')!r}, not {expected_sha}")
     if release_json.get("draft") is not False:
         mismatches.append("still a draft")
+
+    expected_prerelease = release_is_prerelease(expected_version)
+    if release_json.get("prerelease") is not expected_prerelease:
+        mismatches.append(f"prerelease is {release_json.get('prerelease')!r}, expected {expected_prerelease}")
 
     expected_name = f"{pack_name}-{expected_version}.mrpack"
     assets = release_json.get("assets") or []
@@ -416,7 +440,8 @@ def main(argv=None):
     if args.command == "check-existing":
         existing = args.existing_target_commitish or None
         result = resolve_existing_release(existing, args.sha)
-        outputs = {"branch": result["branch"]}
+        outputs = {"branch": result["branch"],
+                   "prerelease": "true" if release_is_prerelease(args.version) else "false"}
         if result["branch"] == "conflict":
             outputs["message"] = conflict_message(args.version, result["existing_sha"], result["this_sha"])
         _write_outputs(args.github_output, outputs)
