@@ -16,7 +16,8 @@ MRPACK       := $(BUILD_DIR)/$(PACK_NAME)-$(PACK_VERSION).mrpack
 PACKWIZ ?= $(shell command -v packwiz 2>/dev/null || echo $(CURDIR)/bin/packwiz)
 
 .PHONY: all build pack pack-check pack-verify refresh check verify-runtime tools clean \
-	active-suite active-suite-check active-suite-verify active-suite-mrpack
+	active-suite active-suite-check active-suite-verify active-suite-mrpack \
+	curseforge curseforge-verify
 
 all: build
 
@@ -64,6 +65,16 @@ build: refresh
 	@mkdir -p $(BUILD_DIR)
 	$(PACKWIZ) modrinth export --restrictDomains=false -o $(MRPACK)
 	@echo "Built $(MRPACK)"
+
+## curseforge: export the pack in CurseForge's format. Refuses, and names what is
+## missing, unless CurseForge has every exact file. Uploads nothing.
+curseforge:
+	python3 scripts/curseforge_pack.py export --output $(BUILD_DIR)/$(PACK_NAME)-$(PACK_VERSION)-curseforge.zip
+
+## curseforge-verify: list what CurseForge has and hasn't, and compare its files
+## with the roster's hashes.
+curseforge-verify:
+	python3 scripts/curseforge_pack.py verify
 
 ## active-suite: regenerate active-suite/stable and /preview from suite.toml.
 active-suite:

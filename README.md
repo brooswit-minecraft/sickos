@@ -43,6 +43,13 @@ Use a new, empty instance, with Java 21.
   at this repository's `pack.toml` for the release's tag. Use `-s server` on a dedicated
   server; it leaves the client-only mods out.
 
+### CurseForge
+
+There is no CurseForge version yet. `make curseforge` exports one, naming every file by its
+CurseForge number and holding no mods, but it refuses while any exact file of the pack isn't
+on CurseForge. `python3 scripts/curseforge_pack.py report` lists which are and which aren't,
+from [pack/curseforge.toml](pack/curseforge.toml).
+
 ## Make a FreeTerraForged world
 
 FreeTerraForged only shapes a world that has one of its presets. Without one you get

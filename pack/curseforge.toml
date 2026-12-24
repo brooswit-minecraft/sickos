@@ -1,0 +1,170 @@
+# Where each file in pack/roster.toml is on CurseForge, for scripts/curseforge_pack.py.
+#
+# [[file]] is the exact same file on CurseForge. `filename` is the file that was looked
+# up: if the roster later pins another one, the entry stops counting until somebody finds
+# the new file's number. Never fill in a number by guessing or for a near version;
+# `make curseforge-verify` downloads each one and compares it with the roster's hash.
+#
+# [[missing]] is a mod that has no public file on CurseForge. While there is one, no
+# CurseForge pack can be built. Once CurseForge has approved the exact file, replace the
+# entry with a [[file]].
+
+[[file]]
+id = "create"
+project = 328085
+file = 7963363
+filename = "create-1.21.1-6.0.10.jar"
+
+[[file]]
+id = "sable"
+project = 1312371
+file = 10459668
+filename = "sable-neoforge-1.21.1-2.0.7.jar"
+
+[[file]]
+id = "distant-horizons"
+project = 508933
+file = 10154168
+filename = "DistantHorizons-3.4.1-1.21.1-fabric-neoforge.jar"
+
+[[file]]
+id = "xaeros-minimap"
+project = 263420
+file = 9067173
+filename = "xaerominimap-neoforge-1.21.1-26.6.0.jar"
+
+[[file]]
+id = "xaeros-world-map"
+project = 317780
+file = 9067277
+filename = "xaeroworldmap-neoforge-1.21.1-1.47.0.jar"
+
+[[file]]
+id = "flowing-fluids"
+project = 1108809
+file = 9467317
+filename = "flowing_fluids-1.0.8-1.21-neoforge.jar"
+
+[[file]]
+id = "immersive-vehicles"
+project = 286703
+file = 7926606
+filename = "Immersive Vehicles-1.21.1-24.0.0.jar"
+
+[[file]]
+id = "mts-official-content-pack"
+project = 292217
+file = 7933734
+filename = "MTS Official Pack-1.21.1-V29.jar"
+
+[[file]]
+id = "freeterraforged"
+project = 1576275
+file = 8911572
+filename = "freeterraforged-1.0.0-neoforge-1.21.1.jar"
+
+[[file]]
+id = "create-diesel-generators"
+project = 869316
+file = 9739370
+filename = "createdieselgenerators-1.21.1-1.3.16.jar"
+
+[[file]]
+id = "power-grid"
+project = 1321420
+file = 8880715
+filename = "powergrid-mc1.21.1-0.6.2.jar"
+
+[[file]]
+id = "passable-foliage"
+project = 379887
+file = 8966277
+filename = "PassableFoliage-1.21.1-NeoForge-9.3.2.jar"
+
+[[file]]
+id = "pams-harvestcraft-2-food-core"
+project = 372534
+file = 6680303
+filename = "pamhc2foodcore-NEOFORGE-1.21.1-1.0.2.jar"
+
+[[file]]
+id = "pams-harvestcraft-2-crops"
+project = 361385
+file = 6221524
+filename = "pamhc2crops-NEOFORGE-1.21.1-1.0.0.jar"
+
+[[file]]
+id = "pams-harvestcraft-2-trees"
+project = 365460
+file = 6772154
+filename = "pamhc2trees-NEOFORGE-1.21.1-1.0.4.jar"
+
+[[file]]
+id = "pams-harvestcraft-2-food-extended"
+project = 402231
+file = 6221521
+filename = "pamhc2foodextended-NEOFORGE-1.21.1-1.0.0.jar"
+
+[[file]]
+id = "default-options"
+project = 232131
+file = 8498229
+filename = "defaultoptions-neoforge-1.21.1-21.1.8.jar"
+
+[[file]]
+id = "architectury-api"
+project = 419699
+file = 9608861
+filename = "architectury-13.0.12-neoforge.jar"
+
+[[file]]
+id = "kiwi"
+project = 303657
+file = 9975988
+filename = "Kiwi-1.21.1-NeoForge-15.8.9.jar"
+
+[[file]]
+id = "balm"
+project = 531761
+file = 10032224
+filename = "balm-neoforge-1.21.1-21.0.68.jar"
+
+[[missing]]
+id = "layered-blocks"
+reason = "submitted to CurseForge, not public there yet"
+
+[[missing]]
+id = "layered-block-slopes"
+reason = "no public CurseForge project found"
+
+[[missing]]
+id = "layered-block-generation"
+reason = "no public CurseForge project found"
+
+[[missing]]
+id = "layered-block-vanilla-immersion"
+reason = "no public CurseForge project found"
+
+[[missing]]
+id = "layered-blocks-flowing-fluids-immersion"
+reason = "no public CurseForge project found"
+
+[[missing]]
+id = "dynamic-atmosphere"
+reason = "no public CurseForge project found"
+
+[[missing]]
+id = "dynamic-immersive-vehicles"
+reason = "no public CurseForge project found"
+
+[[missing]]
+id = "nether-depths"
+reason = "no public CurseForge project found"
+
+[[missing]]
+id = "dynamic-backpacks"
+reason = "submitted to CurseForge, not public there yet"
+
+[[missing]]
+id = "dynamic-despawn"
+reason = "no public CurseForge project found"
