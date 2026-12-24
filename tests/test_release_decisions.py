@@ -19,6 +19,7 @@ find_skipped_intermediate_versions = release_decisions.find_skipped_intermediate
 resolve_existing_release = release_decisions.resolve_existing_release
 conflict_message = release_decisions.conflict_message
 resolve_verify_release = release_decisions.resolve_verify_release
+release_is_prerelease = release_decisions.release_is_prerelease
 outcome_to_status = release_decisions.outcome_to_status
 resolve_run_outcome = release_decisions.resolve_run_outcome
 resolve_notes_file = release_decisions.resolve_notes_file
@@ -303,11 +304,26 @@ class TestReleaseWorkflowRuntimeContract(unittest.TestCase):
         self.assertIn("needs: [check-existing]", release)
         self.assertIn("needs.check-existing.outputs.branch == 'no_release'", release)
         self.assertIn("reusable-release.yml@v1", release)
+        self.assertIn("outputs.prerelease == 'false'", release)
+
+    def test_prerelease_has_one_dedicated_publisher_and_cannot_be_latest(self):
+        beta = workflow_job("release-prerelease")
+        self.assertIn("needs: [check-existing]", beta)
+        self.assertIn("outputs.branch == 'no_release'", beta)
+        self.assertIn("outputs.prerelease == 'true'", beta)
+        self.assertIn("prerelease: true", beta)
+        self.assertIn("make_latest: false", beta)
+        self.assertIn("make pack-check check pack-verify", beta)
+        self.assertIn('test "$(git rev-parse HEAD)" = "$SHA"', beta)
+        self.assertIn("needs.check-existing.outputs.sha", beta)
+        self.assertIn("expected missing release (404)", beta.lower())
+        self.assertNotIn("reusable-release.yml@v1", beta)
 
     def test_read_back_covers_first_attempts_and_replays_and_cannot_write(self):
         verify = workflow_job("verify-release")
         self.assertIn("always()", verify)
         self.assertIn("needs.release.result == 'success'", verify)
+        self.assertIn("needs.release-prerelease.result == 'success'", verify)
         self.assertIn("needs.check-existing.outputs.branch == 'replay'", verify)
         self.assertIn("contents: read", verify)
         self.assertNotIn("write", verify.split("steps:", 1)[0])
@@ -315,7 +331,8 @@ class TestReleaseWorkflowRuntimeContract(unittest.TestCase):
     def test_record_outcome_can_write_commit_status(self):
         outcome = workflow_job("record-outcome")
         self.assertIn("statuses: write", outcome)
-        self.assertIn("needs: [check-hold, check-existing, release, verify-release]", outcome)
+        self.assertIn("needs: [check-hold, check-existing, release, release-prerelease, verify-release]", outcome)
+        self.assertIn("needs.release-prerelease.result", outcome)
 
     def test_every_needed_job_exists(self):
         text = workflow_text().split("\njobs:\n", 1)[1]
@@ -338,12 +355,33 @@ class TestNotesFileWorkflowWiring(unittest.TestCase):
         self.assertIn("notes-file: ${{ needs.check-existing.outputs.notes_file }}", release_job)
 
 
+class TestPrereleaseChannel(unittest.TestCase):
+    def test_real_semver_suffix_not_build_metadata_sets_prerelease(self):
+        for version in ("0.75.0-beta.1", "1.0.0-rc.2+build-5", "2.0.0-alpha", "1.2.3-0"):
+            self.assertIs(release_is_prerelease(version), True)
+        for version in ("0.74.1", "1.0.0", "1.0.0+build-with-hyphen"):
+            self.assertIs(release_is_prerelease(version), False)
+        for version in ("v0.75.0", "0.75", "01.75.0", "0.75.0-", "0.75.0-beta.01", "0.75.0+", "0.75.0-beta..1"):
+            with self.subTest(version=version), self.assertRaises(ValueError):
+                release_is_prerelease(version)
+
+    def test_cli_marks_first_attempt_and_replay_with_exact_channel(self):
+        for version, pre in (("0.75.0-beta.1", "true"), ("0.75.0", "false")):
+            for existing in ("", "a" * 40):
+                result = subprocess.run([sys.executable, str(MODULE_PATH), "check-existing",
+                    "--version", version, "--sha", "a" * 40, "--existing-target-commitish", existing],
+                    check=True, capture_output=True, text=True)
+                self.assertIn("prerelease=" + pre, result.stdout)
+                self.assertIn("branch=" + ("replay" if existing else "no_release"), result.stdout)
+
+
 class TestVerifyRelease(unittest.TestCase):
     def verify(self, **changes):
         release = {
             "tag_name": "v0.24.0",
             "target_commitish": "a" * 40,
             "draft": False,
+            "prerelease": False,
             "assets": [{"name": "Sickos-0.24.0.mrpack", "state": "uploaded", "digest": "sha256:" + "b" * 64}],
         }
         release.update(changes)
@@ -367,6 +405,9 @@ class TestVerifyRelease(unittest.TestCase):
             {"target_commitish": "main"},
             {"draft": True},
             {"draft": None},
+            {"prerelease": True},
+            {"prerelease": None},
+            {"prerelease": "false"},
             {"assets": []},
             {"assets": [good, good]},
             {"assets": [{**good, "name": "Sickos-0.23.9.mrpack"}]},
@@ -375,6 +416,21 @@ class TestVerifyRelease(unittest.TestCase):
         ):
             with self.subTest(changes=changes):
                 self.assertEqual(self.verify(**changes)["outcome"], "failed")
+
+    def test_beta_must_be_public_prerelease_and_never_stable_metadata(self):
+        version = "0.75.0-beta.1"
+        record = {"tag_name": "v" + version, "target_commitish": "a" * 40, "draft": False,
+                  "prerelease": True,
+                  "assets": [{"name": "Sickos-" + version + ".mrpack", "state": "uploaded", "digest": "sha256:" + "b" * 64}]}
+        def verify():
+            return resolve_verify_release(record, expected_version=version, expected_sha="a" * 40, pack_name="Sickos")
+        self.assertEqual(verify()["outcome"], "published")
+        for value in (False, None, "true"):
+            record["prerelease"] = value
+            self.assertEqual(verify()["outcome"], "failed")
+            self.assertIn("prerelease", verify()["detail"])
+        del record["prerelease"]
+        self.assertEqual(verify()["outcome"], "failed")
 
     def test_command_line_treats_an_empty_file_as_unreadable(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -485,7 +541,7 @@ class TestResolveRunOutcome(unittest.TestCase):
 
     def test_published_description_fits_a_commit_status(self):
         verified = resolve_verify_release(
-            {"tag_name": "v10.100.1000", "target_commitish": "a" * 40, "draft": False,
+            {"tag_name": "v10.100.1000", "target_commitish": "a" * 40, "draft": False, "prerelease": False,
              "assets": [{"name": "Sickos-10.100.1000.mrpack", "state": "uploaded", "digest": "sha256:" + "b" * 64}]},
             expected_version="10.100.1000", expected_sha="a" * 40, pack_name="Sickos")
         result = resolve_run_outcome(
