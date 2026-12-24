@@ -74,10 +74,10 @@ this policy to future releases; do not republish or renumber existing artifacts.
    merge commit" and "Squash and merge," not for "Rebase and merge" unless
    placed in that rebase's last commit. See `docs/release-policy.md` for
    the full contract.
-   A release never reaches a server: no workflow in this repository deploys to,
-   restarts or resets one, and `tests/test_no_server_deploy.py` keeps it that way.
-   Older commits may carry `Release-Only: true` or other server trailers; they
-   have nothing left to control.
+   The separately authorized provider-neutral hosting pipeline is documented in
+   `docs/server-deployment.md`: green main goes to staging, verified published
+   stable releases to production. `Release-Only: true` and `Release-Hold` skip
+   hosting. The retired Modrinth/SFTP/RCON write paths remain prohibited.
 
 5. Verify the release. Distinguish a successful server start from an actual client
    launch/join test in reporting.

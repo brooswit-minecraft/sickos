@@ -1,0 +1,452 @@
+#!/usr/bin/env python3
+"""Root-owned fixed-command receiver for the independently provisioned Sickos hosts.
+
+Do not run received code as root. Only the systemd service starts the Minecraft
+runtime, as its environment-specific unprivileged user. stdin is an authorized
+CI bundle, NOT a shell command. This module also exposes a local test seam.
+"""
+from __future__ import annotations
+
+import argparse
+import contextlib
+import dataclasses
+import fcntl
+import hashlib
+import json
+import os
+import pwd
+import grp
+import re
+import shutil
+import socket
+import stat
+import subprocess
+import sys
+import tarfile
+import tempfile
+import time
+import uuid
+import zipfile
+from pathlib import Path, PurePosixPath
+
+SHA = re.compile(r"[0-9a-f]{40}")
+DIGEST = re.compile(r"[0-9a-f]{64}")
+VERSION = re.compile(r"(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?")
+ENVIRONMENTS = {"staging", "production"}
+MAX_MANIFEST = 8 * 1024 * 1024
+MAX_FILE = 1024 * 1024 * 1024
+MAX_TOTAL = 3 * 1024 * 1024 * 1024
+MAX_FILES = 20_000
+PLAYERS = ("ops.json", "whitelist.json", "banned-players.json", "banned-ips.json", "usercache.json")
+PRESET = "freeterraforged-preset.zip"
+
+
+def require(ok, message):
+    if not ok:
+        raise ValueError(message)
+
+
+def safe_path(name):
+    require(isinstance(name, str) and 0 < len(name) <= 500, "invalid file name")
+    require("\\" not in name and not any(ord(c) < 32 or ord(c) == 127 for c in name), "invalid file name")
+    parts = name.split("/")
+    require(all(p not in ("", ".", "..") for p in parts), "unsafe archive path")
+    require(name == "preset.zip" or name == "runtime/run.sh" or (
+        len(parts) >= 3 and parts[0] == "runtime" and parts[1] in
+        {"mods", "libraries", "config", "defaultconfigs", "resourcepacks"}), "unexpected bundle path")
+    return PurePosixPath(name)
+
+
+def exact_keys(obj, keys):
+    require(type(obj) is dict and set(obj) == set(keys), "unexpected metadata fields")
+
+
+def strict_json(data):
+    def pairs(values):
+        result = {}
+        for key, value in values:
+            require(key not in result, "duplicate JSON key")
+            result[key] = value
+        return result
+    return json.loads(data, object_pairs_hook=pairs, parse_constant=lambda x: (_ for _ in ()).throw(ValueError("nonfinite JSON")))
+
+
+def validate_manifest(manifest, environment):
+    exact_keys(manifest, ("schema", "environment", "sha", "version", "sequence", "pack_digest",
+                          "tag", "release_id", "neoforge", "minecraft", "files"))
+    require(type(manifest["schema"]) is int and manifest["schema"] == 1, "unknown schema")
+    require(environment in ENVIRONMENTS and manifest["environment"] == environment, "wrong environment")
+    require(isinstance(manifest["sha"], str) and SHA.fullmatch(manifest["sha"]), "invalid SHA")
+    require(isinstance(manifest["version"], str) and VERSION.fullmatch(manifest["version"]), "invalid version")
+    require(type(manifest["sequence"]) is int and 0 < manifest["sequence"] < 2**63, "invalid sequence")
+    require(isinstance(manifest["pack_digest"], str) and DIGEST.fullmatch(manifest["pack_digest"]), "invalid pack digest")
+    require(manifest["minecraft"] == "1.21.1" and isinstance(manifest["neoforge"], str) and
+            re.fullmatch(r"21\.1\.\d+", manifest["neoforge"]), "unexpected Minecraft/NeoForge pin")
+    if environment == "production":
+        require("-" not in manifest["version"] and manifest["tag"] == "v" + manifest["version"], "prerelease or wrong tag")
+        require(type(manifest["release_id"]) is int and manifest["release_id"] > 0, "invalid release id")
+    else:
+        require(manifest["tag"] is None and manifest["release_id"] is None, "staging must not claim a release")
+    files = manifest["files"]
+    require(type(files) is dict and 0 < len(files) <= MAX_FILES, "invalid file count")
+    total = 0
+    for name, info in files.items():
+        safe_path(name)
+        exact_keys(info, ("sha256", "size"))
+        require(isinstance(info["sha256"], str) and DIGEST.fullmatch(info["sha256"]), "invalid file hash")
+        require(type(info["size"]) is int and 0 <= info["size"] <= MAX_FILE, "invalid file size")
+        total += info["size"]
+    require(total <= MAX_TOTAL, "bundle too large")
+    neo = manifest["neoforge"]
+    required = {"preset.zip", "runtime/run.sh",
+                f"runtime/libraries/net/neoforged/neoforge/{neo}/neoforge-{neo}-server.jar",
+                f"runtime/libraries/net/neoforged/neoforge/{neo}/unix_args.txt"}
+    require(required <= files.keys(), "missing runtime/preset")
+    require(any(name.startswith("runtime/mods/") and name.endswith(".jar") for name in files), "missing mods")
+    return manifest
+
+
+def unpack(stream, destination, environment):
+    """Never extract archive metadata, links, permissions, or executable paths."""
+    with tarfile.open(fileobj=stream, mode="r|gz") as archive:
+        first = archive.next()
+        require(first is not None and first.name == "manifest.json" and first.type in
+                (tarfile.REGTYPE, tarfile.AREGTYPE) and 0 < first.size <= MAX_MANIFEST, "missing/invalid first manifest")
+        manifest = validate_manifest(strict_json(archive.extractfile(first).read()), environment)
+        seen = set()
+        for entry in iter(archive.next, None):
+            name = entry.name
+            path = safe_path(name)
+            require(entry.type in (tarfile.REGTYPE, tarfile.AREGTYPE), "archive links/directories/devices forbidden")
+            require(name not in seen and name in manifest["files"], "duplicate/unlisted file")
+            info = manifest["files"][name]
+            require(entry.size == info["size"], "archive size mismatch")
+            target = destination.joinpath(*path.parts)
+            target.parent.mkdir(parents=True, exist_ok=True)
+            digest = hashlib.sha256()
+            with target.open("xb") as out, archive.extractfile(entry) as inp:
+                while chunk := inp.read(1024 * 1024):
+                    digest.update(chunk)
+                    out.write(chunk)
+            require(digest.hexdigest() == info["sha256"], "file digest mismatch")
+            seen.add(name)
+        require(seen == set(manifest["files"]), "incomplete bundle")
+    with zipfile.ZipFile(destination / "preset.zip") as preset:
+        require("pack.mcmeta" in preset.namelist(), "invalid terrain preset")
+        require(len(preset.namelist()) == len(set(preset.namelist())), "duplicate preset path")
+        for entry in preset.infolist():
+            p = PurePosixPath(entry.filename)
+            require(not p.is_absolute() and ".." not in p.parts and "\\" not in entry.filename and
+                    not stat.S_ISLNK(entry.external_attr >> 16), "unsafe preset path")
+    return manifest
+
+
+def deployment_decision(candidate, previous):
+    if previous is None:
+        return "deploy"
+    if candidate["environment"] == "staging":
+        if candidate["sequence"] < previous["sequence"]:
+            return "stale"
+        if candidate["sequence"] == previous["sequence"]:
+            require(candidate["sha"] == previous["sha"] and candidate["pack_digest"] == previous["pack_digest"],
+                    "staging sequence reused for different content")
+            return "replay"
+        if candidate["sha"] == previous["sha"]:
+            require(candidate["pack_digest"] == previous["pack_digest"], "same SHA changed content")
+            return "advance"
+        return "advance" if candidate["pack_digest"] == previous["pack_digest"] else "deploy"
+    new = tuple(map(int, candidate["version"].split(".")))
+    old = tuple(map(int, previous["version"].split(".")))
+    if new < old:
+        return "stale"
+    if new == old:
+        require(all(candidate[k] == previous[k] for k in ("sha", "pack_digest", "tag", "release_id")),
+                "released version reused or changed")
+        return "replay"
+    return "deploy"
+
+
+def fixed_dir(path):
+    require(path.is_dir() and not path.is_symlink(), f"expected real directory: {path}")
+
+
+def protected_dir(path):
+    fixed_dir(path)
+    info = path.stat()
+    require(info.st_uid == os.geteuid() and not info.st_mode & 0o022, f"unsafe owner/mode: {path}")
+
+
+def regular(path):
+    require(path.is_file() and not path.is_symlink(), f"expected regular file: {path}")
+
+
+def run(*args, **kwargs):
+    return subprocess.run(args, check=True, text=True, **kwargs)
+
+
+@dataclasses.dataclass(frozen=True)
+class Config:
+    root: Path
+    environment: str
+    user: str
+    group: str
+    port: int
+    properties: Path
+    eula: Path
+    jvm_args: Path
+    timeout: int = 600
+
+    @property
+    def service(self):
+        return f"sickos-{self.environment}.service"
+
+
+class Systemd:
+    def __init__(self, config):
+        self.config = config
+
+    def stop(self, require_saved=False):
+        active = subprocess.run(["systemctl", "is-active", "--quiet", self.config.service]).returncode == 0
+        invocation = None
+        if active and require_saved:
+            invocation = run("systemctl", "show", "-p", "InvocationID", "--value", self.config.service,
+                             capture_output=True).stdout.strip()
+            require(re.fullmatch(r"[0-9a-f]{32}", invocation) and invocation != "0" * 32, "missing prior service invocation")
+        stopping_at = int(time.time())
+        run("systemctl", "stop", self.config.service)
+        require(subprocess.run(["systemctl", "is-active", "--quiet", self.config.service]).returncode != 0,
+                "service did not stop")
+        if invocation:
+            result = run("systemctl", "show", "-p", "Result", "--value", self.config.service,
+                         capture_output=True).stdout.strip()
+            require(result == "success", "prior server stop was not successful; inspect before proceeding")
+            log = run("journalctl", "--no-pager", "-o", "cat", "--since", f"@{stopping_at}",
+                      f"_SYSTEMD_INVOCATION_ID={invocation}", capture_output=True).stdout
+            require("All dimensions are saved" in log, "prior server did not report clean world save; inspect before proceeding")
+
+    def start_and_wait(self):
+        run("systemctl", "start", self.config.service)
+        invocation = run("systemctl", "show", "-p", "InvocationID", "--value", self.config.service,
+                         capture_output=True).stdout.strip()
+        require(re.fullmatch(r"[0-9a-f]{32}", invocation) and invocation != "0" * 32, "no new service invocation")
+        deadline = time.monotonic() + self.config.timeout
+        while time.monotonic() < deadline:
+            if subprocess.run(["systemctl", "is-active", "--quiet", self.config.service]).returncode != 0:
+                raise RuntimeError("new server exited before readiness")
+            log = run("journalctl", "--no-pager", "-o", "cat", f"_SYSTEMD_INVOCATION_ID={invocation}",
+                      capture_output=True).stdout
+            if re.search(r'Done \(.*\)! For help, type "help"', log):
+                try:
+                    with socket.create_connection(("127.0.0.1", self.config.port), timeout=3):
+                        return
+                except OSError:
+                    pass
+            time.sleep(5)
+        raise RuntimeError("server did not reach fresh logged readiness")
+
+
+def atomic_json(path, value):
+    temporary = path.with_name(path.name + "." + uuid.uuid4().hex)
+    with temporary.open("x") as stream:
+        json.dump(value, stream, sort_keys=True)
+        stream.write("\n")
+        stream.flush()
+        os.fsync(stream.fileno())
+    os.replace(temporary, path)
+
+
+def atomic_current(root, release):
+    link = root / ("current." + uuid.uuid4().hex)
+    link.symlink_to(release.relative_to(root))
+    os.replace(link, root / "current")
+
+
+def chown_tree(path, uid, gid):
+    os.chown(path, uid, gid, follow_symlinks=False)
+    for root, dirs, files in os.walk(path, followlinks=False):
+        for name in dirs + files:
+            os.chown(Path(root) / name, uid, gid, follow_symlinks=False)
+
+
+def safe_properties(config):
+    for path in (config.properties, config.eula, config.jvm_args):
+        regular(path)
+        info = path.stat()
+        require(info.st_uid == os.geteuid() and not info.st_mode & 0o022, f"unsafe owner/mode: {path}")
+    require(config.eula.read_text().strip() == "eula=true", "owner has not accepted EULA")
+    source = config.properties.read_text()
+    # Reject escaped property syntax/duplicate keys rather than letting Java parse
+    # an alternate conflicting spelling. Root's explicit properties are canonical.
+    pairs = {}
+    for line in source.splitlines():
+        line = line.strip()
+        if not line or line.startswith(("#", "!")):
+            continue
+        require("=" in line and "\\" not in line, "unsupported properties syntax")
+        key, value = line.split("=", 1)
+        require(re.fullmatch(r"[a-z0-9.-]+", key) and key not in pairs, "duplicate/invalid property")
+        pairs[key] = value
+    expected = {"server-port": str(config.port), "server-ip": "", "level-name": "world",
+                "online-mode": "true", "enable-rcon": "false", "enable-query": "false",
+                "enable-status": "true"}
+    if config.environment == "staging":
+        expected["max-players"] = "4"
+    for key, value in expected.items():
+        require(pairs.get(key) == value, f"unsafe/missing property: {key}")
+    return source
+
+
+def file_digest(path):
+    with path.open("rb") as stream:
+        return hashlib.file_digest(stream, "sha256").hexdigest()
+
+
+def install_preset(shared, incoming, uid, gid):
+    world = shared / "world"
+    fixed_dir(world)
+    datapacks = world / "datapacks"
+    if datapacks.exists() or datapacks.is_symlink():
+        fixed_dir(datapacks)
+    else:
+        require(not any(world.iterdir()), "existing world lacks datapacks; migration required")
+        datapacks.mkdir()
+        os.chown(datapacks, uid, gid)
+    target = datapacks / PRESET
+    if target.exists() or target.is_symlink():
+        regular(target)
+        require(file_digest(target) == file_digest(incoming), "terrain preset changed; migration required")
+        return
+    require(not (world / "level.dat").exists() and not (world / "level.dat").is_symlink()
+            and not any(p.name != "datapacks" for p in world.iterdir()),
+            "existing world lacks verified terrain preset; migration required")
+    shutil.copyfile(incoming, target)
+    os.chown(target, uid, gid)
+
+
+def copy_shared(source, destination):
+    # cp -a retains symlinks as symlinks, never follows game-owned links.
+    run("cp", "-a", "--reflink=auto", "--", str(source), str(destination))
+
+
+def deploy(config, stream, system=None):
+    system = system or Systemd(config)
+    root = config.root
+    protected_dir(root)
+    for name in ("releases", "shared", "backups"):
+        protected_dir(root / name)
+    uid, gid = pwd.getpwnam(config.user).pw_uid, grp.getgrnam(config.group).gr_gid
+    require(uid != 0 and gid != 0, "runtime must be unprivileged")
+    properties = safe_properties(config)
+    fd = os.open(root / "deploy.lock", os.O_WRONLY | os.O_CREAT | os.O_NOFOLLOW, 0o600)
+    with os.fdopen(fd, "a") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        # On power loss mid-deploy, refuse to guess which world is safe.
+        pending = root / "pending.json"
+        require(not pending.exists() and not pending.is_symlink(), "unfinished deployment; recover manually from backup")
+        current = root / "current"
+        state = root / "state.json"
+        old = None
+        if state.exists() or state.is_symlink():
+            regular(state)
+            old = strict_json(state.read_bytes())
+        old_release = None
+        if current.is_symlink():
+            old_release = current.resolve(strict=True)
+            require(old_release.parent == root / "releases" and old_release.is_dir(), "unsafe current symlink")
+        else:
+            require(not current.exists(), "current is not a symlink")
+        require((old is None) == (old_release is None), "deployment state/current mismatch")
+        with tempfile.TemporaryDirectory(prefix=".incoming-", dir=root) as tmp:
+            incoming = Path(tmp)
+            manifest = unpack(stream, incoming, config.environment)
+            decision = deployment_decision(manifest, old)
+            new_state = {k: v for k, v in manifest.items() if k != "files"}
+            if decision in ("replay", "stale"):
+                print(decision)
+                return decision
+            if decision == "advance":
+                atomic_json(state, new_state)
+                print("same pack; no restart")
+                return decision
+            release = root / "releases" / (manifest["sha"] + "-" + uuid.uuid4().hex[:12])
+            runtime = incoming / "runtime"
+            # Owner-configured launch files, never archive-supplied.
+            (runtime / "server.properties").write_text(properties)
+            shutil.copyfile(config.eula, runtime / "eula.txt")
+            shutil.copyfile(config.jvm_args, runtime / "user_jvm_args.txt")
+            (runtime / "run.sh").chmod(0o755)
+            shared = root / "shared"
+            fixed_dir(shared / "world")
+            for name in PLAYERS:
+                target = shared / name
+                if target.exists() or target.is_symlink():
+                    regular(target)
+                else:
+                    target.write_text("[]\n")
+                    os.chown(target, uid, gid)
+                (runtime / name).symlink_to(target)
+            (runtime / "world").symlink_to(shared / "world")
+            # Ownership only, not symlink following; the runtime never executes as root.
+            os.rename(runtime, release)
+            backup = root / "backups" / (time.strftime("%Y%m%dT%H%M%SZ", time.gmtime()) + "-" + uuid.uuid4().hex[:12])
+            backup.mkdir(mode=0o700)
+            # Write a persistent recovery marker before the first service mutation.
+            atomic_json(pending, {"candidate": new_state, "old_release": str(old_release) if old_release else None,
+                                  "backup": str(backup), "new_release": str(release)})
+            stopped = switched = backed_up = False
+            try:
+                system.stop(require_saved=True)
+                stopped = True
+                chown_tree(release, uid, gid)
+                copy_shared(shared, backup / "shared")
+                backed_up = True
+                install_preset(shared, incoming / "preset.zip", uid, gid)
+                atomic_current(root, release)
+                switched = True
+                system.start_and_wait()
+                atomic_json(state, new_state)
+            except BaseException:
+                # A failed new world may have changed data. Never boot the old
+                # runtime against those mutations; restore the stopped snapshot.
+                if not stopped:
+                    raise
+                system.stop()
+                if backed_up:
+                    os.rename(shared, backup / "failed-shared")
+                    copy_shared(backup / "shared", shared)
+                if switched:
+                    if old_release:
+                        atomic_current(root, old_release)
+                    else:
+                        current.unlink()
+                if old_release:
+                    system.start_and_wait()
+                pending.unlink()
+                raise
+            # State is committed; a failure removing the recovery marker is
+            # a safe stop for manual inspection, not a rollback after commit.
+            pending.unlink()
+            print(f"deployed {manifest['version']} {manifest['sha']}")
+            return "deployed"
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("environment", choices=sorted(ENVIRONMENTS))
+    args = parser.parse_args()
+    require(os.geteuid() == 0, "receiver must be run by the fixed root-owned command")
+    env = args.environment
+    directory = Path("/etc/sickos") / env
+    # Root fixes these values. Nothing from SSH or the archive is used as a path.
+    config = Config(Path("/srv/sickos") / env, env, f"sickos-{env}", f"sickos-{env}",
+                    25566 if env == "staging" else 25565, directory / "server.properties",
+                    directory / "eula.txt", directory / "user_jvm_args.txt")
+    deploy(config, sys.stdin.buffer)
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except Exception as error:
+        print(f"deployment refused/failed: {error}", file=sys.stderr)
+        raise SystemExit(1)

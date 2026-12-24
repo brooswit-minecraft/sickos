@@ -1,0 +1,26 @@
+name: Staging Sickos server deployment
+
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  staging:
+    # workflow_run can carry untrusted pull-request output. Accept only a
+    # successful actual main push from this repository, never forks or PRs.
+    if: |
+      github.repository == 'brooswit-minecraft/sickos' &&
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.event == 'push' &&
+      github.event.workflow_run.head_branch == 'main' &&
+      github.event.workflow_run.head_repository.full_name == github.repository
+    uses: ./.github/workflows/verified-server-deploy.yml
+    with:
+      environment: staging
+      sha: ${{ github.event.workflow_run.head_sha }}
+      sequence: ${{ github.event.workflow_run.run_number }}

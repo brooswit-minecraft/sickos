@@ -21,3 +21,6 @@ build/
 mods/.gitkeep
 .claude/
 .mcp.json
+
+# Private deployment tooling, not pack content.
+deploy/

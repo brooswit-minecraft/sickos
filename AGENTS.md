@@ -7,8 +7,9 @@ changes explicitly labeled and migration documented. After 1.0, breaking changes
 bump major. Documentation/listing/CI-only edits need no pack release.
 
 Preserve published versions. Use pack.toml and the existing CI release
-chain. Nothing here deploys to a server, and tests/test_no_server_deploy.py keeps it so:
-never bring back a workflow or script that updates, restarts, configures or resets one. Check client/server dependency sides and report only verification actually
+chain. John authorized the separate provider-neutral staging/production deployment
+workflow documented in docs/server-deployment.md. All retired Modrinth/SFTP/RCON
+write paths remain prohibited; tests/test_no_server_deploy.py protects that scope. Check client/server dependency sides and report only verification actually
 performed; server readiness alone does not prove the client can launch or join.
 
 The root pack is a closed list. Edit only pack/roster.toml, then run `make pack`; don't use

@@ -378,3 +378,49 @@ jobs:
             -f context=sickos/release-outcome \
             -f description="$DESCRIPTION"
           echo "Outcome: $OUTCOME ($STATE): $DESCRIPTION" >> "$GITHUB_STEP_SUMMARY"
+
+  # A GITHUB_TOKEN-created release does not generate a new release event.
+  # An explicit workflow_dispatch does. Hand off exact verified identity to
+  # the separate production workflow instead of holding the canonical release
+  # queue while a server materializes/restarts (pending release runs can drop).
+  deploy-verified-release:
+    needs: [check-existing, verify-release]
+    if: |
+      always() && github.event_name == 'push' &&
+      needs.verify-release.result == 'success' &&
+      needs.verify-release.outputs.outcome == 'published' &&
+      needs.check-existing.outputs.prerelease == 'false'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: write
+    steps:
+      - name: Dispatch exact verified stable release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SOURCE_SHA: ${{ needs.check-existing.outputs.sha }}
+          RELEASE_TAG: v${{ needs.check-existing.outputs.version }}
+          SEQUENCE: ${{ github.run_number }}
+        run: |
+          gh workflow run production-server-deploy.yml --repo "$GITHUB_REPOSITORY" --ref main \
+            -f sha="$SOURCE_SHA" -f tag="$RELEASE_TAG" -f sequence="$SEQUENCE"
+
+  # A real manually published release follows the same tag/asset/stability
+  # verification in the separately dispatched job. Dry-run dispatch does not.
+  deploy-manual-release:
+    needs: [legacy-release]
+    if: github.event_name == 'release' && github.event.action == 'published' && !github.event.release.draft && !github.event.release.prerelease
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: write
+    steps:
+      - name: Dispatch manually published stable release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SOURCE_SHA: ${{ github.sha }}
+          RELEASE_TAG: ${{ github.event.release.tag_name }}
+          SEQUENCE: ${{ github.run_number }}
+        run: |
+          gh workflow run production-server-deploy.yml --repo "$GITHUB_REPOSITORY" --ref main \
+            -f sha="$SOURCE_SHA" -f tag="$RELEASE_TAG" -f sequence="$SEQUENCE"

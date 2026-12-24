@@ -1,0 +1,188 @@
+name: Verified Sickos server deployment
+
+on:
+  workflow_call:
+    inputs:
+      environment:
+        required: true
+        type: string
+      sha:
+        required: true
+        type: string
+      sequence:
+        required: true
+        type: number
+      tag:
+        required: false
+        type: string
+        default: ''
+
+permissions:
+  contents: read
+
+jobs:
+  # Reject stale or held events BEFORE the deploy concurrency group. A late
+  # completed old CI/release run must not replace the newest pending deploy.
+  # This preflight has no environment or deploy credentials.
+  preflight:
+    if: github.repository == 'brooswit-minecraft/sickos' && (inputs.environment == 'staging' || inputs.environment == 'production')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      decision: ${{ steps.gate.outputs.decision }}
+    defaults:
+      run:
+        working-directory: candidate
+    env:
+      SICKOS_SOURCE_ROOT: ${{ github.workspace }}/candidate
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          path: deployment-control
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.sha }}
+          path: candidate
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Check current main or verified release before queuing
+        id: gate
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TARGET: ${{ inputs.environment }}
+          SOURCE_SHA: ${{ inputs.sha }}
+          RELEASE_TAG: ${{ inputs.tag }}
+        run: |
+          python3 "$GITHUB_WORKSPACE/deployment-control/deploy/server_gate.py" --environment "$TARGET" --sha "$SOURCE_SHA" \
+            --tag "$RELEASE_TAG" --output "$GITHUB_OUTPUT"
+
+  deploy:
+    needs: preflight
+    if: needs.preflight.outputs.decision == 'eligible'
+    runs-on: ubuntu-latest
+    # Environment-specific protected variables and secrets; no repository-wide
+    # secret inheritance. A host is not touched until the owner enables it.
+    environment: sickos-${{ inputs.environment }}
+    concurrency:
+      group: sickos-server-${{ inputs.environment }}
+      cancel-in-progress: false
+    timeout-minutes: 35
+    defaults:
+      run:
+        working-directory: candidate
+    env:
+      SICKOS_SOURCE_ROOT: ${{ github.workspace }}/candidate
+    steps:
+      # The deployment implementation is trusted main workflow source, not
+      # necessarily present on an older stable tag. Pack files/fixtures are
+      # separately checked out at the exact candidate SHA and never changed.
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          path: deployment-control
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.sha }}
+          path: candidate
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Check exact deploy eligibility
+        id: gate
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TARGET: ${{ inputs.environment }}
+          SOURCE_SHA: ${{ inputs.sha }}
+          RELEASE_TAG: ${{ inputs.tag }}
+        run: |
+          python3 "$GITHUB_WORKSPACE/deployment-control/deploy/server_gate.py" --environment "$TARGET" --sha "$SOURCE_SHA" \
+            --tag "$RELEASE_TAG" --output "$GITHUB_OUTPUT"
+      - name: Hosting not yet enabled
+        if: steps.gate.outputs.decision == 'eligible' && vars.SICKOS_DEPLOY_ENABLED != 'true'
+        run: echo "Owner has not enabled this hosting environment; no deployment." >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/setup-java@v4
+        if: steps.gate.outputs.decision == 'eligible' && vars.SICKOS_DEPLOY_ENABLED == 'true'
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Download the exact independently reviewed installer
+        if: steps.gate.outputs.decision == 'eligible' && vars.SICKOS_DEPLOY_ENABLED == 'true'
+        run: |
+          mkdir -p "$RUNNER_TEMP/sickos-tools"
+          cd "$RUNNER_TEMP/sickos-tools"
+          curl -fsSL --retry 3 -o bootstrap.jar https://github.com/packwiz/packwiz-installer-bootstrap/releases/download/v0.0.3/packwiz-installer-bootstrap.jar
+          curl -fsSL --retry 3 -o installer.jar https://github.com/packwiz/packwiz-installer/releases/download/v0.5.14/packwiz-installer.jar
+          sha256sum -c <<'SUMS'
+          a8fbb24dc604278e97f4688e82d3d91a318b98efc08d5dbfcbcbcab6443d116c  bootstrap.jar
+          c9f646908d340d84773948a9a7d98bc1dae250d35e1016dc6e2b8459760b5598  installer.jar
+          SUMS
+      - name: Materialize private exact server bundle
+        if: steps.gate.outputs.decision == 'eligible' && vars.SICKOS_DEPLOY_ENABLED == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TARGET: ${{ inputs.environment }}
+          SOURCE_SHA: ${{ inputs.sha }}
+          SEQUENCE: ${{ inputs.sequence }}
+          RELEASE_TAG: ${{ inputs.tag }}
+          RELEASE_ID: ${{ steps.gate.outputs.release_id }}
+          PACK_VERSION: ${{ steps.gate.outputs.version }}
+          ASSET_DIGEST: ${{ steps.gate.outputs.asset_digest }}
+        run: |
+          make pack-check
+          args=(--environment "$TARGET" --sha "$SOURCE_SHA" --sequence "$SEQUENCE"
+            --bootstrap "$RUNNER_TEMP/sickos-tools/bootstrap.jar"
+            --installer "$RUNNER_TEMP/sickos-tools/installer.jar"
+            --output "$RUNNER_TEMP/sickos-runtime.tar.gz")
+          if [ "$TARGET" = production ]; then
+            gh release download "$RELEASE_TAG" --pattern "Sickos-$PACK_VERSION.mrpack" \
+              --output "$RUNNER_TEMP/published.mrpack"
+            echo "$ASSET_DIGEST  $RUNNER_TEMP/published.mrpack" | sha256sum -c
+            args+=(--tag "$RELEASE_TAG" --release-id "$RELEASE_ID" --mrpack "$RUNNER_TEMP/published.mrpack")
+          fi
+          python3 "$GITHUB_WORKSPACE/deployment-control/deploy/build_bundle.py" "${args[@]}"
+      - name: Recheck eligibility after materialization
+        if: steps.gate.outputs.decision == 'eligible' && vars.SICKOS_DEPLOY_ENABLED == 'true'
+        id: recheck
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TARGET: ${{ inputs.environment }}
+          SOURCE_SHA: ${{ inputs.sha }}
+          RELEASE_TAG: ${{ inputs.tag }}
+        run: |
+          python3 "$GITHUB_WORKSPACE/deployment-control/deploy/server_gate.py" --environment "$TARGET" --sha "$SOURCE_SHA" \
+            --tag "$RELEASE_TAG" --output "$GITHUB_OUTPUT"
+      - name: Send verified bundle to the fixed receiver
+        if: steps.recheck.outputs.decision == 'eligible' && steps.recheck.outputs.release_id == steps.gate.outputs.release_id && steps.recheck.outputs.asset_id == steps.gate.outputs.asset_id && steps.recheck.outputs.asset_digest == steps.gate.outputs.asset_digest
+        env:
+          TARGET: ${{ inputs.environment }}
+          HOST: ${{ vars.SICKOS_DEPLOY_HOST }}
+          PORT: ${{ vars.SICKOS_DEPLOY_PORT || '22' }}
+          USER: ${{ vars.SICKOS_DEPLOY_USER }}
+          SSH_KEY: ${{ secrets.SICKOS_DEPLOY_SSH_KEY }}
+          KNOWN_HOSTS: ${{ secrets.SICKOS_DEPLOY_KNOWN_HOSTS }}
+        run: |
+          # No arbitrary remote command or public RCON. The trusted key is
+          # forced to exactly one root-owned receiver/environment on the host.
+          [[ "$HOST" =~ ^[A-Za-z0-9.-]+$ && "$USER" =~ ^[a-z_][a-z0-9_-]*$ && "$PORT" =~ ^[0-9]+$ ]]
+          [[ -n "$SSH_KEY" && -n "$KNOWN_HOSTS" ]]
+          dir=$(mktemp -d)
+          trap 'rm -rf "$dir"' EXIT
+          chmod 700 "$dir"
+          printf '%s\n' "$SSH_KEY" > "$dir/key"
+          printf '%s\n' "$KNOWN_HOSTS" > "$dir/known_hosts"
+          chmod 600 "$dir/key" "$dir/known_hosts"
+          ssh -F /dev/null -i "$dir/key" -p "$PORT" \
+            -o BatchMode=yes -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes \
+            -o GlobalKnownHostsFile=/dev/null -o UserKnownHostsFile="$dir/known_hosts" \
+            -o ClearAllForwardings=yes -o RequestTTY=no -o ConnectTimeout=15 \
+            -o ServerAliveInterval=30 -o ServerAliveCountMax=6 \
+            "$USER@$HOST" sickos-receive < "$RUNNER_TEMP/sickos-runtime.tar.gz"
+      - name: Remove private bundle
+        if: always()
+        run: rm -f "$RUNNER_TEMP/sickos-runtime.tar.gz" "$RUNNER_TEMP/published.mrpack"

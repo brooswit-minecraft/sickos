@@ -1,7 +1,9 @@
 # Accepted-change release policy and shared workflow contract
 
-> **Since 0.74.0** no workflow here deploys to a server: `server-update.yml` and the other
-> server workflows named below are gone, and `tests/test_no_server_deploy.py` keeps them out.
+> **Since 0.74.0** the old Modrinth `server-update.yml` and the other server
+> workflows named below are gone. The later, separately authorized provider-neutral
+> deployment is described in [server-deployment.md](server-deployment.md); the
+> old remote write paths remain prohibited by `tests/test_no_server_deploy.py`.
 
 Implements MINECRAFT-39 (implements epic MINECRAFT-12). This document is the
 release/publication contract for `brooswit-minecraft/sickos`: which merged

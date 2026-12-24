@@ -1,9 +1,9 @@
-"""Nothing in this repository may reach a hosted Minecraft server.
+"""Only the explicitly authorized provider-neutral server receiver may deploy.
 
 Sickos 0.74.0 needs a new world, so it must never land on a server that still
-runs an older Sickos. Every job that could deploy to, restart, reconfigure or
-reset a server was removed, and this test keeps them out. It works from short
-lists of what IS allowed, so anything new fails here until someone reviews it.
+runs an older Sickos. The retired Modrinth-era write paths stay removed. John later authorized
+separate staging and production hosting through the fixed SSH receiver only.
+This guard keeps every other legacy/implicit server access path denied.
 
 GitHub only runs a manual or chained workflow that exists on the default
 branch, so a workflow that is absent here cannot be started from the Actions
@@ -27,6 +27,7 @@ ALLOWED_SECRETS = {
     "mod-auto-bump-poll.yml": AUTO_BUMP,
     "rinth-dogfood.yml": {"MODRINTH_TOKEN"},
     "rinth-listing.yml": {"MODRINTH_TOKEN"},
+    "verified-server-deploy.yml": {"SICKOS_DEPLOY_SSH_KEY", "SICKOS_DEPLOY_KNOWN_HOSTS"},
     READ_ONLY_WORKFLOW: {
         "SERVER_SFTP_USERNAME", "SERVER_SFTP_PASSWORD",
         "SERVER_SFTP_PRIVATE_KEY", "SERVER_SFTP_KNOWN_HOSTS",
@@ -63,8 +64,8 @@ def workflow_problems(name, text):
     """Why this workflow could reach a hosted server; empty when it can't."""
     text = code(text)
     problems = []
-    if re.search(r"^\s*workflow_run\s*:", text, re.MULTILINE) or re.search(
-            r"^on:.*\bworkflow_run\b", text, re.MULTILINE):
+    if name != "staging-server-deploy.yml" and (re.search(r"^\s*workflow_run\s*:", text, re.MULTILINE) or re.search(
+            r"^on:.*\bworkflow_run\b", text, re.MULTILINE)):
         problems.append("runs after another workflow (workflow_run)")
     if re.search(r"secrets:\s*[\"']?inherit", text):
         problems.append("passes every repository secret on (secrets: inherit)")
@@ -78,6 +79,8 @@ def workflow_problems(name, text):
     if shared - ALLOWED_SHARED_WORKFLOWS:
         problems.append("calls a shared workflow that is not on the list: "
                         + ", ".join(sorted(shared - ALLOWED_SHARED_WORKFLOWS)))
+    if name != "verified-server-deploy.yml" and re.search(r"(?m)^\s*(?:run:\s*)?(?:ssh|scp|rsync)\s", text):
+        problems.append("unapproved SSH transfer")
     if SERVER_COMMAND.search(text):
         problems.append("changes a hosted server through rinth")
     if name != READ_ONLY_WORKFLOW and SERVER_ACCESS.search(text):
@@ -110,6 +113,36 @@ class NoServerDeployTest(unittest.TestCase):
         source = (ROOT / "scripts" / READ_ONLY_SCRIPT).read_text(encoding="utf-8")
         self.assertIsNone(SFTP_WRITES.search(source))
         self.assertNotIn("SERVER_RCON", workflow + source)
+
+    def test_new_deploy_contract_is_narrow(self):
+        staging = code((WORKFLOWS / "staging-server-deploy.yml").read_text())
+        for fragment in ("workflows: [CI]", "types: [completed]", "branches: [main]",
+                         "workflow_run.conclusion == 'success'", "workflow_run.event == 'push'",
+                         "workflow_run.head_branch == 'main'",
+                         "workflow_run.head_repository.full_name == github.repository"):
+            self.assertIn(fragment, staging)
+        self.assertNotIn("secrets.", staging)
+        deploy = code((WORKFLOWS / "verified-server-deploy.yml").read_text())
+        for fragment in ("workflow_call:", "environment: sickos-", "cancel-in-progress: false",
+                         "needs: preflight", "needs.preflight.outputs.decision == 'eligible'",
+                         "vars.SICKOS_DEPLOY_ENABLED == 'true'", "StrictHostKeyChecking=yes",
+                         "GlobalKnownHostsFile=/dev/null", "UserKnownHostsFile=", "ClearAllForwardings=yes",
+                         "steps.recheck.outputs.asset_digest == steps.gate.outputs.asset_digest",
+                         '"$USER@$HOST" sickos-receive < "$RUNNER_TEMP/sickos-runtime.tar.gz"'):
+            self.assertIn(fragment, deploy)
+        self.assertNotIn("upload-artifact", deploy)
+        release = code((WORKFLOWS / "release.yml").read_text())
+        self.assertIn("needs.verify-release.outputs.outcome == 'published'", release)
+        self.assertIn("needs.check-existing.outputs.prerelease == 'false'", release)
+        self.assertIn("github.event.action == 'published'", release)
+        self.assertIn("!github.event.release.prerelease", release)
+        self.assertEqual(2, release.count("gh workflow run production-server-deploy.yml"))
+        production = code((WORKFLOWS / "production-server-deploy.yml").read_text())
+        self.assertIn("workflow_dispatch:", production)
+        self.assertIn("github.ref == 'refs/heads/main'", production)
+        self.assertIn("environment: production", production)
+        self.assertEqual({"server_host.py", "server_gate.py", "build_bundle.py"},
+                         {p.name for p in (ROOT / "deploy").glob("*.py")})
 
     def test_a_release_carries_no_secrets(self):
         release = code((WORKFLOWS / "release.yml").read_text(encoding="utf-8"))
