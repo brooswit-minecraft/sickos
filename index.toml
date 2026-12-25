@@ -26,6 +26,11 @@ hash = "f2bd12b16deb83c402deda431a5b00540d57e1c73071f1477ec15fdd554b5069"
 metafile = true
 
 [[files]]
+file = "mods/belroft-transport-empire.pw.toml"
+hash = "bac66e48816d5721b7ddf008ccdf0591e31a796ea6eee399f1e171bf65c241b9"
+metafile = true
+
+[[files]]
 file = "mods/create-diesel-generators.pw.toml"
 hash = "be405c39b1e51bfa60006f1d67661a73394efc687525f66ce579b8e92da9ac04"
 metafile = true
@@ -168,6 +173,26 @@ metafile = true
 [[files]]
 file = "mods/sickos-observability-server.pw.toml"
 hash = "212f30abd21260b5ee99500e9efa9d28215e55cc9e96d0b314169cee48d57b8e"
+metafile = true
+
+[[files]]
+file = "mods/trin-civil-pack.pw.toml"
+hash = "7d6f84fcd9c5f0e573a509beda7c896dcf1a0bf1d9cefcb6c2496b33bf42dcb1"
+metafile = true
+
+[[files]]
+file = "mods/trin-part-pack.pw.toml"
+hash = "0a8e977772806f5024fbef4ba6de95caf67d204e940fc49c5257cafb532ccb1d"
+metafile = true
+
+[[files]]
+file = "mods/unu-civilian-pack.pw.toml"
+hash = "582a5919d9ec523e770474db8c42984475c531da098af2c241a05b7b270571e6"
+metafile = true
+
+[[files]]
+file = "mods/unu-parts-pack.pw.toml"
+hash = "f584310851be851fc45e5a18a834193e21e9a5de1c6a975ef72f06c41cf457ce"
 metafile = true
 
 [[files]]

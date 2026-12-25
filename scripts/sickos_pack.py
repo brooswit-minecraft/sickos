@@ -53,6 +53,7 @@ ALLOWED = frozenset("""
     pams-harvestcraft-2-trees pams-harvestcraft-2-food-extended
     passable-foliage distant-horizons xaeros-minimap xaeros-world-map
     default-options
+    unu-civilian-pack unu-parts-pack trin-civil-pack trin-part-pack belroft-transport-empire
 """.split())
 # Optional first-party split release. This does not add a pin: only the reviewed
 # pair of published, independently hashed artifacts can be listed.
@@ -125,7 +126,7 @@ def validate(roster):
                     f"unknown {sorted(set(entry) - fields)}")
             require(re.fullmatch(r"[a-z0-9]+(-[a-z0-9]+)*", entry["id"]), f"{label}: bad id")
             require(re.fullmatch(r"[A-Za-z0-9 ']+", entry["name"]), f"{label}: bad name")
-            require(re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9 ._+-]*\.jar", entry["filename"]),
+            require(re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9 ._+\[\]-]*\.jar", entry["filename"]),
                     f"{label}: filename must be a plain .jar name")
             require(entry["side"] in ("both", *SIDES), f"{label}: side must be both, client or server")
             require(entry["mods"] == sorted(set(entry["mods"])), f"{label}: mods must be sorted, without repeats")

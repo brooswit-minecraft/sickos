@@ -1,0 +1,8 @@
+name = "Trin Parts Pack"
+filename = "Trin Parts Pack-1.20.1-2.29.0.jar"
+side = "both"
+
+[download]
+url = "https://cdn.modrinth.com/data/eLeWELrE/versions/nhdHr4ff/Trin%20Parts%20Pack-1.20.1-2.29.0.jar"
+hash-format = "sha512"
+hash = "599a362eb107ab919d530dc46ebc126bbcee3d40a3f81c6e80ee9b8fc19eb103c149ed7b066bd11b33b37d952bd1095a9207bc99c473eedd612bb91b5e7ed739"

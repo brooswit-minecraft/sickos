@@ -11,8 +11,8 @@ release process.
 
 ## The mods
 
-29 logical mods, picked by John, and the 3 libraries they require. The new experimental
-observability mod uses separate matching client and server artifacts (32 client files, 27 server). Exact versions, hashes and
+34 logical mods, picked by John, and the 3 libraries they require. The new experimental
+observability mod uses separate matching client and server artifacts (37 client files, 32 server). Exact versions, hashes and
 sources are in [pack/roster.toml](pack/roster.toml); the generated
 [client](pack/client-manifest.json) and [server](pack/server-manifest.json) manifests list
 what each side gets.
@@ -21,7 +21,7 @@ what each side gets.
 |---|---|
 | Layers | Layered Blocks, Layered Block Slopes, Layered Block Generation, Layered Block Vanilla Immersion, Layered Blocks Flowing Fluids Immersion |
 | World | FreeTerraForged, Nether Depths, Flowing Fluids, Dynamic Atmosphere (prerelease) |
-| Vehicles | Immersive Vehicles, MTS Official Content Pack (its vehicles), Dynamic Immersive Vehicles (experimental), Sable |
+| Vehicles | Immersive Vehicles, MTS Official Content Pack (its vehicles), Dynamic Immersive Vehicles (experimental), Sable, UNU Civilian, UNU Parts, Trin Civil, Trin Parts, Belroft Transport Empire (staging-only trial) |
 | Create | Create, Create Diesel Generators, Create Power Grid |
 | Food | Pam's HarvestCraft 2 Food Core, Crops, Trees, Food Extended |
 | Play | Dynamic Backpacks, Dynamic Despawn, Dynamic Contracts (beta), Passable Foliage |
@@ -33,8 +33,8 @@ New client profiles start with both vanilla and Distant Horizons clouds disabled
 
 
 Sable already contains its Companion library. Our own mods come from their GitHub
-releases, the others from their authors' own Modrinth files, except MTS Official Content
-Pack: that one is downloaded from CurseForge.
+releases, the others from their authors' own Modrinth files, except MTS Official Content Pack and Belroft Transport Empire, downloaded from CurseForge.
+The five newly added vehicle packs are experimental staging-only content; generic DIV settings are unchanged, and driving gameplay remains untested. Do not promote this beta to production until reviewed.
 
 ## Install
 

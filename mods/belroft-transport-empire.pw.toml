@@ -1,0 +1,8 @@
+name = "Belroft Transport Empire"
+filename = "1.21.1-NeoForge-Belroft-Motors-Mk-20.jar"
+side = "both"
+
+[download]
+url = "https://mediafilez.forgecdn.net/files/10531/943/1.21.1-NeoForge-Belroft-Motors-Mk-20.jar"
+hash-format = "sha512"
+hash = "3850557a9c6e2f8b08260090c9cf81cd028a272c51017b09654c8889ff2749161fd51159391641088a896c73e73d085e64e8fbdfaa7f8cb3eec53fb8dd1142c2"

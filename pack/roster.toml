@@ -4,7 +4,7 @@
 # server-manifest.json. The pack version and the Minecraft and NeoForge
 # versions live in the root pack.toml.
 #
-# [[github]], [[modrinth]] and [[curseforge]] entries are the 28 original mods John picked, plus the one optional
+# [[github]], [[modrinth]] and [[curseforge]] entries are the 33 mods John picked (including five staging vehicle trial packs), plus the one optional
 # observability mod represented by two disjoint side artifacts. scripts/sickos_pack.py
 # keeps the original allowlist and permits only that exact optional pair.
 # [[library]] entries exist only because a listed mod declares them as required.
@@ -455,3 +455,69 @@ url = "https://cdn.modrinth.com/data/MBAkmtvl/versions/b9HO7oBA/balm-neoforge-1.
 sha512 = "a581c766b6a286e8534f7a5a18d12850e24f7665daa4a74c39bfb44c44cc93ba2b1e6f8ee3ef621040fde4436f17ab15a43741668eeee8f1b4774e0a99a0c760"
 mods = ["balm"]
 bundled = ["kuma_api"]
+
+[[modrinth]]
+id = "unu-civilian-pack"
+name = "UNU Civilian Pack"
+side = "both"
+project = "POSZjYIb"
+version = "tWszcXdq"
+release = "1.21.1-6.8.0"
+filename = "UNU Civilian Pack [MTS] 1.21.1-24.0.0-6.8.0.jar"
+url = "https://cdn.modrinth.com/data/POSZjYIb/versions/tWszcXdq/UNU%20Civilian%20Pack%20%5BMTS%5D%201.21.1-24.0.0-6.8.0.jar"
+sha512 = "6a2ff56bb19b9ee8e216709dec31784d5f7a5c68634dadb31cf8fe8991896ab4b08a6114a3bfccfa85d7c3f55ac05cd6b773946ada99e041265d0740d9a79e01"
+mods = ["unucivil"]
+bundled = []
+
+[[modrinth]]
+id = "unu-parts-pack"
+name = "UNU Parts Pack"
+side = "both"
+project = "qqbbPaeB"
+version = "5ikXrJTW"
+release = "1.21.1-6.8.0"
+filename = "UNU Parts Pack [MTS] 1.21.1-24.0.0-6.8.0.jar"
+url = "https://cdn.modrinth.com/data/qqbbPaeB/versions/5ikXrJTW/UNU%20Parts%20Pack%20%5BMTS%5D%201.21.1-24.0.0-6.8.0.jar"
+sha512 = "0daba96769ebd91fb426f2d49a5176f4f0ea0f27854bfef6da85826b2b4f06727c79e46d2e3e1970eebea7f1e50461e019f9e9a1d18cfb9bc2cbbd3ae347530b"
+mods = ["unucustom", "unudecor", "unuparts", "unupartsexpanded"]
+bundled = []
+
+[[modrinth]]
+id = "trin-civil-pack"
+name = "Trin Civil Pack"
+side = "both"
+project = "mKIWBS44"
+version = "VIkviytB"
+release = "4.5.0"
+filename = "Trin Civil Pack-1.20.1-4.5.0.jar"
+url = "https://cdn.modrinth.com/data/mKIWBS44/versions/VIkviytB/Trin%20Civil%20Pack-1.20.1-4.5.0.jar"
+sha512 = "de710d6d2c2c9423a4888f66521174c309551eb0a67be1f4952419182ed5937013778a030b4e1ce57e8d87e5ed597ece27aca3607e4f7e1f83f37937bb8bccf8"
+mods = ["iv_tcp_v3", "iv_tcp_v3_civil", "iv_tcp_v3_parts", "iv_tcp_v3_service", "iv_tcp_v3_txs", "iv_tcp_v3_utility"]
+bundled = []
+
+[[modrinth]]
+id = "trin-part-pack"
+name = "Trin Parts Pack"
+side = "both"
+project = "eLeWELrE"
+version = "nhdHr4ff"
+release = "2.29.0"
+filename = "Trin Parts Pack-1.20.1-2.29.0.jar"
+url = "https://cdn.modrinth.com/data/eLeWELrE/versions/nhdHr4ff/Trin%20Parts%20Pack-1.20.1-2.29.0.jar"
+sha512 = "599a362eb107ab919d530dc46ebc126bbcee3d40a3f81c6e80ee9b8fc19eb103c149ed7b066bd11b33b37d952bd1095a9207bc99c473eedd612bb91b5e7ed739"
+mods = ["iv_tpp", "iv_tpp_v4_tests"]
+bundled = []
+
+[[curseforge]]
+id = "belroft-transport-empire"
+name = "Belroft Transport Empire"
+side = "both"
+project = 1618243
+slug = "belroft-motor-company-iv-mts"
+file = 10531943
+release = "20"
+filename = "1.21.1-NeoForge-Belroft-Motors-Mk-20.jar"
+url = "https://mediafilez.forgecdn.net/files/10531/943/1.21.1-NeoForge-Belroft-Motors-Mk-20.jar"
+sha512 = "3850557a9c6e2f8b08260090c9cf81cd028a272c51017b09654c8889ff2749161fd51159391641088a896c73e73d085e64e8fbdfaa7f8cb3eec53fb8dd1142c2"
+mods = ["belroftmotors"]
+bundled = []

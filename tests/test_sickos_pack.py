@@ -36,14 +36,14 @@ class CommittedPackTest(unittest.TestCase):
     def test_every_committed_file_matches_the_roster(self):
         sickos_pack.check()
 
-    def test_the_pack_is_johns_28_mods_and_their_libraries(self):
-        self.assertEqual(len(sickos_pack.ALLOWED), 28)
+    def test_the_pack_is_johns_33_mods_and_their_libraries(self):
+        self.assertEqual(len(sickos_pack.ALLOWED), 33)
         libraries = {entry["id"] for entry in self.roster["library"]}
         self.assertEqual(libraries, {"architectury-api", "kiwi", "balm"})
         base = [entry for entry in sickos_pack.entries(self.roster) if entry["id"] != sickos_pack.SPLIT_ID]
         self.assertEqual({entry["id"] for entry in base}, sickos_pack.ALLOWED | libraries)
         self.assertEqual(set(self.pins), {sickos_pack.artifact_key(e) for e in sickos_pack.entries(self.roster)})
-        for side, count in (("client", 31), ("server", 26)):
+        for side, count in (("client", 36), ("server", 31)):
             self.assertEqual(sum(side in sickos_pack.entry_sides(e) for e in base), count)
 
     def test_no_excluded_mod_is_pinned_or_packed_inside_another(self):
@@ -53,12 +53,30 @@ class CommittedPackTest(unittest.TestCase):
                          *entry["mods"], *entry["bundled"]):
                 self.assertNotRegex(name, EXCLUDED)
 
-    def test_the_only_curseforge_file_is_v29_on_both_sides(self):
-        entry, = self.roster["curseforge"]
+    def test_curseforge_files_are_v29_and_belroft_on_both_sides(self):
+        entry, belroft = self.roster["curseforge"]
+        self.assertEqual((belroft["id"], belroft["project"], belroft["file"], belroft["release"], belroft["side"]),
+                         ("belroft-transport-empire", 1618243, 10531943, "20", "both"))
         self.assertEqual((entry["id"], entry["project"], entry["file"], entry["release"], entry["side"]),
                          ("mts-official-content-pack", 292217, 7933734, "29", "both"))
         vehicles = next(entry for entry in self.roster["modrinth"] if entry["id"] == "immersive-vehicles")
         self.assertEqual(vehicles["release"], "24.0.0")
+
+    def test_staging_vehicle_trial_has_exact_publisher_versions_on_both_sides(self):
+        expected = {"unu-civilian-pack": "tWszcXdq", "unu-parts-pack": "5ikXrJTW",
+                    "trin-civil-pack": "VIkviytB", "trin-part-pack": "nhdHr4ff"}
+        for entry in sickos_pack.entries(self.roster):
+            if entry["id"] in expected:
+                self.assertEqual((entry["version"], entry["side"]), (expected[entry["id"]], "both"))
+                self.assertEqual(self.pins[entry["id"]]["filename"], entry["filename"])
+        # Publisher UNU basenames contain literal square brackets. They are
+        # permitted without admitting path separators or traversal.
+        for invalid in ("../UNU.jar", "UNU/other.jar", "UNU\\other.jar"):
+            roster = sickos_pack.load_roster()
+            entry = next(e for e in roster["modrinth"] if e["id"] == "unu-parts-pack")
+            entry["filename"] = invalid
+            with self.assertRaisesRegex(sickos_pack.SuiteError, "plain .jar name"):
+                sickos_pack.validate(roster)
 
     def test_no_jar_is_committed(self):
         for folder in ("mods", "pack", *sickos_pack.CONFIG_FOLDERS):
@@ -167,7 +185,7 @@ class ChecksNoticeTest(unittest.TestCase):
             self.edit("pack/roster.toml", "file = 7933734", "file = 7933735")
 
     def test_curseforge_serving_another_file(self):
-        entry, = sickos_pack.load_roster()["curseforge"]
+        entry = next(e for e in sickos_pack.load_roster()["curseforge"] if e["id"] == "mts-official-content-pack")
         sickos_pack.check_curseforge_record(entry, entry["url"])
         with self.assertRaisesRegex(sickos_pack.SuiteError, "CurseForge gives"):
             sickos_pack.check_curseforge_record(entry, entry["url"].replace("V29", "V30"))
