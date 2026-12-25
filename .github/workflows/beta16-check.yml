@@ -8,9 +8,10 @@ concurrency:
   group: beta16-check
   cancel-in-progress: true
 jobs:
-  beta15-world:
+  restarts:
     runs-on: ubuntu-latest
     timeout-minutes: 45
+    strategy: {fail-fast: false, matrix: {pack: [beta15, beta16], copy: [a, b]}}
     steps: &setup
       - uses: actions/checkout@v4
         with: {fetch-depth: 0, persist-credentials: false}
@@ -30,18 +31,15 @@ jobs:
       - name: Run
         env:
           JOB: ${{ github.job }}
+          PACK: ${{ matrix.pack }}
         run: bash scripts/beta16_${JOB}.sh
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: ${{ github.job }}
+          name: ${{ github.job }}-${{ matrix.pack }}-${{ matrix.copy }}
           path: |
             build/**/logs/*.log
             build/**/logs/*.png
             build/extra-logs
             build/*.json
           if-no-files-found: ignore
-  new-world:
-    runs-on: ubuntu-latest
-    timeout-minutes: 60
-    steps: *setup
