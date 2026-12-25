@@ -1,8 +1,8 @@
 name = "Layered Blocks"
-filename = "layeredslopes-0.10.1.jar"
+filename = "layeredslopes-0.12.0.jar"
 side = "both"
 
 [download]
-url = "https://github.com/brooswit-minecraft/layered-blocks/releases/download/v0.10.1/layeredslopes-0.10.1.jar"
+url = "https://github.com/brooswit-minecraft/layered-blocks/releases/download/v0.12.0/layeredslopes-0.12.0.jar"
 hash-format = "sha256"
-hash = "a20d5ee5e513dd22a9cb3edb3d4f9d7ff46e0988b2b41345d0250628d5c1d93c"
+hash = "2512afcf2db869772fc629eceb3f94305ada4fd9e65c385987636d43cda083da"
