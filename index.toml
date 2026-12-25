@@ -52,7 +52,7 @@ metafile = true
 
 [[files]]
 file = "mods/dynamic-atmosphere.pw.toml"
-hash = "5f898cb5f12c900c07a41a8d4d07aea5ff0a528fa516a146d9d2e4984b5ebffb"
+hash = "0f9aebf7fc9d2883ae748b91d2f9a80f122e3cc8d97859d4448fd03a82e3ec30"
 metafile = true
 
 [[files]]
