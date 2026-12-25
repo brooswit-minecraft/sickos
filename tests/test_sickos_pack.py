@@ -8,6 +8,7 @@ import sys
 import tempfile
 import tomllib
 import unittest
+import unittest.mock
 import zipfile
 from pathlib import Path
 
@@ -204,6 +205,27 @@ class ChecksNoticeTest(unittest.TestCase):
         with self.refused("config/defaultoptions/servers.dat is not one of the pack's settings"):
             (self.root / "config/defaultoptions").mkdir(exist_ok=True)
             (self.root / "config/defaultoptions/servers.dat").write_bytes(b"old")
+
+    def test_a_trial_pack_leaving_before_the_world_was_looked_at(self):
+        tool = sickos_pack.find_pack_references
+        clean = {"format": tool.FORMAT, "packs": sorted(tool.LEAVING), "installed": sorted(tool.LEAVING),
+                 "world": "0" * 64, "read": {"chunks": 1}, "unread": [], "found": []}
+        record = self.root / sickos_pack.WORLD_INVENTORY
+        record.unlink(missing_ok=True)
+        # One more trial pack than the roster has: the same as one that was taken out.
+        with unittest.mock.patch.object(sickos_pack, "TRIAL_PACKS", sickos_pack.TRIAL_PACKS | {"a-pack-that-left"}):
+            with self.assertRaisesRegex(sickos_pack.SuiteError, "can't leave the pack yet.*is missing"):
+                sickos_pack.check(self.root)
+            for result, reason in (({**clean, "found": [{"kind": "vehicle"}]}, "still holds something"),
+                                   ({**clean, "unread": ["region/r.0.0.mca"]}, "could not be read")):
+                record.write_text(json.dumps(result), encoding="utf-8")
+                with self.assertRaisesRegex(sickos_pack.SuiteError, reason):
+                    sickos_pack.check(self.root)
+            record.write_text("{", encoding="utf-8")
+            with self.assertRaisesRegex(sickos_pack.SuiteError, "world-inventory.json"):
+                sickos_pack.check(self.root)
+            record.write_text(json.dumps(clean), encoding="utf-8")
+            sickos_pack.check(self.root)
 
     def test_a_stale_index(self):
         with self.refused("pack.toml has an old hash"):
