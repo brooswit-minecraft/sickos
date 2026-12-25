@@ -102,7 +102,7 @@ metafile = true
 
 [[files]]
 file = "mods/layered-blocks.pw.toml"
-hash = "632707aa2e625441c5590a856ee7107bfa3663d09d357757cd7d2da800041723"
+hash = "d045e4bc44687966a37a219dbe1897a7e310790f565bf793e030d1cb03154f92"
 metafile = true
 
 [[files]]
