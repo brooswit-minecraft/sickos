@@ -36,9 +36,9 @@ def where(server):
     return [float(value.strip().rstrip("d")) for value in answer.group(1).split(",")]
 
 
-def throw_across_the_view(server):
+def throw_across_the_view(server, eye):
     """TEMPORARY: a fresh water and a fresh lava bucket fly past in front of the player."""
-    for y, liquid in ((311, "water"), (314, "lava")):
+    for y, liquid in ((eye - 2, "water"), (eye + 1, "lava")):
         for command in (f"setblock 59 {y} 60 minecraft:air", f"setblock 60 {y} 60 minecraft:air",
                         f'setblock 60 {y} 60 minecraft:dispenser[facing=east]{{Items:[{{Slot:0b,id:"minecraft:{liquid}_bucket",count:1}}]}}',
                         f"setblock 59 {y} 60 minecraft:redstone_block"):
@@ -105,9 +105,11 @@ def play(server, game, project, neoforge, log):
             print("OK    a real client with every client mod joined the server", flush=True)
             for command in ("gamemode spectator @a", "time set 4000", "gamerule doDaylightCycle false", "weather clear"):
                 server.process.stdin.write(command + "\n")
-            server.process.stdin.write(f"tp @a {os.environ["VIEW"]}\n")
             server.process.stdin.flush()
-            print(f"      looking from {os.environ["VIEW"]}", flush=True)
+            x, z, up, yaw, pitch = os.environ["VIEW"].split()   # so far above the ground that is there
+            server.run(f"execute positioned {x} 0 {z} positioned over motion_blocking_no_leaves run tp @a ~ ~{up} ~ {yaw} {pitch}", r"Teleported")
+            spot = where(server); eye = int(spot[1])
+            print(f"      looking from {spot}, {up} above the ground", flush=True)
             deadline = time.monotonic() + 420
             thrown = 0
             said = 0  # TEMPORARY: answers to the driving probe
@@ -121,7 +123,7 @@ def play(server, game, project, neoforge, log):
                 said = len(lines)
                 if os.environ.get("THROW") and time.monotonic() > thrown + 0.7:
                     thrown = time.monotonic()
-                    throw_across_the_view(server)
+                    throw_across_the_view(server, eye)
                 time.sleep(0.25)
         finally:
             if client.poll() is None:
