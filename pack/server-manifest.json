@@ -1,6 +1,6 @@
 {
   "name": "Sickos",
-  "version": "0.75.0-beta.15",
+  "version": "0.75.0-beta.16",
   "side": "server",
   "minecraft": "1.21.1",
   "neoforge": "21.1.268",
@@ -158,13 +158,13 @@
     {
       "id": "layered-block-generation",
       "name": "Layered Block Generation",
-      "version": "0.8.0",
+      "version": "0.9.0",
       "side": "both",
       "prerelease": false,
-      "file": "mods/smoothslopes-0.8.0.jar",
-      "url": "https://github.com/brooswit-minecraft/layered-block-generation/releases/download/v0.8.0/smoothslopes-0.8.0.jar",
-      "sha256": "e483721255f380bb884585e308dc697bb81f0f439dbfb10875dc48b18562416d",
-      "source": "https://github.com/brooswit-minecraft/layered-block-generation/releases/tag/v0.8.0"
+      "file": "mods/smoothslopes-0.9.0.jar",
+      "url": "https://github.com/brooswit-minecraft/layered-block-generation/releases/download/v0.9.0/smoothslopes-0.9.0.jar",
+      "sha256": "4649337c1fe2996ec6132d13df9ff24f6155c09d572851e70140d099ae0ae217",
+      "source": "https://github.com/brooswit-minecraft/layered-block-generation/releases/tag/v0.9.0"
     },
     {
       "id": "layered-block-slopes",
@@ -191,13 +191,13 @@
     {
       "id": "layered-blocks",
       "name": "Layered Blocks",
-      "version": "0.10.1",
+      "version": "0.12.0",
       "side": "both",
       "prerelease": false,
-      "file": "mods/layeredslopes-0.10.1.jar",
-      "url": "https://github.com/brooswit-minecraft/layered-blocks/releases/download/v0.10.1/layeredslopes-0.10.1.jar",
-      "sha256": "a20d5ee5e513dd22a9cb3edb3d4f9d7ff46e0988b2b41345d0250628d5c1d93c",
-      "source": "https://github.com/brooswit-minecraft/layered-blocks/releases/tag/v0.10.1"
+      "file": "mods/layeredslopes-0.12.0.jar",
+      "url": "https://github.com/brooswit-minecraft/layered-blocks/releases/download/v0.12.0/layeredslopes-0.12.0.jar",
+      "sha256": "2512afcf2db869772fc629eceb3f94305ada4fd9e65c385987636d43cda083da",
+      "source": "https://github.com/brooswit-minecraft/layered-blocks/releases/tag/v0.12.0"
     },
     {
       "id": "layered-blocks-flowing-fluids-immersion",

@@ -1,8 +1,8 @@
 name = "Layered Block Generation"
-filename = "smoothslopes-0.8.0.jar"
+filename = "smoothslopes-0.9.0.jar"
 side = "both"
 
 [download]
-url = "https://github.com/brooswit-minecraft/layered-block-generation/releases/download/v0.8.0/smoothslopes-0.8.0.jar"
+url = "https://github.com/brooswit-minecraft/layered-block-generation/releases/download/v0.9.0/smoothslopes-0.9.0.jar"
 hash-format = "sha256"
-hash = "e483721255f380bb884585e308dc697bb81f0f439dbfb10875dc48b18562416d"
+hash = "4649337c1fe2996ec6132d13df9ff24f6155c09d572851e70140d099ae0ae217"
