@@ -10,8 +10,8 @@ concurrency:
 jobs:
   starts:
     runs-on: ubuntu-latest
-    timeout-minutes: 45
-    strategy: {fail-fast: false, matrix: {pack: [beta15, beta16], copy: [a, b]}}
+    timeout-minutes: 60
+    strategy: {fail-fast: false, matrix: {pack: [beta15, beta16], copy: [starts, worlds]}}
     steps: &setup
       - uses: actions/checkout@v4
         with: {fetch-depth: 0, persist-credentials: false}
@@ -30,7 +30,7 @@ jobs:
           SUMS
       - name: Run
         env:
-          JOB: ${{ github.job }}
+          JOB: ${{ matrix.copy }}
           PACK: ${{ matrix.pack }}
         run: bash scripts/beta16_${JOB}.sh
       - uses: actions/upload-artifact@v4
