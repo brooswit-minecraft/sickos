@@ -7,15 +7,20 @@ import os
 import pwd
 import grp
 import sys
+import subprocess
 import tarfile
 import tempfile
 import unittest
 import zipfile
 from pathlib import Path
+from types import SimpleNamespace
+from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "deploy"))
-from server_host import (Config, deployment_decision, deploy, unpack, validate_manifest, PRESET)
+from server_host import (Config, Systemd, deployment_decision, deploy, unpack, validate_manifest, PRESET,
+                         shared_usage, MIN_FREE_GROWTH_BYTES, MIN_FREE_GROWTH_INODES)
+from server_console import stop_console
 from server_gate import verify_candidate
 from build_bundle import package, deterministic_preset
 
@@ -166,9 +171,12 @@ class FakeSystem:
         self.root = root
         self.calls = []
         self.fail = False
+        self.fail_stop = False
 
     def stop(self, require_saved=False):
         self.calls.append("stop")
+        if self.fail_stop:
+            raise ValueError("prior server did not report clean world save")
 
     def start_and_wait(self):
         self.calls.append("start")
@@ -230,6 +238,133 @@ class HostTest(unittest.TestCase):
         self.assertFalse((self.root / "pending.json").exists())
         self.assertEqual(6, json.loads((self.root / "state.json").read_text())["sequence"])
 
+    def test_low_capacity_keeps_running_world_and_releases_untouched(self):
+        value = manifest()
+        self.assertEqual("deployed", self.candidate(value))
+        shared = self.root / "shared"
+        # A sparse file counts by logical size, even when reflinks/cp might
+        # need much less. This ensures two copies are budgeted, not one.
+        world_file = shared / "world/region.mca"
+        with world_file.open("wb") as f:
+            f.truncate(64 * 1024**2)
+        block = 4096
+        size, entries = shared_usage(shared, self.root.stat().st_dev, block)
+        self.assertGreaterEqual(size, 64 * 1024**2)
+        margin = max(MIN_FREE_GROWTH_BYTES, size // 2)
+        inode_margin = max(MIN_FREE_GROWTH_INODES, entries // 2)
+        prior = (self.root / "current").resolve()
+        state = (self.root / "state.json").read_bytes()
+        releases = set((self.root / "releases").iterdir())
+        backups = set((self.root / "backups").iterdir())
+        before = ["stop", "start"]
+        changed = dict(value, sequence=6, sha=SHA2, pack_digest=DIGEST2)
+        for available, inodes, message in (
+                ((size + margin) // block, entries * 2 + inode_margin, "disk headroom"),
+                ((2 * size + margin + block - 1) // block, entries + inode_margin, "inode headroom")):
+            fs = SimpleNamespace(f_frsize=block, f_bsize=block, f_bavail=available, f_favail=inodes)
+            with self.subTest(message=message), patch("server_host.os.statvfs", return_value=fs):
+                with self.assertRaisesRegex(ValueError, message):
+                    self.candidate(changed)
+            self.assertEqual(before, self.system.calls)
+            self.assertEqual(prior, (self.root / "current").resolve())
+            self.assertEqual(state, (self.root / "state.json").read_bytes())
+            self.assertFalse((self.root / "pending.json").exists())
+            self.assertEqual(releases, set((self.root / "releases").iterdir()))
+            self.assertEqual(backups, set((self.root / "backups").iterdir()))
+            self.assertEqual(64 * 1024**2, world_file.stat().st_size)
+        # At the full two-copy-plus-margin threshold, a changed release can
+        # proceed. The old world is snapshotted and retained on failure.
+        enough = SimpleNamespace(f_frsize=block, f_bsize=block,
+                                 f_bavail=(2 * size + margin + block - 1) // block,
+                                 f_favail=2 * entries + inode_margin)
+        self.system.fail = True
+        with patch("server_host.os.statvfs", return_value=enough):
+            with self.assertRaisesRegex(RuntimeError, "failed candidate readiness"):
+                self.candidate(changed)
+        self.assertEqual(prior, (self.root / "current").resolve())
+        self.assertEqual(64 * 1024**2, world_file.stat().st_size)
+        self.assertEqual(state, (self.root / "state.json").read_bytes())
+        self.assertEqual(["stop", "start", "stop", "start", "stop", "start"], self.system.calls)
+        new_backup = (set((self.root / "backups").iterdir()) - backups).pop()
+        self.assertTrue((new_backup / "shared/world/region.mca").exists())
+        self.assertTrue((new_backup / "failed-shared/world/level.dat").exists())
+
+    def test_first_boot_low_space_and_replay_advance_do_not_restart(self):
+        value = manifest()
+        low = SimpleNamespace(f_frsize=4096, f_bsize=4096, f_bavail=1, f_favail=1)
+        with patch("server_host.os.statvfs", return_value=low):
+            with self.assertRaisesRegex(ValueError, "disk headroom"):
+                self.candidate(value)
+        # Availability can drop while the running world's tree is scanned.
+        high = SimpleNamespace(f_frsize=4096, f_bsize=4096, f_bavail=10**9, f_favail=10**9)
+        with patch("server_host.os.statvfs", side_effect=[high, low]):
+            with self.assertRaisesRegex(ValueError, "disk headroom"):
+                self.candidate(value)
+        self.assertEqual([], self.system.calls)
+        self.assertEqual([], list((self.root / "releases").iterdir()))
+        self.assertEqual([], list((self.root / "backups").iterdir()))
+        self.assertEqual(["world"], sorted(p.name for p in (self.root / "shared").iterdir()))
+        self.assertFalse((self.root / "pending.json").exists())
+        self.assertEqual("deployed", self.candidate(value))
+        with patch("server_host.require_snapshot_headroom", side_effect=AssertionError("no snapshot expected")):
+            self.assertEqual("replay", self.candidate(value))
+            self.assertEqual("advance", self.candidate(dict(value, sequence=6, sha=SHA2)))
+            self.assertEqual("stale", self.candidate(value))
+        self.assertEqual(["stop", "start"], self.system.calls)
+        self.assertEqual(6, json.loads((self.root / "state.json").read_text())["sequence"])
+
+    def test_shared_usage_never_follows_links(self):
+        external = self.dpath / "elsewhere"
+        external.mkdir()
+        huge = external / "not-in-shared"
+        with huge.open("wb") as f:
+            f.truncate(1024**3)
+        shared = self.root / "shared"
+        (shared / "world/link").symlink_to(huge)
+        size, entries = shared_usage(shared, shared.stat().st_dev, 4096)
+        self.assertEqual(3, entries)
+        self.assertLess(size, 1024**2)
+        with self.assertRaisesRegex(ValueError, "spans filesystems"):
+            shared_usage(shared, shared.stat().st_dev + 1, 4096)
+        os.mkfifo(shared / "world/special")
+        with self.assertRaisesRegex(ValueError, "special file"):
+            shared_usage(shared, shared.stat().st_dev, 4096)
+
+    def test_failed_prior_stop_keeps_recovery_marker_old_current_and_world(self):
+        value = manifest()
+        self.assertEqual("deployed", self.candidate(value))
+        prior = (self.root / "current").resolve()
+        world = self.root / "shared/world/level.dat"
+        world.write_text("old world")
+        state = (self.root / "state.json").read_bytes()
+        self.system.fail_stop = True
+        with self.assertRaisesRegex(ValueError, "clean world save"):
+            self.candidate(dict(value, sequence=6, sha=SHA2, pack_digest=DIGEST2))
+        self.assertEqual(["stop", "start", "stop"], self.system.calls)
+        self.assertEqual(prior, (self.root / "current").resolve())
+        self.assertEqual(state, (self.root / "state.json").read_bytes())
+        self.assertEqual("old world", world.read_text())
+        marker = json.loads((self.root / "pending.json").read_text())
+        self.assertEqual(str(prior), marker["old_release"])
+        self.assertFalse((Path(marker["backup"]) / "shared").exists())
+        with self.assertRaisesRegex(ValueError, "unfinished deployment"):
+            self.candidate(dict(value, sequence=7, sha="e" * 40, pack_digest=DIGEST2))
+        self.assertEqual(["stop", "start", "stop"], self.system.calls)
+
+    def test_systemd_signal_exit_is_not_a_clean_save(self):
+        def command(*args, **kwargs):
+            if "InvocationID" in args: text = "a" * 32
+            elif "Result" in args: text = "success"
+            elif "ExecMainStatus" in args: text = "15"
+            elif "ExecMainCode" in args: text = "2"
+            else: text = "All dimensions are saved"
+            return subprocess.CompletedProcess(args, 0, stdout=text)
+        with (patch("server_host.subprocess.run", side_effect=[subprocess.CompletedProcess([], 0),
+                                                                subprocess.CompletedProcess([], 3)]),
+              patch("server_host.run", side_effect=command)):
+            with self.assertRaisesRegex(ValueError, "did not exit normally"):
+                Systemd(self.config).stop(require_saved=True)
+
     def test_refuse_unsafe_properties_and_unfinished_transaction(self):
         value = manifest()
         self.config.properties.write_text(self.config.properties.read_text().replace("enable-rcon=false", "enable-rcon=true"))
@@ -241,6 +376,59 @@ class HostTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.candidate(value)
         self.assertEqual([], self.system.calls)
+
+
+@unittest.skipUnless(os.geteuid() != 0 and hasattr(os, "pidfd_open"), "console requires unprivileged Linux pidfd")
+class ConsoleTest(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.directory = Path(self.tmp.name) / "console"
+        self.directory.mkdir(mode=0o700)
+
+    def child(self, behavior):
+        launch = "from pathlib import Path; import sys; sys.path.insert(0, sys.argv[1]); from server_console import start_console; start_console(Path(sys.argv[2]), (sys.executable, '-u', '-c', sys.argv[3]))"
+        process = subprocess.Popen([sys.executable, "-c", launch, str(ROOT / "deploy"), str(self.directory), behavior],
+                                   stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+        def cleanup():
+            if process.poll() is None:
+                process.terminate()
+                try: process.wait(timeout=3)
+                except subprocess.TimeoutExpired: process.kill(); process.wait()
+            process.stdout.close(); process.stderr.close()
+        self.addCleanup(cleanup)
+        return process
+
+    def test_console_stop_waits_until_normal_save_exit(self):
+        p = self.child("import sys,time; print('ready',flush=True); line=sys.stdin.readline(); assert line == 'stop\\n'; time.sleep(.1); print('All dimensions are saved',flush=True)")
+        self.assertEqual("ready", p.stdout.readline().strip())
+        self.assertEqual(0o600, (self.directory / "console.fifo").stat().st_mode & 0o777)
+        stop_console(self.directory, p.pid, wait_seconds=3)
+        self.assertEqual(0, p.wait(timeout=1))
+        self.assertEqual("All dimensions are saved", p.stdout.readline().strip())
+
+    def test_no_reader_or_symlink_fails_without_writing(self):
+        p = subprocess.Popen(["sleep", "30"])
+        self.addCleanup(lambda: (p.terminate(), p.wait()) if p.poll() is None else None)
+        fifo = self.directory / "console.fifo"
+        os.mkfifo(fifo, 0o600)
+        with self.assertRaises(OSError):
+            stop_console(self.directory, p.pid, wait_seconds=1)
+        fifo.unlink()
+        target = Path(self.tmp.name) / "outside"
+        target.write_text("untouched")
+        fifo.symlink_to(target)
+        with self.assertRaises(OSError):
+            stop_console(self.directory, p.pid, wait_seconds=1)
+        self.assertEqual("untouched", target.read_text())
+        self.assertIsNone(p.poll())
+
+    def test_stop_timeout_does_not_claim_success_or_kill(self):
+        p = self.child("import sys,time; print('ready',flush=True); assert sys.stdin.readline() == 'stop\\n'; time.sleep(30)")
+        self.assertEqual("ready", p.stdout.readline().strip())
+        with self.assertRaisesRegex(RuntimeError, "timed out"):
+            stop_console(self.directory, p.pid, wait_seconds=.05)
+        self.assertIsNone(p.poll())
 
 
 if __name__ == "__main__":

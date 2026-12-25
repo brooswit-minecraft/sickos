@@ -37,6 +37,9 @@ MAX_MANIFEST = 8 * 1024 * 1024
 MAX_FILE = 1024 * 1024 * 1024
 MAX_TOTAL = 3 * 1024 * 1024 * 1024
 MAX_FILES = 20_000
+# Additional space for world growth, save writes, filesystem metadata and state files.
+MIN_FREE_GROWTH_BYTES = 2 * 1024**3
+MIN_FREE_GROWTH_INODES = 4096
 PLAYERS = ("ops.json", "whitelist.json", "banned-players.json", "banned-ips.json", "usercache.json")
 PRESET = "freeterraforged-preset.zip"
 
@@ -220,6 +223,13 @@ class Systemd:
             result = run("systemctl", "show", "-p", "Result", "--value", self.config.service,
                          capture_output=True).stdout.strip()
             require(result == "success", "prior server stop was not successful; inspect before proceeding")
+            # systemd can label SIGTERM as success. A normal Minecraft stop
+            # must instead make the startup script exit successfully itself.
+            status = run("systemctl", "show", "-p", "ExecMainStatus", "--value", self.config.service,
+                         capture_output=True).stdout.strip()
+            code = run("systemctl", "show", "-p", "ExecMainCode", "--value", self.config.service,
+                       capture_output=True).stdout.strip()
+            require(status == "0" and code == "1", "prior server did not exit normally; inspect before proceeding")
             log = run("journalctl", "--no-pager", "-o", "cat", "--since", f"@{stopping_at}",
                       f"_SYSTEMD_INVOCATION_ID={invocation}", capture_output=True).stdout
             require("All dimensions are saved" in log, "prior server did not report clean world save; inspect before proceeding")
@@ -328,6 +338,73 @@ def copy_shared(source, destination):
     run("cp", "-a", "--reflink=auto", "--", str(source), str(destination))
 
 
+def shared_usage(path, device, block_size):
+    """Conservatively size one physical copy without following game-owned links.
+
+    Count a hard-linked/sparse file by its full logical length, even though cp
+    may use less. Give each directory entry an extra allocation block for
+    metadata. Reject nested mounts/special files rather than estimate a tree
+    the stopped snapshot/rollback may not safely rename or copy.
+    """
+    size = entries = 0
+
+    def count(info):
+        nonlocal size, entries
+        require(info.st_dev == device, "shared data spans filesystems; inspect mounts before deploying")
+        require(stat.S_ISREG(info.st_mode) or stat.S_ISDIR(info.st_mode) or stat.S_ISLNK(info.st_mode),
+                "shared data contains a special file; inspect before deploying")
+        logical = ((info.st_size + block_size - 1) // block_size) * block_size
+        size += max(logical, info.st_blocks * 512) + block_size
+        entries += 1
+
+    def onerror(exc):
+        raise exc
+
+    # Descriptor-relative fwalk keeps the scan inside the game-owned tree
+    # even if the live server renames a directory or replaces it with a link.
+    for _, folders, files, fd in os.fwalk(path, follow_symlinks=False, onerror=onerror):
+        directory = os.fstat(fd)
+        require(directory.st_dev == device, "shared data spans filesystems; inspect mounts before deploying")
+        if not entries:
+            count(directory)  # root; child directories are counted by their parent
+        for name in folders + files:
+            count(os.stat(name, dir_fd=fd, follow_symlinks=False))
+    require(entries > 0, "could not inspect shared data safely")
+    return size, entries
+
+
+def require_snapshot_headroom(root):
+    """Before any service or shared-data mutation, budget a full snapshot and
+    a second full copy for restoration while the failed shared tree is kept.
+    The extracted candidate already occupies space on this filesystem.
+    """
+    dev = root.stat().st_dev
+    for name in ("releases", "shared", "backups"):
+        require((root / name).stat().st_dev == dev,
+                "runtime, shared and backups must be on the same filesystem")
+    fs = os.statvfs(root)
+    block = fs.f_frsize or fs.f_bsize
+    require(block > 0 and fs.f_bavail >= 0 and fs.f_favail >= 0, "cannot measure deploy filesystem headroom")
+    try:
+        size, entries = shared_usage(root / "shared", dev, block)
+    except OSError as exc:
+        raise ValueError("could not size shared data safely; retry fresh deployment") from exc
+    # Retaining failed-shared costs no new copy, but it can grow after the
+    # snapshot. Keep a separate margin for writes during save/start/rollback.
+    # This is a conservative check, not an exclusive space reservation.
+    need = 2 * size + max(MIN_FREE_GROWTH_BYTES, size // 2)
+    inodes = 2 * entries + max(MIN_FREE_GROWTH_INODES, entries // 2)
+    # Re-read availability after the tree scan, while the service still runs.
+    # Do not use reserved blocks or assume reflinks will save space.
+    fs = os.statvfs(root)
+    require((fs.f_frsize or fs.f_bsize) == block and fs.f_bavail >= 0 and fs.f_favail >= 0,
+            "cannot measure deploy filesystem headroom")
+    free = fs.f_bavail * block
+    require(free >= need, f"insufficient deployment disk headroom: need {need} bytes, have {free}; service left unchanged")
+    require(fs.f_favail >= inodes,
+            f"insufficient deployment inode headroom: need {inodes}, have {fs.f_favail}; service left unchanged")
+
+
 def deploy(config, stream, system=None):
     system = system or Systemd(config)
     root = config.root
@@ -368,6 +445,10 @@ def deploy(config, stream, system=None):
                 atomic_json(state, new_state)
                 print("same pack; no restart")
                 return decision
+            # The archive was completely verified/extracted; its real disk
+            # usage is already reflected in statvfs. Replays and same-pack
+            # advances above never stop or snapshot a world.
+            require_snapshot_headroom(root)
             release = root / "releases" / (manifest["sha"] + "-" + uuid.uuid4().hex[:12])
             runtime = incoming / "runtime"
             # Owner-configured launch files, never archive-supplied.

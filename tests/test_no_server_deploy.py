@@ -147,7 +147,7 @@ class NoServerDeployTest(unittest.TestCase):
         self.assertEqual(2, release.count("gh workflow run verified-server-deploy.yml"))
         self.assertFalse((WORKFLOWS / "staging-server-deploy.yml").exists())
         self.assertFalse((WORKFLOWS / "production-server-deploy.yml").exists())
-        self.assertEqual({"server_host.py", "server_gate.py", "build_bundle.py"},
+        self.assertEqual({"server_host.py", "server_gate.py", "build_bundle.py", "server_console.py"},
                          {p.name for p in (ROOT / "deploy").glob("*.py")})
 
     def test_credential_diagnostics_are_early_and_do_not_print_contents(self):
