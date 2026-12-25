@@ -105,7 +105,7 @@ def main():
             names = [s for (q, s) in defs if q == pack and name.startswith(s)]
             if names: by_kind.setdefault((pack, defs[pack, max(names, key=len)]), []).append((item, max(names, key=len)))
         print("ITEMS by pack and kind:", {f"{k[0]}/{k[1]}": len(v) for k, v in sorted(by_kind.items())}, flush=True)
-        server.run("forceload add 0 0 159 63", r"chunks? in minecraft:overworld|Marked", 120)
+        server.run("forceload add 0 0 159 63", r"chunks? in minecraft:overworld|Marked |No chunks were marked", 120)
         time.sleep(15)
         for x in (0, 80): server.run(f"fill {x} 100 0 {x + 79} 100 63 minecraft:stone", r"Successfully filled|No blocks")
         # Things kept in containers, in a frame and on the ground.
@@ -163,7 +163,7 @@ def main():
 
     problems_ = []
     def only_installed(server):
-        server.run("forceload add 0 0 159 63", r"chunks? in minecraft:overworld|Marked", 120); time.sleep(20)
+        server.run("forceload add 0 0 159 63", r"chunks? in minecraft:overworld|Marked |No chunks were marked", 120); time.sleep(20)
         server.run("save-all flush", r"Saved the game", 120)
     go("only-installed", five, only_installed); clean = gate("only installed", "")
     require(clean == {**finder.scan(five / "world"), "checked": clean["checked"]}, "two looks at the same world differ")

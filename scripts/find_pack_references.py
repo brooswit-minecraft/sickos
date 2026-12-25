@@ -135,6 +135,34 @@ def region_chunks(path, data, outside):
             yield x, z, error
 
 
+def sable_entries(path, data):
+    """(slot, NBT or the error) of every entry in one of Sable's files, as Sable 2.0.7 writes them.
+
+    A table of 1,024 spans, then sectors: 128 bytes each in .slvlr files (which moving
+    structures are in which chunk), 4,096 in .slvls files (the structures themselves).
+    """
+    size = 128 if path.suffix == ".slvlr" else 4096
+    if len(data) < 4096:
+        raise ValueError("Sable's file ends inside its header")
+    for slot in range(1024):
+        span = int.from_bytes(data[slot * 4:slot * 4 + 4], "big")
+        if not span:
+            continue
+        try:
+            start, room = (span >> 8) * size, (span & 255) * size
+            length = int.from_bytes(data[start:start + 4], "big")
+            if start < 4096 or not 5 <= length + 4 <= room or start + 4 + length > len(data):
+                raise ValueError("the entry doesn't fit its place in the file")
+            body = data[start + 5:start + 4 + length]
+            if data[start + 4] == 16:  # an oversized entry lives in its own file
+                body = path.with_suffix(".r" if path.suffix == ".slvlr" else ".s").joinpath(f"{slot}.slvl").read_bytes()
+            elif data[start + 4]:
+                raise ValueError(f"entry type {data[start + 4]} is unknown to this script")
+            yield slot, parse(gzip.decompress(body))
+        except BROKEN as error:
+            yield slot, error
+
+
 def strings(node, holder=None, trail=()):
     """Every string with the nearest thing around it that has an id or a pack, and where that is."""
     if isinstance(node, dict):
@@ -218,6 +246,14 @@ def scan(world, packs=LEAVING):
                     unread.append(f"{name}, chunk {x},{z}: {type(tag).__name__}: {tag}")
                 else:
                     read["chunks"] += 1
+                    look(tag, path.parent.relative_to(world).as_posix())
+        elif path.suffix in (".slvlr", ".slvls"):
+            read["Sable files"] += 1
+            for slot, tag in sable_entries(path, data) if data else ():
+                if isinstance(tag, Exception):
+                    unread.append(f"{name}, entry {slot}: {type(tag).__name__}: {tag}")
+                else:
+                    read["Sable entries"] += 1
                     look(tag, path.parent.relative_to(world).as_posix())
         elif path.suffix in (".dat", ".dat_old", ".nbt") or data[:2] == b"\x1f\x8b":
             look(parse(unzipped(data)), name)
