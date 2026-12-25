@@ -49,6 +49,16 @@ class UpgradeTest(unittest.TestCase):
                 upgrade.require_blocks(FakeServer({**blocks, position: "minecraft:air"}),
                                        upgrade.STABLE_BLOCKS, "now")
 
+    def test_every_new_mod_gets_its_own_place(self):
+        places = {upgrade.new_block_position(index) for index in range(8)}
+        self.assertEqual(8, len(places))
+        self.assertFalse(places & {position for position, _ in upgrade.STABLE_BLOCKS})
+
+    def test_the_stable_release_is_pinned_by_commit(self):
+        workflow = (ROOT / ".github/workflows/sickos-pack.yml").read_text()
+        self.assertRegex(workflow, r"STABLE_SHA: [0-9a-f]{40}\n")
+        self.assertIn('git worktree add --detach build/stable "$STABLE_SHA"', workflow)
+
     def test_refuses_a_missing_stable_world_and_a_used_folder(self):
         with tempfile.TemporaryDirectory() as folder:
             stable, work = Path(folder) / "stable", Path(folder) / "work"

@@ -44,7 +44,13 @@ STABLE_BLOCKS = (
     ("12 300 12", "create:creative_motor[facing=east]"),
     ("13 300 12", "create:shaft[axis=x]"),
 )
-NEW_BLOCK = "20 300 24"
+
+
+def new_block_position(index):
+    """A free place of its own for each new mod's block, so a restart can check them all."""
+    return f"{20 + 2 * index} 300 24"
+
+
 # A kind of block in fewer 16-block sections than this may simply have changed.
 COMMON = 10
 
@@ -103,22 +109,24 @@ def prove(roster, stable, work, bootstrap, installer):
     install_neoforge(root, roster["pack"]["versions"]["neoforge"])
     shutil.copytree(stable / "world", root / "world")
     added = {space: names for space, names in blockstates(root).items() if space not in blockstates(stable)}
-    placed = []
+    placed = []  # one (position, block) for every new mod
 
     def upgraded(server):
         require_blocks(server, STABLE_BLOCKS, "after the upgrade")
         print("OK    the stable world's test blocks are still there", flush=True)
-        for space, names in sorted(added.items()):
+        for index, (space, names) in enumerate(sorted(added.items())):
+            position = new_block_position(index)
             for name in sorted(names)[:12]:
-                server.run(f"setblock {NEW_BLOCK} minecraft:air", r"Changed the block|Could not set")
-                answer = server.run(f"setblock {NEW_BLOCK} {space}:{name}",
+                server.run(f"setblock {position} minecraft:air", r"Changed the block|Could not set")
+                answer = server.run(f"setblock {position} {space}:{name}",
                                     CHANGED + r"|Could not set|Unknown block|<--\[HERE\]").group(0)
                 if answer == CHANGED:
-                    placed[:] = [(NEW_BLOCK, f"{space}:{name}")]
+                    placed.append((position, f"{space}:{name}"))
                     print(f"OK    new since stable: {space}:{name} can be placed", flush=True)
                     break
             else:
                 raise SuiteError(f"no block of {space} could be placed in the stable world")
+        require_blocks(server, placed, "after placing the new mods' blocks")
         # Right beside the stable world's 10 by 10 chunks.
         generate(server, ("160 100 0", "239 100 159"), "160 0 239 159")
         server.run("save-all flush", r"Saved the game", 180)

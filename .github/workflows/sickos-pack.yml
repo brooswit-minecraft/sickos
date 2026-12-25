@@ -120,8 +120,10 @@ jobs:
     timeout-minutes: 40
     env:
       # The stable release whose worlds must open with this pack. Raise it when
-      # a newer stable release has worlds of its own.
+      # a newer stable release has worlds of its own. The commit is written
+      # down too, so a moved tag fails instead of testing something else.
       STABLE_TAG: v0.74.2
+      STABLE_SHA: 2dc3fb99a427c18a3aafbfa9fbc453cf9d57b0d7
     steps:
       - uses: actions/checkout@v4
         with:
@@ -138,7 +140,9 @@ jobs:
         run: *packwiz-installer
       - name: Make a world with the stable release's own pack and script
         run: |
-          git worktree add --detach build/stable "refs/tags/$STABLE_TAG"
+          test "$(git rev-parse "refs/tags/$STABLE_TAG^{commit}")" = "$STABLE_SHA" ||
+            { echo "::error::$STABLE_TAG is not $STABLE_SHA"; exit 1; }
+          git worktree add --detach build/stable "$STABLE_SHA"
           python3 build/stable/scripts/prove_sickos_world.py --work build/stable-world \
             --bootstrap build/tools/bootstrap.jar --installer build/tools/installer.jar
       - name: Open that world with this pack
