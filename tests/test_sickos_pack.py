@@ -80,9 +80,24 @@ class CommittedPackTest(unittest.TestCase):
         prereleases = {entry["id"] for entry in self.roster["github"] if entry["prerelease"]}
         self.assertEqual(prereleases, {"dynamic-atmosphere", "dynamic-immersive-vehicles", "dynamic-contracts"})
 
+    def test_cloud_defaults_only_seed_the_requested_settings(self):
+        self.assertEqual((ROOT / "config/defaultoptions/options.txt").read_text(),
+                         'version:3955\nrenderClouds:"false"\n')
+        dh = tomllib.loads((ROOT / "config/defaultoptions/extra/config/DistantHorizons.toml").read_text())
+        self.assertEqual(dh, {"client": {"advanced": {"graphics": {"genericRendering": {
+            "enableCloudRendering": False}}}}})
+        for side in ("client", "server"):
+            manifest = json.loads((ROOT / f"pack/{side}-manifest.json").read_text())
+            self.assertEqual({entry["file"] for entry in manifest["config"]}, set(sickos_pack.CONFIG_FILES))
+        index = tomllib.loads((ROOT / "index.toml").read_text())
+        self.assertTrue(all(entry.get("preserve") for entry in index["files"]
+                            if entry["file"] in sickos_pack.CONFIG_FILES))
+
     def test_no_server_list_and_no_world(self):
         for folder in (*sickos_pack.CONFIG_FOLDERS, "pack", "mods"):
             for path in (ROOT / folder).rglob("*"):
+                if path.relative_to(ROOT).as_posix() == "config/defaultoptions/options.txt":
+                    continue  # first-run template, never the live options.txt
                 self.assertNotIn(path.name, ("servers.dat", "level.dat", "options.txt"))
         for name in ("saves", "world"):
             self.assertFalse((ROOT / name).exists())
@@ -162,7 +177,7 @@ class ChecksNoticeTest(unittest.TestCase):
 
     def test_a_leftover_setting(self):
         with self.refused("config/defaultoptions/servers.dat is not one of the pack's settings"):
-            (self.root / "config/defaultoptions").mkdir()
+            (self.root / "config/defaultoptions").mkdir(exist_ok=True)
             (self.root / "config/defaultoptions/servers.dat").write_bytes(b"old")
 
     def test_a_stale_index(self):

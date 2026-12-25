@@ -57,7 +57,11 @@ CLIENT_ONLY = frozenset({"distant-horizons", "xaeros-minimap", "xaeros-world-map
 
 # The pack's own settings. Anything else in these folders is a leftover.
 CONFIG_FOLDERS = ("config", "defaultconfigs", "resourcepacks", "shaderpacks")
-CONFIG_FILES = ("config/netherdepths-overlay-server.toml",)
+CONFIG_FILES = ("config/netherdepths-overlay-server.toml",
+                # Default Options seeds these on the client only, if the destination is absent.
+                # They are inert on the dedicated server (Default Options is client-only).
+                "config/defaultoptions/options.txt",
+                "config/defaultoptions/extra/config/DistantHorizons.toml")
 
 COMMON = {"id", "name", "side", "filename", "mods", "bundled"}
 GITHUB_FIELDS = COMMON | {"repository", "tag", "commit", "prerelease", "sha256"}

@@ -65,10 +65,10 @@ class ExportTest(unittest.TestCase):
             curseforge_pack.export(roster, found, missing, self.zip, self.root)
         verify.assert_called_once_with(roster, found)
         with zipfile.ZipFile(self.zip) as archive:
-            self.assertEqual(sorted(archive.namelist()), [
-                "manifest.json", "modlist.html", "overrides/config/netherdepths-overlay-server.toml"])
-            self.assertEqual(archive.read("overrides/config/netherdepths-overlay-server.toml"),
-                             (ROOT / "config/netherdepths-overlay-server.toml").read_bytes())
+            self.assertEqual(sorted(archive.namelist()), sorted([
+                "manifest.json", "modlist.html", *[f"overrides/{name}" for name in sickos_pack.CONFIG_FILES]]))
+            for name in sickos_pack.CONFIG_FILES:
+                self.assertEqual(archive.read(f"overrides/{name}"), (ROOT / name).read_bytes())
             manifest = json.loads(archive.read("manifest.json"))
         files = manifest.pop("files")
         versions = roster["pack"]["versions"]

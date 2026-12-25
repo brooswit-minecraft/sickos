@@ -27,6 +27,9 @@ what each side gets.
 | Client only | Distant Horizons, Xaero's Minimap, Xaero's World Map, Default Options |
 | Libraries | Architectury API (for Power Grid), Kiwi (for Passable Foliage), Balm (client only, for Default Options) |
 
+New client profiles start with both vanilla and Distant Horizons clouds disabled, so Dynamic Atmosphere's clouds can be seen without overlapping layers. Default Options only seeds missing settings files, leaving existing profiles' chosen graphics settings intact. On an existing profile, turn vanilla Clouds off in Video Settings and disable cloud rendering in Distant Horizons' graphics settings.
+
+
 Sable already contains its Companion library. Our own mods come from their GitHub
 releases, the others from their authors' own Modrinth files, except MTS Official Content
 Pack: that one is downloaded from CurseForge.

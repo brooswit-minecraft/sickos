@@ -1,6 +1,6 @@
 {
   "name": "Sickos",
-  "version": "0.75.0-beta.7",
+  "version": "0.75.0-beta.8",
   "side": "server",
   "minecraft": "1.21.1",
   "neoforge": "21.1.268",
@@ -303,6 +303,14 @@
     {
       "file": "config/netherdepths-overlay-server.toml",
       "sha256": "2292e63259d352835675b7cc58bbfb5bc609ed4e658e0464ff20173876d547ae"
+    },
+    {
+      "file": "config/defaultoptions/options.txt",
+      "sha256": "bc02fa6d04053e4196175b0712b9e1bce3c50ceeaf562da2c4a5d7fbca9e8a78"
+    },
+    {
+      "file": "config/defaultoptions/extra/config/DistantHorizons.toml",
+      "sha256": "eb12c1164c1d54e358aac63c8c42542a674d489136c626a794ce65e9bcea8d8e"
     }
   ]
 }

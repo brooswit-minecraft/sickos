@@ -1,6 +1,16 @@
 hash-format = "sha256"
 
 [[files]]
+file = "config/defaultoptions/extra/config/DistantHorizons.toml"
+hash = "eb12c1164c1d54e358aac63c8c42542a674d489136c626a794ce65e9bcea8d8e"
+preserve = true
+
+[[files]]
+file = "config/defaultoptions/options.txt"
+hash = "bc02fa6d04053e4196175b0712b9e1bce3c50ceeaf562da2c4a5d7fbca9e8a78"
+preserve = true
+
+[[files]]
 file = "config/netherdepths-overlay-server.toml"
 hash = "2292e63259d352835675b7cc58bbfb5bc609ed4e658e0464ff20173876d547ae"
 preserve = true
