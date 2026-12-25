@@ -1,8 +1,8 @@
 name = "Layered Block Vanilla Immersion"
-filename = "layeredslopegrading-0.6.0.jar"
+filename = "layeredslopegrading-0.7.0.jar"
 side = "both"
 
 [download]
-url = "https://github.com/brooswit-minecraft/layered-block-vanilla-immersion/releases/download/v0.6.0/layeredslopegrading-0.6.0.jar"
+url = "https://github.com/brooswit-minecraft/layered-block-vanilla-immersion/releases/download/v0.7.0/layeredslopegrading-0.7.0.jar"
 hash-format = "sha256"
-hash = "fd59d5a740e6fb540278af21c15c0945d3ea0a41f88a383cce8c826ad836f354"
+hash = "f6ea293728cbd44b864d0c25738fd251168c2a0e1017e1e62f026e5c2891b7ff"

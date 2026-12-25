@@ -97,7 +97,7 @@ metafile = true
 
 [[files]]
 file = "mods/layered-block-generation.pw.toml"
-hash = "290f8fa3d9248e7c52cb98bc66c56c1876050dae5a60169f3d49784c0cf7f66b"
+hash = "492a5036c2a5292dd46191472b6eaa196dbdc447f2d6bc3d5f56ae195693d7fb"
 metafile = true
 
 [[files]]
@@ -107,7 +107,7 @@ metafile = true
 
 [[files]]
 file = "mods/layered-block-vanilla-immersion.pw.toml"
-hash = "8f30fc984eba0fc4988304fed7ceff9303ff200a90108f8bb81df670f893f322"
+hash = "b73cdd529b001dd3d67665e1cdc3babf455482f5a701584570730ef560ee70b8"
 metafile = true
 
 [[files]]
@@ -117,7 +117,7 @@ metafile = true
 
 [[files]]
 file = "mods/layered-blocks.pw.toml"
-hash = "62058ce853db02bb143bd29b40bd1cd71f0291d22653c1d2d8858bfaa0dc48f5"
+hash = "36ed7d690c91981c885b411acd3b00c8465f0fd16848d85050011c165873f8a8"
 metafile = true
 
 [[files]]
