@@ -1,6 +1,6 @@
 {
   "name": "Sickos",
-  "version": "0.75.0-beta.5",
+  "version": "0.75.0-beta.6",
   "side": "server",
   "minecraft": "1.21.1",
   "neoforge": "21.1.268",
@@ -147,13 +147,13 @@
     {
       "id": "layered-block-generation",
       "name": "Layered Block Generation",
-      "version": "0.6.1",
+      "version": "0.7.0",
       "side": "both",
       "prerelease": false,
-      "file": "mods/smoothslopes-0.6.1.jar",
-      "url": "https://github.com/brooswit-minecraft/layered-block-generation/releases/download/v0.6.1/smoothslopes-0.6.1.jar",
-      "sha256": "06fc1f66d86a58db602fc3672201bd10624885a6f08467b99b9c0b149ae69bf7",
-      "source": "https://github.com/brooswit-minecraft/layered-block-generation/releases/tag/v0.6.1"
+      "file": "mods/smoothslopes-0.7.0.jar",
+      "url": "https://github.com/brooswit-minecraft/layered-block-generation/releases/download/v0.7.0/smoothslopes-0.7.0.jar",
+      "sha256": "24878055f083f4f4712641cfea61cdb67986b200fc75682a7a14852f3b29e361",
+      "source": "https://github.com/brooswit-minecraft/layered-block-generation/releases/tag/v0.7.0"
     },
     {
       "id": "layered-block-slopes",
@@ -180,13 +180,13 @@
     {
       "id": "layered-blocks",
       "name": "Layered Blocks",
-      "version": "0.8.2",
+      "version": "0.9.1",
       "side": "both",
       "prerelease": false,
-      "file": "mods/layeredslopes-0.8.2.jar",
-      "url": "https://github.com/brooswit-minecraft/layered-blocks/releases/download/v0.8.2/layeredslopes-0.8.2.jar",
-      "sha256": "2d0c6c06b4d8da04379859d8b7b0651fe9b2819676d9f34f62cb84f15d99e3fa",
-      "source": "https://github.com/brooswit-minecraft/layered-blocks/releases/tag/v0.8.2"
+      "file": "mods/layeredslopes-0.9.1.jar",
+      "url": "https://github.com/brooswit-minecraft/layered-blocks/releases/download/v0.9.1/layeredslopes-0.9.1.jar",
+      "sha256": "8d13f3858c8b9dc1450c3bcb00009b3de62ccebcd6b1aed9143294853a02895e",
+      "source": "https://github.com/brooswit-minecraft/layered-blocks/releases/tag/v0.9.1"
     },
     {
       "id": "layered-blocks-flowing-fluids-immersion",
@@ -213,13 +213,13 @@
     {
       "id": "nether-depths",
       "name": "Nether Depths",
-      "version": "0.5.0",
+      "version": "0.5.1",
       "side": "both",
       "prerelease": false,
-      "file": "mods/netherdepths-0.5.0.jar",
-      "url": "https://github.com/brooswit-minecraft/nether-depths/releases/download/v0.5.0/netherdepths-0.5.0.jar",
-      "sha256": "c8a4c2250662373022e308c245dc60832b999e4da46bb8ea2accd13ce03af889",
-      "source": "https://github.com/brooswit-minecraft/nether-depths/releases/tag/v0.5.0"
+      "file": "mods/netherdepths-0.5.1.jar",
+      "url": "https://github.com/brooswit-minecraft/nether-depths/releases/download/v0.5.1/netherdepths-0.5.1.jar",
+      "sha256": "c87c955acbc338c12f791c3c1f6e2ebee58c050428c2f1f81e34557f4f1093c2",
+      "source": "https://github.com/brooswit-minecraft/nether-depths/releases/tag/v0.5.1"
     },
     {
       "id": "pams-harvestcraft-2-crops",
