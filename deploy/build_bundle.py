@@ -24,7 +24,7 @@ sys.path.insert(0, str(ROOT / "scripts"))
 from prove_sickos_world import install, check_install, write_preset
 from active_suite import NEOFORGE_MAVEN, fetch, pinned_hash  # noqa: E402
 import sickos_pack  # noqa: E402
-from server_host import validate_manifest, safe_path  # noqa: E402
+from server_host import CANDIDATE_SCHEMA, payload_digest, validate_bundle, safe_path  # noqa: E402
 
 
 def hash_file(path, name="sha256"):
@@ -70,9 +70,11 @@ def package(runtime, preset, output, metadata):
                     files["runtime/" + path.relative_to(runtime).as_posix()] = path
     for name in files:
         safe_path(name)
-    manifest = dict(metadata, schema=1, files={
+    manifest = dict(metadata, schema=CANDIDATE_SCHEMA if "asset_id" in metadata else 1, files={
         name: {"size": path.stat().st_size, "sha256": hash_file(path)} for name, path in files.items()})
-    validate_manifest(manifest, metadata["environment"])
+    if manifest["schema"] == CANDIDATE_SCHEMA:
+        manifest["payload_digest"] = payload_digest(manifest["files"])
+    validate_bundle(manifest, metadata["environment"])
     content = json.dumps(manifest, sort_keys=True, separators=(",", ":")).encode()
     with tarfile.open(output, "w:gz") as archive:
         info = tarfile.TarInfo("manifest.json")
@@ -110,10 +112,10 @@ def verify_release_pack(mrpack, roster, runtime):
         downloads = [urllib.parse.quote(urllib.parse.unquote(url), safe=":/") for url in item["downloads"]]
         if downloads != [sickos_pack.file_url(entry)]:
             raise ValueError(f"released URL differs: {path}")
-        server = entry["side"] == "both"
-        if item.get("env") != {"client": "required", "server": "required" if server else "unsupported"}:
+        sides = sickos_pack.entry_sides(entry)
+        if item.get("env") != {side: "required" if side in sides else "unsupported" for side in sickos_pack.SIDES}:
             raise ValueError(f"released side differs: {path}")
-        if server:
+        if "server" in sides:
             jar = runtime / "mods" / entry["filename"]
             for algorithm in ("sha1", "sha512"):
                 if item["hashes"].get(algorithm) != hash_file(jar, algorithm):
@@ -128,6 +130,8 @@ def main():
     p.add_argument("--tag", default="")
     p.add_argument("--release-id", type=int)
     p.add_argument("--mrpack", type=Path)
+    p.add_argument("--candidate-asset-id", type=int, help="one-time release candidate only")
+    p.add_argument("--candidate-asset-digest", help="one-time release candidate only")
     p.add_argument("--bootstrap", type=Path, required=True)
     p.add_argument("--installer", type=Path, required=True)
     p.add_argument("--output", type=Path, required=True)
@@ -138,6 +142,11 @@ def main():
     roster = sickos_pack.load_roster()
     if a.environment == "production" and (not a.mrpack or not a.release_id):
         raise ValueError("production requires exact published release artifact")
+    candidate = {}
+    if a.candidate_asset_id is not None or a.candidate_asset_digest is not None:
+        if a.environment != "production" or hash_file(a.mrpack) != a.candidate_asset_digest:
+            raise ValueError("candidate artifact differs from the approved digest")
+        candidate = {"asset_id": a.candidate_asset_id, "asset_digest": a.candidate_asset_digest}
     with tempfile.TemporaryDirectory(prefix="sickos-bundle-") as tmp:
         work = Path(tmp)
         runtime = work / "server"
@@ -174,7 +183,7 @@ def main():
         manifest = package(runtime, work / "preset.zip", a.output, {
             "environment": a.environment, "sha": a.sha, "version": pack["version"],
             "sequence": a.sequence, "pack_digest": digest, "tag": a.tag or None,
-            "release_id": a.release_id, "neoforge": neo, "minecraft": pack["versions"]["minecraft"]})
+            "release_id": a.release_id, "neoforge": neo, "minecraft": pack["versions"]["minecraft"], **candidate})
         print(f"Exact private bundle: {len(expected)} server JARs, {len(manifest['files'])} files")
 
 
