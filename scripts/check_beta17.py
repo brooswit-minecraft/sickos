@@ -158,10 +158,14 @@ def same(before, after):
           f"examples {list(changed.items())[:6]}", flush=True)
 
 
+def grid_kinds(root):
+    return sorted(n for n in blockstates_all(root) if n.startswith("layered_") and not n.endswith("_side"))
+
+
 def fill_grid(root, logs):
     """In the old pack's world: every layered material, 1 to 16 layers, on a floor and under a ceiling."""
     logs.mkdir(parents=True, exist_ok=True)
-    kinds = sorted(n for n in blockstates_all(root) if n.startswith("layered_") and not n.endswith("_side"))
+    kinds = grid_kinds(root)
     def steps(server):
         server.run("gamerule randomTickSpeed 0", r"is now set to")
         last = 40 + len(kinds)
@@ -218,7 +222,13 @@ def keep(old, new):
           f"{len(changed)} changed, {len(fresh)} new; examples {changed[:5]} {fresh[:5]}", flush=True)
     late = [(p, v, b.get(p)) for p, v in a.items() if p not in settled and b.get(p) != v]
     print(f"RESULT in chunks that were still being shaped: {len(late)} changed; {late[:5]}", flush=True)
-    require(len(settled) > 2000 and not changed and not fresh, "layers of the old world changed")
+    # How many chunks still wait for a neighbour differs from world to world, so the sample that must hold is the
+    # placed grid: every material, 1 to 16 layers, floor and ceiling, whether or not its chunk still waits.
+    grid = {p: v for p, v in a.items() if 20 <= p[0] <= 35 and p[1] in (300, 302) and 40 <= p[2] < 40 + len(grid_kinds(old))}
+    lost = [(p, v, b.get(p)) for p, v in grid.items() if b.get(p) != v]
+    print(f"RESULT placed grid: {len(grid)} of {32 * len(grid_kinds(old))} layer states in the old world, {len(lost)} changed; {lost[:5]}", flush=True)
+    require(len(grid) == 32 * len(grid_kinds(old)) and not lost, "the placed layers changed")
+    require(settled and not changed and not fresh, "layers of the old world changed")
 
 
 def walls(root, logs):
