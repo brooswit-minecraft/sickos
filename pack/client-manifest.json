@@ -1,6 +1,6 @@
 {
   "name": "Sickos",
-  "version": "0.75.0-beta.3",
+  "version": "0.75.0-beta.4",
   "side": "client",
   "minecraft": "1.21.1",
   "neoforge": "21.1.268",
@@ -183,13 +183,13 @@
     {
       "id": "layered-block-generation",
       "name": "Layered Block Generation",
-      "version": "0.6.0",
+      "version": "0.6.1",
       "side": "both",
       "prerelease": false,
-      "file": "mods/smoothslopes-0.6.0.jar",
-      "url": "https://github.com/brooswit-minecraft/layered-block-generation/releases/download/v0.6.0/smoothslopes-0.6.0.jar",
-      "sha256": "90e8fd8b1216d96ce5736028c016fa8e292d49f3cfbbae92c924668922ec2834",
-      "source": "https://github.com/brooswit-minecraft/layered-block-generation/releases/tag/v0.6.0"
+      "file": "mods/smoothslopes-0.6.1.jar",
+      "url": "https://github.com/brooswit-minecraft/layered-block-generation/releases/download/v0.6.1/smoothslopes-0.6.1.jar",
+      "sha256": "06fc1f66d86a58db602fc3672201bd10624885a6f08467b99b9c0b149ae69bf7",
+      "source": "https://github.com/brooswit-minecraft/layered-block-generation/releases/tag/v0.6.1"
     },
     {
       "id": "layered-block-slopes",
