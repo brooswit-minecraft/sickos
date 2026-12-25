@@ -85,6 +85,9 @@ def surface(world, x0=320, z0=320, x1=479, z1=479):
         height = 16 * len([s for s in c["sections"] if s["Y"] >= c["yPos"]])
         for i, h in enumerate(unpack(tops, 64 // (len(tops) and -(-256 // len(tops))), 256)):
             x, z, y = i % 16, i // 16, low + h - 1
+            # A thin layer doesn't block motion for the heightmap, so it lies one block above its top.
+            over = at(x, y + 1, z)
+            if over["Name"].startswith("dynamicterrain:layered_") and over["Properties"].get("anchor") == "floor": y += 1
             b = at(x, y, z); name = b["Name"].split(":")[1]; props = b.get("Properties", {})
             key = f'{c["xPos"] * 16 + x},{c["zPos"] * 16 + z}'
             if name.startswith("layered_") and props.get("anchor") == "floor":
@@ -144,6 +147,7 @@ def grow(root, out):
     out.write_text(json.dumps(cols))
     print(f"RESULT {out.stem}: {json.dumps(info)} {json.dumps(jumps(cols))} view={gentle_view(cols)}", flush=True)
     require(info.get("chunks", 0) == 100, "not all 100 new chunks finished")
+    require(info.get("layer columns", 0) > 100, "no sloped ground was measured")
 
 
 def same(before, after):
