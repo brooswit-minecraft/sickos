@@ -11,7 +11,7 @@ Like that script, it only uses a throwaway server on 127.0.0.1.
  3. The test blocks from the stable pack are still there.
  4. A block of every mod that stable didn't have can be placed, and new land
     next to the old land generates.
- 5. No kind of modded block that was common in the old world is gone.
+ 5. In the old land itself, no kind of modded block that was common is gone.
  6. A restart keeps the old and the new blocks.
 
 Usage: prove_sickos_upgrade.py --stable DIR --work DIR --bootstrap JAR --installer JAR
@@ -21,6 +21,7 @@ DIR for --stable is the server folder the stable release's script left behind.
 from __future__ import annotations
 
 import argparse
+import collections
 import json
 import shutil
 import subprocess
@@ -31,9 +32,9 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import sickos_pack  # noqa: E402
 from active_suite import SuiteError, require  # noqa: E402
-from prove_sickos_world import (CHANGED, OVERLAY, OVERLAY_LINE, PRESET, blockstates, boot,  # noqa: E402
+from prove_sickos_world import (CHANGED, OVERLAY, OVERLAY_LINE, PRESET, blockstates, boot, chunks,  # noqa: E402
                                 check_install, expected_mods, install, install_neoforge, loaded_mods,
-                                summarize_problems, survey)
+                                summarize_problems)
 
 # What the stable release's check_world() leaves in its world.
 STABLE_BLOCKS = (
@@ -48,14 +49,25 @@ NEW_BLOCK = "20 300 24"
 COMMON = 10
 
 
-def modded(blocks):
-    """In how many sections each kind of modded block is."""
-    total = {}
-    for counter in blocks.values():
-        for name, count in counter.items():
-            if not name.startswith("minecraft:"):
-                total[name] = total.get(name, 0) + count
-    return total
+def modded(world):
+    """For every finished chunk, in how many sections each kind of modded block is."""
+    found = {}
+    for chunk in chunks(world):
+        if chunk.get("Status") == "minecraft:full":
+            found[chunk["xPos"], chunk["zPos"]] = collections.Counter(
+                item["Name"] for section in chunk.get("sections", [])
+                for item in {entry["Name"]: entry for entry in
+                             section.get("block_states", {}).get("palette", [])}.values()
+                if not item["Name"].startswith("minecraft:"))
+    return found
+
+
+def total(found, places):
+    """The sum over these chunks only, so new land can't hide a loss in the old."""
+    result = collections.Counter()
+    for place in places:
+        result.update(found.get(place, {}))
+    return result
 
 
 def lost_blocks(before, after):
@@ -82,9 +94,9 @@ def prove(roster, stable, work, bootstrap, installer):
     require((stable / "world" / "level.dat").is_file(), f"{stable} holds no finished world")
     require((stable / "world" / "datapacks" / PRESET).is_file(), "the stable world has no terrain preset")
     logs.mkdir(parents=True)
-    full_before, blocks, _ = survey(stable / "world")
-    before = modded(blocks)
-    require(full_before >= 100 and before, "the stable world holds too little to compare")
+    old = modded(stable / "world")
+    before = total(old, old)
+    require(len(old) >= 100 and before, "the stable world holds too little to compare")
 
     install(root, bootstrap, installer, "server")
     check_install(roster, root, "server")
@@ -117,15 +129,16 @@ def prove(roster, stable, work, bootstrap, installer):
     require(loaded == expected, f"loaded mods differ from the roster: {sorted(loaded ^ expected)}")
     print(f"OK    the stable world opened with exactly the {len(expected)} expected mod ids", flush=True)
 
-    full_after, blocks, _ = survey(root / "world")
-    after = modded(blocks)
-    print(f"      finished chunks: {full_before} before, {full_after} after; modded blocks (sections) "
+    now = modded(root / "world")
+    require(old.keys() <= now.keys(), f"{len(old.keys() - now.keys())} finished chunks of the old land are gone")
+    after = total(now, old)
+    print(f"      finished chunks: {len(old)} before, {len(now)} after; modded blocks in the old land (sections) "
           f"before: {json.dumps(before, sort_keys=True)}", flush=True)
     print(f"      after: {json.dumps(after, sort_keys=True)}", flush=True)
     lost = lost_blocks(before, after)
     require(not lost, f"the upgrade lost every one of: {lost}")
-    require(full_after >= full_before + 50, "the upgraded world generated no new land")
-    print("OK    no common modded block is gone, and new land generated next to the old", flush=True)
+    require(len(now) >= len(old) + 50, "the upgraded world generated no new land")
+    print("OK    no common modded block is gone from the old land, and new land generated next to the old", flush=True)
 
     boot(root, "upgrade-restart", logs,
          lambda server: require_blocks(server, [*STABLE_BLOCKS, *placed], "after the restart"))

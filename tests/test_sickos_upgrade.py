@@ -4,6 +4,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
@@ -20,10 +21,20 @@ class FakeServer:
 
 
 class UpgradeTest(unittest.TestCase):
-    def test_counts_only_modded_blocks_over_all_heights(self):
-        blocks = {0: collections.Counter({"minecraft:stone": 9, "create:shaft": 2}),
-                  5: collections.Counter({"create:shaft": 3})}
-        self.assertEqual({"create:shaft": 5}, upgrade.modded(blocks))
+    def chunk(self, x, *sections, status="minecraft:full"):
+        return {"Status": status, "xPos": x, "zPos": 0, "sections": [
+            {"block_states": {"palette": [{"Name": name} for name in names]}} for names in sections]}
+
+    def test_counts_modded_blocks_once_a_section_in_finished_chunks(self):
+        world = [self.chunk(0, ["minecraft:stone", "create:shaft", "create:shaft"], ["create:shaft"]),
+                 self.chunk(1, ["create:shaft"], status="minecraft:noise")]
+        with mock.patch.object(upgrade, "chunks", return_value=world):
+            self.assertEqual({(0, 0): {"create:shaft": 2}}, upgrade.modded(None))
+
+    def test_new_land_does_not_hide_a_loss_in_the_old(self):
+        old = {(0, 0): collections.Counter({"mod:ore": 40})}
+        now = {(0, 0): collections.Counter(), (1, 0): collections.Counter({"mod:ore": 40})}
+        self.assertEqual(["mod:ore"], upgrade.lost_blocks(upgrade.total(old, old), upgrade.total(now, old)))
 
     def test_a_common_block_that_vanished_is_reported(self):
         before = {"mod:common": upgrade.COMMON, "mod:kept": 50, "mod:rare": upgrade.COMMON - 1}
