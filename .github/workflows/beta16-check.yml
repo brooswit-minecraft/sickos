@@ -1,17 +1,17 @@
-name: Beta.16 coinstall check (throwaway)
+name: Beta.16 load check (throwaway)
 on:
   push:
-    branches: [claude/beta16-coinstall-check]
+    branches: [claude/beta16-coinstall-loads]
 permissions:
   contents: read
 concurrency:
-  group: beta16-check
+  group: beta16-loads
   cancel-in-progress: true
 jobs:
   starts:
     runs-on: ubuntu-latest
     timeout-minutes: 60
-    strategy: {fail-fast: false, matrix: {pack: [beta15, beta16], copy: [starts, worlds]}}
+    strategy: {fail-fast: false, matrix: {pack: [beta15, beta16], copy: [starts]}}
     steps: &setup
       - uses: actions/checkout@v4
         with: {fetch-depth: 0, persist-credentials: false}
