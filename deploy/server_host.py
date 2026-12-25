@@ -46,7 +46,7 @@ PRESET = "freeterraforged-preset.zip"
 # (N from 1, no leading zero, nothing after it) is a candidate.
 CANDIDATE = re.compile(r"(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)-rc\.([1-9][0-9]*)")
 CANDIDATE_SCHEMA = 2
-PERMIT_FIELDS = ("tag", "sha", "release_id", "asset_id", "asset_digest", "pack_digest")
+PERMIT_FIELDS = ("tag", "sha", "release_id", "asset_id", "asset_digest", "pack_digest", "payload_digest")
 USED_PERMITS = "used-candidate-permits"
 MAX_PERMIT = 4096
 
@@ -116,21 +116,34 @@ def validate_manifest(manifest, environment):
     return manifest
 
 
+def payload_digest(files):
+    """One SHA-256 over every file of a bundle: its sorted names, sizes and hashes.
+
+    Mods, loader libraries, start script, configs and world preset are all in
+    it. Host settings (server.properties, EULA, JVM arguments) are never part
+    of a bundle, and the commit, run number and release are not files, so the
+    same build has the same digest in both environments.
+    """
+    lines = [[name, info["size"], info["sha256"]] for name, info in sorted(files.items())]
+    return hashlib.sha256(json.dumps(lines, separators=(",", ":")).encode()).hexdigest()
+
+
 def validate_candidate_manifest(manifest, environment):
     """The separate form for a one-time release candidate, production only."""
     exact_keys(manifest, ("schema", "environment", "sha", "version", "sequence", "pack_digest", "tag", "release_id",
-                          "asset_id", "asset_digest", "neoforge", "minecraft", "files"))
+                          "asset_id", "asset_digest", "payload_digest", "neoforge", "minecraft", "files"))
     require(type(manifest["schema"]) is int and manifest["schema"] == CANDIDATE_SCHEMA, "unknown schema")
     require(environment == "production" and manifest["environment"] == "production", "candidate is for production only")
     # Everything a candidate shares with any other bundle goes through the one
     # existing check. That check sees the prerelease as staging does: no claim.
-    shared = {k: v for k, v in manifest.items() if k not in ("asset_id", "asset_digest")}
+    shared = {k: v for k, v in manifest.items() if k not in ("asset_id", "asset_digest", "payload_digest")}
     validate_manifest(dict(shared, schema=1, environment="staging", tag=None, release_id=None), "staging")
     require(CANDIDATE.fullmatch(manifest["version"]) and manifest["tag"] == "v" + manifest["version"],
             "not an exact release candidate tag")
     for key in ("release_id", "asset_id"):
         require(type(manifest[key]) is int and manifest[key] > 0, f"invalid {key}")
     require(isinstance(manifest["asset_digest"], str) and DIGEST.fullmatch(manifest["asset_digest"]), "invalid asset digest")
+    require(manifest["payload_digest"] == payload_digest(manifest["files"]), "payload digest is not that of the files")
     return manifest
 
 
@@ -534,9 +547,15 @@ def mod_jars(release):
     return result
 
 
-def require_tested_on_staging(staging, permit, manifest):
+@contextlib.contextmanager
+def tested_on_staging(staging, permit, manifest):
     """Production takes only what staging started, and only while staging is
-    still exactly as the permit describes it. Reads staging, never writes it."""
+    still exactly as the permit describes it. Reads staging, never writes it.
+
+    Staging's own deployment lock is held, shared, until the caller is done.
+    A staging deployment that arrives meanwhile waits for it. Only a candidate
+    takes both locks, always production's first, so neither waits forever.
+    """
     protected_dir(staging)
     protected_dir(staging / "releases")
     try:
@@ -560,33 +579,41 @@ def require_tested_on_staging(staging, permit, manifest):
         for key in ("version", "pack_digest", "neoforge", "minecraft"):
             require(record["environment"] == "staging" and same(record[key], manifest[key]),
                     f"staging did not test this candidate: {key}")
-        # state.json moves on with a docs-only commit that starts nothing. The
-        # release folder keeps the commit whose build was really started.
-        require(re.fullmatch(re.escape(manifest["sha"]) + "-[0-9a-f]{12}", running.name),
-                "staging did not start this candidate's own commit")
+        # The fields above move on with a commit that starts nothing. "started"
+        # stays with the build that staging really runs, whole payload included.
+        started = record.get("started")
+        require(started is not None, "staging has no record of the files it started; deploy there with this receiver first")
+        exact_keys(started, ("sha", "release", "payload_digest"))
+        require(same(started["release"], running.name), "staging's started record is for another release folder")
+        require(same(started["sha"], manifest["sha"]), "staging did not start this candidate's own commit")
+        require(same(started["payload_digest"], manifest["payload_digest"]), "staging started different files")
         prefix = "runtime/mods/"
         ours = {name[len(prefix):]: info["sha256"] for name, info in manifest["files"].items()
                 if name.startswith(prefix) and name.endswith(".jar") and "/" not in name[len(prefix):]}
         require(ours and mod_jars(running) == ours, "staging runs different mod files")
+        yield
 
 
-def check_candidate(config, manifest):
+@contextlib.contextmanager
+def approved_candidate(config, manifest):
+    """Every check of a candidate, then its permit while staging is held still."""
     require(config.permit is not None and config.staging is not None, "this host has no candidate path")
     permit = read_permit(config.permit)
     used = config.permit.parent / USED_PERMITS / (permit["permit"] + ".json")
     require(not used.exists() and not used.is_symlink(), "candidate permit number was already used")
     for key in PERMIT_FIELDS:
         require(same(permit[key], manifest[key]), f"permit is for a different candidate: {key}")
-    require_tested_on_staging(config.staging, permit, manifest)
-    return permit
+    with tested_on_staging(config.staging, permit, manifest):
+        yield permit
 
 
 def use_permit(config, permit):
     """Spend the permit: from the rename on, it can never allow anything again.
 
-    Called under the deployment lock, after every check and before the recovery
-    marker and the service stop. The rename is one step, so a crash leaves
-    the permit either still whole or already in the used folder, never neither.
+    Called under both deployment locks, after every check and before anything
+    is installed, so a missing or changed permit leaves nothing behind. The
+    rename is one step, so a crash leaves the permit either still whole or
+    already in the used folder, never neither.
     """
     require(read_permit(config.permit) == permit, "candidate permit changed during the deployment")
     folder = config.permit.parent / USED_PERMITS
@@ -600,6 +627,8 @@ def use_permit(config, permit):
     sync_dir(folder)
     sync_dir(folder.parent)
     print(f"candidate permit {permit['permit']} is now used, whatever happens next", flush=True)
+    # The owner could have replaced the file between the look above and the rename.
+    require(read_permit(used) == permit, "candidate permit was replaced while it was being used")
 
 
 def deploy(config, stream, system=None):
@@ -630,7 +659,7 @@ def deploy(config, stream, system=None):
         else:
             require(not current.exists(), "current is not a symlink")
         require((old is None) == (old_release is None), "deployment state/current mismatch")
-        with tempfile.TemporaryDirectory(prefix=".incoming-", dir=root) as tmp:
+        with tempfile.TemporaryDirectory(prefix=".incoming-", dir=root) as tmp, contextlib.ExitStack() as held:
             incoming = Path(tmp)
             manifest = unpack(stream, incoming, config.environment)
             decision = production_order(manifest, old)
@@ -639,18 +668,26 @@ def deploy(config, stream, system=None):
                 print(decision)
                 return decision
             if decision == "advance":
+                # Nothing is started, so these files must not pass for the running ones.
+                if "started" in old:
+                    new_state["started"] = old["started"]
                 atomic_json(state, new_state)
                 print("same pack; no restart")
                 return decision
             permit = None
             if manifest["schema"] == CANDIDATE_SCHEMA:
-                permit = check_candidate(config, manifest)
+                # Staging stays locked until this deployment has ended, rollback included.
+                permit = held.enter_context(approved_candidate(config, manifest))
                 new_state["permit"] = permit["permit"]
             # The archive was completely verified/extracted; its real disk
             # usage is already reflected in statvfs. Replays and same-pack
             # advances above never stop or snapshot a world.
             require_snapshot_headroom(root)
             release = root / "releases" / (manifest["sha"] + "-" + uuid.uuid4().hex[:12])
+            if config.environment == "staging":
+                # Saved with the rest only after the new server is ready.
+                new_state["started"] = {"sha": manifest["sha"], "release": release.name,
+                                        "payload_digest": payload_digest(manifest["files"])}
             runtime = incoming / "runtime"
             # Owner-configured launch files, never archive-supplied.
             (runtime / "server.properties").write_text(properties)
@@ -659,6 +696,9 @@ def deploy(config, stream, system=None):
             (runtime / "run.sh").chmod(0o755)
             shared = root / "shared"
             fixed_dir(shared / "world")
+            # Everything above only read, or wrote to the temporary folder.
+            if permit:
+                use_permit(config, permit)
             for name in PLAYERS:
                 target = shared / name
                 if target.exists() or target.is_symlink():
@@ -672,8 +712,6 @@ def deploy(config, stream, system=None):
             os.rename(runtime, release)
             backup = root / "backups" / (time.strftime("%Y%m%dT%H%M%SZ", time.gmtime()) + "-" + uuid.uuid4().hex[:12])
             backup.mkdir(mode=0o700)
-            if permit:
-                use_permit(config, permit)
             # Write a persistent recovery marker before the first service mutation.
             atomic_json(pending, {"candidate": new_state, "old_release": str(old_release) if old_release else None,
                                   "backup": str(backup), "new_release": str(release)})

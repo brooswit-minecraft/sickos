@@ -312,7 +312,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - name: Check the exact candidate before asking for approval
+      - name: Check the exact candidate before the production environment
         id: gate
         env:
           GH_TOKEN: ${{ github.token }}
@@ -335,7 +335,7 @@ jobs:
       inputs.candidate == true &&
       needs.candidate-preflight.outputs.decision == 'eligible'
     runs-on: ubuntu-latest
-    # The same protected environment, approval and queue as a stable release.
+    # The same protected environment, its rules, credentials and queue as a stable release.
     environment: sickos-production
     concurrency:
       group: sickos-server-production
@@ -365,7 +365,7 @@ jobs:
           ENABLED: ${{ vars.SICKOS_DEPLOY_ENABLED }}
         run: |
           [ "$ENABLED" = true ] || { echo '::error::Owner has not enabled this hosting environment; no deployment.'; exit 1; }
-      - name: Check the exact candidate after approval
+      - name: Check the exact candidate again inside the environment
         env:
           GH_TOKEN: ${{ github.token }}
           SOURCE_SHA: ${{ needs.candidate-preflight.outputs.sha }}

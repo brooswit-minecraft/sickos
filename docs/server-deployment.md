@@ -190,27 +190,55 @@ Three things must agree, each refusing on its own:
    `candidate` ticked and the exact commit, tag, release ID, asset ID and asset
    SHA-256 typed in. GitHub must show that same published prerelease, not a
    draft, not on hold, its commit part of main, and no stable release of the
-   same or a newer version, nor a newer candidate. This is checked before
-   approval, after approval, and again after the build.
-2. **The approval.** The same protected `sickos-production` environment, queue,
-   credentials, backup and rollback as a stable release.
+   same or a newer version, nor a newer candidate. This is checked before the
+   production environment, inside it, and again after the build.
+2. **The environment.** The same `sickos-production` environment, queue,
+   credentials, backup and rollback as a stable release, with whatever rules it
+   has. On December 25, 2026 it was reported to have a branch policy only: no
+   required reviewer and no wait timer. So do not count on GitHub pausing the
+   run for an approval; it goes on by itself once started.
 3. **The permit.** One root-owned file on the host that names the same values
-   and the staging state in which the candidate was tested.
+   and the staging state in which the candidate was tested. This, and the
+   owner's decision to write it, is the real gate.
 
 ### What "tested on staging" means here
 
 The receiver reads staging on the same host, without changing it, and requires
-that staging has no deployment running or unfinished; that its recorded commit,
-CI run number and running release folder are exactly those in the permit; that
-its version, pack digest (`pack.toml` and `index.toml`, which pin every mod and
-config by hash), NeoForge and Minecraft versions equal the candidate's; that
-the running release was built from the candidate's own commit; and that the mod
-JARs in it are byte for byte the ones about to go to production.
+all of this:
 
-It does **not** compare NeoForge's own libraries, the start script, the world
-preset or the config files on disk. Staging keeps no digest of those, and the
-production bundle is built again rather than copied. It also cannot know that
-anybody played: that judgement is the owner's when writing the permit.
+- Staging has no unfinished deployment, and its recorded commit, CI run number
+  and running release folder are exactly those in the permit.
+- Its version, pack digest (`pack.toml` and `index.toml`), NeoForge and
+  Minecraft versions equal the candidate's.
+- **Staging really started this commit and these files.** When staging starts a
+  build, the receiver writes `started` into its `state.json`: the commit, the
+  release folder and `payload_digest`, one SHA-256 over the sorted list of every
+  file in the bundle with its size and SHA-256. That covers the mod JARs,
+  NeoForge and its libraries, the start script and the world preset. The
+  candidate's own digest is worked out again from the files received, and must
+  equal both staging's and the permit's.
+- The mod JARs now in staging's release folder are still byte for byte the ones
+  about to go to production.
+
+Left out on purpose are the files that belong to one server and are never in a
+bundle: `server.properties`, `eula.txt`, `user_jvm_args.txt`, the player lists
+and the world. The `config/` files in the player pack are not installed on the
+server either; the pack digest covers them.
+
+A commit that keeps the same pack moves staging's record but starts nothing, so
+`started` keeps naming the commit and files that really run. A candidate from
+the newer commit is then refused. A record without `started`, from the receiver
+before this section existed, is refused too.
+
+The production bundle is built again rather than copied. If any file came out
+different from the one staging started, the candidate is refused, its permit
+unused. The receiver cannot know that anybody played: that judgement is the
+owner's when writing the permit.
+
+**Staging waits meanwhile.** From the comparison until the promotion has ended,
+the rollback included, the receiver holds staging's deployment lock. A staging
+deployment that arrives then waits, and goes on afterwards. If one is already
+running, the candidate is refused, its permit unused.
 
 Any later staging deployment, even one that only moves the recorded commit,
 makes the permit stop matching. It is then refused unused, and the owner can
@@ -235,6 +263,7 @@ Every value below is a placeholder and would be refused:
   "asset_id": 0,
   "asset_digest": "<64 hex digits, SHA-256 of Sickos-X.Y.Z-rc.N.mrpack>",
   "pack_digest": "<pack_digest in /srv/sickos/staging/state.json>",
+  "payload_digest": "<started.payload_digest in /srv/sickos/staging/state.json>",
   "staging": {
     "sha": "<sha in /srv/sickos/staging/state.json>",
     "sequence": 0,
@@ -245,11 +274,17 @@ Every value below is a placeholder and would be refused:
 
 It counts as used at one moment: when the receiver moves it to
 `/etc/sickos/production/used-candidate-permits/<permit>.json`. That is after
-every check, and just before the recovery marker is written and the service is
-stopped.
+every check, and before anything is installed, the recovery marker is written or
+the service is stopped.
 
 - Refused or failed before that moment: the permit is still there, unused, and
-  nothing on the server has changed. Remove it if you no longer want it.
+  nothing on the server has changed: no release or backup folder is left. Remove
+  the permit if you no longer want it.
+- Write, change or remove a permit only while no production deployment runs. To
+  be sure, do it under the same lock the receiver takes, for example
+  `flock /srv/sickos/production/deploy.lock rm /etc/sickos/production/candidate-permit.json`.
+  If a permit disappears or changes during a run anyway, that run is refused and
+  installs nothing.
 - Anything after it, including a failed start, a rollback or a crash: the permit
   is used. Another attempt needs a new permit with a new number.
 - A used number is refused for as long as its file is in that folder. Keep the
@@ -269,9 +304,13 @@ upgrade, and skips an older stable version as stale.
 1. While nothing is deploying, install the reviewed `deploy/server_host.py` as
    `/usr/local/sbin/sickos-deploy` (root, 0755). The version installed before
    this section existed refuses every candidate. Do not go back to it while a
-   candidate is installed: it would refuse the next stable release too.
+   candidate is installed: it would refuse the next stable release too. Do this
+   **before** staging starts the candidate. Staging does not start the same
+   commit twice, so a candidate it started earlier has no `started` record and
+   can never be promoted.
 2. Check that staging and production are on this same host, and that the
-   `sickos-production` environment requires a reviewer and allows main only.
+   `sickos-production` environment allows main only. A required reviewer there is
+   an extra stop if you want one; nothing here sets it up or relies on it.
 3. Let staging start the candidate's exact commit and test it. Hold other
    merges to main.
 4. Read `/srv/sickos/staging/state.json` and
@@ -279,7 +318,8 @@ upgrade, and skips an older stable version as stale.
    asset digest from GitHub. Compare the commit with the tag.
 5. Write the permit and check its owner and mode.
 6. Start **Verified Sickos server deployment** on main with `candidate` ticked and the same
-   values, then approve it. `sequence` is only written to the record.
+   values. Unless the environment has a reviewer, it runs through to production
+   without stopping. `sequence` is only written to the record.
 7. Check `/srv/sickos/production/state.json` and the used-permit folder. If you
    stop before it is used, remove the permit.
 

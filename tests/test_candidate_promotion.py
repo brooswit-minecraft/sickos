@@ -6,6 +6,7 @@ The stable path keeps its own, unchanged tests in test_verified_deployment.py.
 """
 import copy
 import dataclasses
+import hashlib
 import json
 import os
 import re
@@ -13,7 +14,10 @@ import signal
 import subprocess
 import sys
 import tempfile
+import time
+import tomllib
 import unittest
+import zipfile
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
@@ -22,6 +26,7 @@ import test_verified_deployment as base
 import build_bundle
 import server_gate
 import server_host
+import sickos_pack
 from server_gate import verify_candidate, verify_release_candidate
 from server_host import candidate_decision, deploy, deployment_decision, production_order, validate_bundle
 
@@ -48,7 +53,28 @@ def candidate(version=RC, **changes):
 
 def record(value):
     """What the receiver keeps of a manifest in state.json."""
-    return dict(value, schema=2 if "asset_id" in value else 1)
+    return dict(value, schema=2, payload_digest="9" * 64) if "asset_id" in value else dict(value, schema=1)
+
+
+def other_files(name):
+    """Bundles built in this block differ from the usual fixture in one file only."""
+    real = base.package
+
+    def package(runtime, preset, output, metadata):
+        if name == "preset.zip":
+            (preset.parent / "source/extra.json").write_text("{}")
+            base.deterministic_preset(preset.parent / "source", preset)
+        else:
+            (runtime / name).parent.mkdir(parents=True, exist_ok=True)
+            (runtime / name).write_text("different")
+        return real(runtime, preset, output, metadata)
+    return patch.object(base, "package", package)
+
+
+# One file of every kind that a bundle carries.
+PAYLOAD = ("run.sh", "mods/example.jar", "mods/nested/data.bin", "config/settings.toml", "defaultconfigs/new.toml",
+           "resourcepacks/new.zip", "libraries/net/neoforged/neoforge/21.1.268/unix_args.txt",
+           "libraries/net/neoforged/neoforge/21.1.268/neoforge-21.1.268-server.jar", "libraries/new.jar", "preset.zip")
 
 
 def rc_release(version=RC, ident=11):
@@ -183,6 +209,7 @@ class CandidateManifestTest(unittest.TestCase):
                 ("exact release candidate tag", {"tag": "v0.75.0-rc.2"}), ("exact release candidate tag", {"tag": None}),
                 ("invalid release_id", {"release_id": 0}), ("invalid release_id", {"release_id": True}),
                 ("invalid asset_id", {"asset_id": "22"}), ("invalid asset digest", {"asset_digest": "sha256:" + ASSET}),
+                ("payload digest is not", {"payload_digest": DIGEST}), ("payload digest is not", {"payload_digest": None}),
                 ("unexpected metadata", {"extra": 1})):
             with self.subTest(reason=reason, changes=changes), self.assertRaisesRegex(ValueError, reason):
                 validate_bundle(dict(self.m, **changes), "production")
@@ -193,6 +220,25 @@ class CandidateManifestTest(unittest.TestCase):
                 with self.subTest(missing=key), self.assertRaisesRegex(ValueError, "unexpected metadata"):
                     validate_bundle({k: v for k, v in self.m.items() if k != key}, "production")
 
+    def test_payload_digest_covers_each_file_and_nothing_else(self):
+        files = self.m["files"]
+        digest = server_host.payload_digest(files)
+        self.assertEqual(digest, self.m["payload_digest"])
+        # Written out by hand once, so the format cannot drift between two receivers.
+        self.assertEqual(server_host.hashlib.sha256(b'[["a",1,"x"],["b/c",2,"y"]]').hexdigest(),
+                         server_host.payload_digest({"b/c": {"sha256": "y", "size": 2}, "a": {"size": 1, "sha256": "x"}}))
+        self.assertEqual(digest, server_host.payload_digest(dict(reversed(files.items()))))
+        for name in files:
+            info, rest = files[name], {k: v for k, v in files.items() if k != name}
+            for changed in (rest, dict(rest, **{name + "x": info}), dict(rest, **{name: dict(info, size=info["size"] + 1)}),
+                            dict(rest, **{name: dict(info, sha256=DIGEST)})):
+                self.assertNotEqual(digest, server_host.payload_digest(changed))
+        # The same build gives staging and production the same digest.
+        with tempfile.TemporaryDirectory() as d:
+            _, staging = base.fixture_bundle(Path(d), base.manifest("staging", RC, sequence=77))
+        self.assertNotIn("payload_digest", staging)
+        self.assertEqual(digest, server_host.payload_digest(staging["files"]))
+
     def test_no_other_version_form(self):
         for tag in NOT_CANDIDATES:
             if tag == "0.75.0-rc.1":
@@ -201,7 +247,7 @@ class CandidateManifestTest(unittest.TestCase):
                 validate_bundle(dict(self.m, tag=tag, version=tag[1:]), "production")
 
     def test_the_stable_form_never_carries_a_candidate(self):
-        plain = {k: v for k, v in self.m.items() if k not in ("asset_id", "asset_digest")}
+        plain = {k: v for k, v in self.m.items() if k not in ("asset_id", "asset_digest", "payload_digest")}
         with self.assertRaisesRegex(ValueError, "prerelease or wrong tag"):
             validate_bundle(dict(plain, schema=1), "production")
         with self.assertRaisesRegex(ValueError, "unexpected metadata"):
@@ -220,6 +266,98 @@ class CandidateManifestTest(unittest.TestCase):
                       patch.object(build_bundle.subprocess, "check_output", return_value=SHA),
                       self.assertRaisesRegex(ValueError, "differs from the approved digest")):
                     build_bundle.main()
+
+
+class ReleasedPackTest(unittest.TestCase):
+    """The committed roster, its client-only and server-only files included."""
+
+    def setUp(self):
+        self.d = tempfile.TemporaryDirectory()
+        self.addCleanup(self.d.cleanup)
+        self.dir = Path(self.d.name)
+        self.roster = sickos_pack.load_roster()
+        self.runtime = self.dir / "runtime"
+        (self.runtime / "mods").mkdir(parents=True)
+        self.files = []
+        for entry in sickos_pack.entries(self.roster):
+            data = f"{entry['filename']} {entry['side']}".encode()
+            (self.dir / entry["side"]).mkdir(exist_ok=True)
+            (self.dir / entry["side"] / entry["filename"]).write_bytes(data)
+            if entry["side"] != "client":
+                (self.runtime / "mods" / entry["filename"]).write_bytes(data)
+            # As packwiz exports it: a file for one side is unsupported on the other.
+            self.files.append({"path": f"mods/{entry['filename']}", "downloads": [sickos_pack.file_url(entry)],
+                               "hashes": {name: hashlib.new(name, data).hexdigest() for name in ("sha1", "sha512")},
+                               "env": {"client": "unsupported" if entry["side"] == "server" else "required",
+                                       "server": "unsupported" if entry["side"] == "client" else "required"}})
+
+    def verify(self, files):
+        """The check at the release, then the one at the deployment, on the same file."""
+        pack, errors = self.dir / "Sickos.mrpack", []
+        with zipfile.ZipFile(pack, "w") as archive:
+            archive.writestr("modrinth.index.json", json.dumps({
+                "formatVersion": 1, "game": "minecraft", "name": self.roster["pack"]["name"],
+                "versionId": self.roster["pack"]["version"], "dependencies": self.roster["pack"]["versions"], "files": files}))
+            for name in sickos_pack.CONFIG_FILES:
+                archive.write(ROOT / name, f"overrides/{name}")
+        with patch.object(sickos_pack.suite_tool, "check_file"):  # these are not the real JARs
+            for check in (lambda: sickos_pack.check_mrpack(self.roster, pack, self.dir),
+                          lambda: build_bundle.verify_release_pack(pack, self.roster, self.runtime)):
+                try:
+                    check()
+                    errors.append(None)
+                except (ValueError, sickos_pack.SuiteError) as error:
+                    errors.append(str(error))
+        return errors
+
+    def side(self, wanted):
+        return next(e["filename"] for e in sickos_pack.entries(self.roster)
+                    if e["side"] == wanted and (e["id"] == sickos_pack.SPLIT_ID or wanted == "both"))
+
+    def test_the_whole_roster_goes_from_release_to_candidate_bundle(self):
+        self.assertEqual([None, None], self.verify(self.files))
+        neo = self.runtime / "libraries/net/neoforged/neoforge/21.1.268"
+        neo.mkdir(parents=True)
+        (self.runtime / "run.sh").write_text("#!/bin/sh")
+        (neo / "neoforge-21.1.268-server.jar").write_bytes(b"loader")
+        (neo / "unix_args.txt").write_text("fixture")
+        preset, bundle = self.dir / "preset.zip", self.dir / "bundle.tar.gz"
+        with zipfile.ZipFile(preset, "w") as archive:
+            archive.writestr("pack.mcmeta", "{}")
+        build_bundle.package(self.runtime, preset, bundle, candidate())
+        out = self.dir / "out"
+        out.mkdir()
+        with bundle.open("rb") as stream:
+            manifest = server_host.unpack(stream, out, "production")
+        self.assertEqual({e["filename"] for e in sickos_pack.entries(self.roster, "server")},
+                         {name.rpartition("/")[2] for name in manifest["files"] if name.startswith("runtime/mods/")})
+        self.assertIn(f"runtime/mods/{self.side('server')}", manifest["files"])
+        self.assertNotIn(f"runtime/mods/{self.side('client')}", manifest["files"])
+
+    def test_each_side_has_exactly_one_right_environment(self):
+        states = ("required", "optional", "unsupported")
+        right = {"both": ("required", "required"), "client": ("required", "unsupported"), "server": ("unsupported", "required")}
+        for side, good in right.items():
+            path = f"mods/{self.side(side)}"
+            for env in [None, {}, {"server": good[1]}, {"client": good[0]},
+                        *({"client": c, "server": s} for c in states for s in states if (c, s) != good)]:
+                with self.subTest(side=side, env=env):
+                    release, deployment = self.verify([dict(f, env=env) if f["path"] == path else f for f in self.files])
+                    self.assertIn("files differ from the roster", release)
+                    self.assertEqual(f"released side differs: {path}", deployment)
+
+    def test_server_files_must_be_the_released_bytes(self):
+        for side in ("both", "server"):
+            jar = self.runtime / "mods" / self.side(side)
+            data = jar.read_bytes()
+            with self.subTest(side=side):
+                jar.write_bytes(b"other")
+                self.assertEqual([None, f"released server hash differs: mods/{jar.name}"], self.verify(self.files))
+            jar.write_bytes(data)
+        for side in ("client", "server"):
+            with self.subTest(missing=side):
+                self.assertEqual("released pack roster differs",
+                                 self.verify([f for f in self.files if f["path"] != f"mods/{self.side(side)}"])[1])
 
 
 class OrderTest(unittest.TestCase):
@@ -246,7 +384,8 @@ class OrderTest(unittest.TestCase):
     def test_replay_and_conflict(self):
         new = record(candidate())
         self.assertEqual("replay", candidate_decision(dict(new, sequence=99), new))
-        for change in ({"sha": SHA2}, {"pack_digest": DIGEST2}, {"release_id": 12}, {"asset_id": 23}, {"asset_digest": DIGEST}):
+        for change in ({"sha": SHA2}, {"pack_digest": DIGEST2}, {"release_id": 12}, {"asset_id": 23}, {"asset_digest": DIGEST},
+                       {"payload_digest": DIGEST}):
             with self.subTest(change=change), self.assertRaisesRegex(ValueError, "reused or changed"):
                 candidate_decision(dict(new, **change), new)
 
@@ -303,6 +442,7 @@ class CandidateHostTest(unittest.TestCase):
         value = value or candidate()
         state = json.loads((self.staging.root / "state.json").read_text())
         permit = {"schema": 1, "permit": PERMIT, "environment": "production",
+                  "payload_digest": state.get("started", {}).get("payload_digest"),
                   **{k: value[k] for k in ("tag", "sha", "release_id", "asset_id", "asset_digest", "pack_digest")},
                   "staging": {"sha": state["sha"], "sequence": state["sequence"],
                               "release": (self.staging.root / "current").resolve().name, **(staging or {})}, **changes}
@@ -323,7 +463,8 @@ class CandidateHostTest(unittest.TestCase):
         read = lambda p: p.read_bytes() if p.is_file() else None
         return (list(self.calls), read(self.root / "state.json"), os.path.realpath(self.root / "current"),
                 sorted(p.name for p in (self.root / "releases").iterdir()),
-                sorted(p.name for p in (self.root / "backups").iterdir()), (self.root / "pending.json").exists(),
+                sorted(p.name for p in (self.root / "backups").iterdir()),
+                sorted(p.relative_to(self.root).as_posix() for p in (self.root / "shared").rglob("*")), (self.root / "pending.json").exists(),
                 read(self.permit_path), sorted(p.name for p in self.used.iterdir()) if self.used.exists() else [],
                 read(self.staging.root / "state.json"), os.path.realpath(self.staging.root / "current"),
                 list(self.staging.system.calls))
@@ -368,12 +509,14 @@ class CandidateHostTest(unittest.TestCase):
                 self.assertEqual(Path("/srv/sickos/staging") if permit else None, config.staging)
 
     def test_every_permit_field_is_exact(self):
-        wrong = {"tag": "v0.75.0-rc.2", "sha": SHA2, "release_id": 12, "asset_id": 23, "asset_digest": DIGEST, "pack_digest": DIGEST2}
+        wrong = {"tag": "v0.75.0-rc.2", "sha": SHA2, "release_id": 12, "asset_id": 23, "asset_digest": DIGEST, "pack_digest": DIGEST2,
+                 "payload_digest": DIGEST}
         for key, value in wrong.items():
             with self.subTest(permit=key):
                 self.permit(**{key: value})
                 self.refused(f"permit is for a different candidate: {key}$")
         self.permit()
+        del wrong["payload_digest"]  # follows from the files: next test
         for key, value in wrong.items():
             with self.subTest(bundle=key):
                 changes = {key: value}
@@ -385,6 +528,75 @@ class CandidateHostTest(unittest.TestCase):
                 with self.subTest(key=key, value=value):
                     self.permit(**{key: value})
                     self.refused(f"permit is for a different candidate: {key}$")
+
+    def test_every_file_of_the_bundle_must_be_the_one_staging_started(self):
+        started = json.loads((self.staging.root / "state.json").read_text())["started"]
+        self.assertEqual({"sha": SHA, "release": (self.staging.root / "current").resolve().name,
+                          "payload_digest": started["payload_digest"]}, started)
+        for name in PAYLOAD:
+            with self.subTest(name=name), other_files(name):
+                self.permit()  # says what staging started; the bundle differs
+                self.refused("permit is for a different candidate: payload_digest$")
+                # A permit written for the bundle instead does not match staging.
+                with tempfile.TemporaryDirectory() as d:
+                    _, bundle = base.fixture_bundle(Path(d), candidate())
+                self.permit(payload_digest=bundle["payload_digest"])
+                self.refused("staging started different files")
+        self.permit()
+        self.assertEqual("deployed", self.promote())
+        self.assertEqual(started["payload_digest"], self.state()["payload_digest"])
+
+    def test_files_that_staging_only_received_are_never_recorded_as_started(self):
+        state = self.staging.root / "state.json"
+        started = json.loads(state.read_text())["started"]
+        name = "libraries/new.jar"
+        with other_files(name):
+            self.assertEqual("advance", self.stage(sequence=6, sha=SHA2))  # same pack: received, not started
+        after = json.loads(state.read_text())
+        self.assertEqual((SHA2, 6, started), (after["sha"], after["sequence"], after["started"]))
+        with tempfile.TemporaryDirectory() as d, other_files(name):
+            _, bundle = base.fixture_bundle(Path(d), candidate(sha=SHA2))
+        self.permit(candidate(sha=SHA2), payload_digest=bundle["payload_digest"])
+        with other_files(name):
+            self.refused("staging did not start this candidate's own commit", candidate(sha=SHA2))
+        # A failed start keeps the old record too; the next good start replaces it.
+        with other_files(name):
+            self.staging.system.fail = True
+            with self.assertRaisesRegex(RuntimeError, "failed candidate readiness"):
+                self.stage("0.75.0-rc.2", sequence=7, sha="e" * 40, digest=DIGEST2)
+            self.assertEqual(after, json.loads(state.read_text()))
+            self.assertEqual("deployed", self.stage("0.75.0-rc.2", sequence=8, sha="e" * 40, digest=DIGEST2))
+        now = json.loads(state.read_text())["started"]
+        self.assertEqual(("e" * 40, (self.staging.root / "current").resolve().name, bundle["payload_digest"]),
+                         (now["sha"], now["release"], now["payload_digest"]))
+
+    def test_staging_without_a_trustworthy_started_record(self):
+        state = self.staging.root / "state.json"
+        good = json.loads(state.read_text())
+        self.permit()
+
+        def write(**started):
+            state.write_text(json.dumps(dict(good, started=dict(good["started"], **started))))
+        for reason, changes in (("another release folder", {"release": SHA + "-" + "0" * 12}),
+                                ("candidate's own commit", {"sha": SHA2}), ("different files", {"payload_digest": DIGEST}),
+                                ("different files", {"payload_digest": None}), ("unexpected metadata", {"extra": 1})):
+            with self.subTest(reason=reason, changes=changes):
+                write(**changes)
+                self.refused(reason)
+        state.write_text(json.dumps(dict(good, started=[])))
+        self.refused("unexpected metadata")
+        # As the receiver before this one left it; a commit that starts nothing adds nothing.
+        state.write_text(json.dumps({k: v for k, v in good.items() if k != "started"}))
+        self.refused("no record of the files it started")
+        self.assertEqual("advance", self.stage(sequence=6, sha=SHA2))
+        self.assertNotIn("started", json.loads(state.read_text()))
+        self.permit(payload_digest=good["started"]["payload_digest"])
+        self.refused("no record of the files it started")
+
+    def test_stable_production_keeps_its_old_record(self):
+        value = base.manifest("production", "0.74.1")
+        self.assertEqual("deployed", self.promote(value))
+        self.assertEqual(record(value), self.state())
 
     def test_malformed_permits(self):
         good = self.permit(write=False)
@@ -533,6 +745,121 @@ class CandidateHostTest(unittest.TestCase):
         (self.staging.root / "deploy.lock").unlink()
         self.refused("no staging deployment on this host")
 
+    def staging_process(self, newer):
+        """A real second process that will deploy to staging when told to.
+
+        Started before the promotion, as on the host: a process forked in the
+        middle of one would inherit the very lock it has to wait for.
+        """
+        ready, at_lock = os.pipe()
+        go, tell = os.pipe()
+        pid = os.fork()
+        if not pid:
+            code = 99
+            try:
+                real = server_host.fcntl.flock
+
+                def flock(*args):
+                    os.write(at_lock, b"x")  # at the lock, before asking for it
+                    real(*args)
+                server_host.fcntl.flock = flock
+                os.read(go, 1)
+                code = {"advance": 20, "deployed": 21}[self.stage(**newer)]
+            finally:
+                os._exit(code)
+        for fd in (at_lock, go):
+            os.close(fd)
+        for fd in (ready, tell):
+            self.addCleanup(os.close, fd)
+        return pid, ready, tell
+
+    def staging_tries_now(self, process):
+        """Tell it to deploy; it must arrive at the lock, wait there and change nothing."""
+        pid, ready, tell = process
+        state = (self.staging.root / "state.json").read_bytes()
+        os.write(tell, b"x")
+        self.assertEqual(b"x", os.read(ready, 1))
+        time.sleep(0.3)
+        self.assertEqual((0, 0), os.waitpid(pid, os.WNOHANG), "staging moved on during the production deployment")
+        self.assertEqual(state, (self.staging.root / "state.json").read_bytes())
+
+    def exit_code(self, process):
+        for _ in range(1000):
+            done, status = os.waitpid(process[0], os.WNOHANG)
+            if done:
+                return os.waitstatus_to_exitcode(status)
+            time.sleep(0.01)
+        os.kill(process[0], signal.SIGKILL)
+        os.waitpid(process[0], 0)
+        self.fail("staging is still locked")
+
+    def race(self, name, newer, code, target=server_host):
+        """Staging tries to move on just before one step of a promotion."""
+        self.permit()
+        process, tried, real = self.staging_process(newer), [], getattr(target, name)
+
+        def step(*args, **kwargs):
+            if not tried:
+                tried.append(True)
+                self.staging_tries_now(process)
+            return real(*args, **kwargs)
+        with patch.object(target, name, step):
+            self.assertEqual("deployed", self.promote())
+        self.assertEqual([True], tried)
+        # Production is finished, so the same waiting process now goes through.
+        self.assertEqual(code, self.exit_code(process))
+        self.assertEqual(newer["sha"], json.loads((self.staging.root / "state.json").read_text())["sha"])
+
+    ADVANCE = {"sequence": 6, "sha": SHA2}
+    DEPLOY = {"sequence": 6, "sha": SHA2, "digest": DIGEST2}
+    NEWER = dict(DEPLOY, version="0.75.0-rc.2")
+
+    def test_staging_waits_after_validation_before_the_permit(self):
+        self.race("require_snapshot_headroom", self.NEWER, 21)  # the interleaving found in review: rc.1 to rc.2
+        self.assertEqual("0.75.0-rc.1", self.state()["version"])
+
+    def test_staging_waits_while_the_permit_is_used(self):
+        self.race("use_permit", self.DEPLOY, 21)
+
+    def test_staging_waits_while_production_stops(self):
+        self.race("stop", self.ADVANCE, 20, target=self.production.system)
+
+    def test_staging_waits_while_production_switches(self):
+        self.race("atomic_current", self.DEPLOY, 21)
+
+    def test_staging_waits_until_production_is_ready(self):
+        self.race("start_and_wait", self.DEPLOY, 21, target=self.production.system)
+
+    def test_staging_waits_through_a_rollback(self):
+        self.assertEqual("deployed", self.promote(base.manifest("production", "0.74.1", sha=SHA2, digest=DIGEST2)))
+        self.permit()
+        process, real = self.staging_process(self.ADVANCE), self.production.system.start_and_wait
+
+        def start():
+            if self.state()["version"] == "0.74.1" and not (self.root / "current").resolve().name.startswith(SHA):
+                self.staging_tries_now(process)  # the old server is on its way back
+            real()
+        self.production.system.fail = True
+        with (patch.object(self.production.system, "start_and_wait", start),
+              self.assertRaisesRegex(RuntimeError, "failed candidate readiness")):
+            self.promote()
+        self.assertEqual(20, self.exit_code(process))
+
+    def test_a_refusal_or_a_stable_release_leaves_staging_free(self):
+        self.permit()
+        low = SimpleNamespace(f_frsize=4096, f_bsize=4096, f_bavail=1, f_favail=1)
+        with patch("server_host.os.statvfs", return_value=low):
+            self.refused("disk headroom")
+        self.assertEqual("advance", self.stage(**self.ADVANCE))
+        process, real = self.staging_process({"sequence": 7, "sha": "e" * 40}), self.production.system.start_and_wait
+
+        def start():
+            os.write(process[2], b"x")
+            self.assertEqual(20, self.exit_code(process))
+            real()
+        with patch.object(self.production.system, "start_and_wait", start):
+            self.assertEqual("deployed", self.promote(base.manifest("production", "0.74.1")))
+
     def test_used_permit_and_its_number_never_work_again(self):
         self.permit()
         self.assertEqual("deployed", self.promote())
@@ -601,15 +928,30 @@ class CandidateHostTest(unittest.TestCase):
         def during(action):
             real = server_host.require_snapshot_headroom
             return patch.object(server_host, "require_snapshot_headroom", lambda root: (real(root), action()))
-        self.permit()
-        with during(self.permit_path.unlink), self.assertRaisesRegex(ValueError, "no candidate permit"):
-            self.promote()
-        self.permit()
-        with during(lambda: self.permit(permit="2" * 32)), self.assertRaisesRegex(ValueError, "changed during"):
-            self.promote()
-        self.assertEqual([], self.calls)
-        self.assertFalse((self.root / "pending.json").exists())
+        for reason, action in (("no candidate permit", self.permit_path.unlink),
+                               ("changed during the deployment", lambda: self.permit(permit="2" * 32))):
+            self.permit()
+            before = self.snapshot()
+            with self.subTest(reason=reason), during(action), self.assertRaisesRegex(ValueError, reason):
+                self.promote()
+            after = self.snapshot()
+            self.assertEqual(before[:7] + before[8:], after[:7] + after[8:])  # all but the permit: no leftovers
         self.assertTrue(self.permit_path.exists())
+
+    def test_permit_replaced_in_the_very_moment_of_use(self):
+        self.permit()
+        real = os.rename
+
+        def rename(source, target):
+            if source == self.permit_path:
+                self.permit(tag="v0.75.0-rc.2")
+            real(source, target)
+        before = self.snapshot()
+        with patch.object(server_host.os, "rename", rename), self.assertRaisesRegex(ValueError, "replaced while"):
+            self.promote()
+        after = self.snapshot()
+        self.assertEqual((before[:7], before[9:]), (after[:7], after[9:]))
+        self.refused("no candidate permit")  # neither of the two is left to use
 
     def fork(self, prepare=lambda: None):
         """Run one promotion in its own process and return its pid."""
@@ -629,13 +971,15 @@ class CandidateHostTest(unittest.TestCase):
 
     def test_killed_right_after_the_permit_is_used(self):
         self.permit()
-        kill = lambda *a, **k: os.kill(os.getpid(), signal.SIGKILL)
-        pid = self.fork(lambda: setattr(server_host, "atomic_json", kill))
+        use = server_host.use_permit
+        kill = lambda *a, **k: (use(*a, **k), os.kill(os.getpid(), signal.SIGKILL))
+        pid = self.fork(lambda: setattr(server_host, "use_permit", kill))
         self.assertEqual(signal.SIGKILL, os.WTERMSIG(os.waitpid(pid, 0)[1]))
         # Used and on record, nothing else changed, later deployments not blocked.
         self.assertFalse(self.permit_path.exists())
         self.assertTrue((self.used / (PERMIT + ".json")).is_file())
         self.assertFalse((self.root / "pending.json").exists())
+        self.assertEqual([[], []], [list((self.root / name).iterdir()) for name in ("releases", "backups")])
         self.refused("no candidate permit")
         self.assertEqual("deployed", self.promote(base.manifest("production", "0.74.1")))
 
@@ -775,6 +1119,25 @@ class CandidateWorkflowTest(unittest.TestCase):
                     self.assertNotEqual(0, result.returncode)
                     self.assertIn(reason, result.stdout)
                     self.assertEqual("", body)
+
+
+@unittest.skipUnless(os.environ.get("SICKOS_LOADER_BUILD"), "needs the network and Java; CI runs it on pull requests")
+class LoaderBuildTest(unittest.TestCase):
+    """Staging and production are built separately, so two loader installs must be equal."""
+
+    def install(self):
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            build_bundle.install_verified_neoforge(root, tomllib.loads((ROOT / "pack.toml").read_text())["versions"]["neoforge"])
+            files = [root / "run.sh", *(p for p in (root / "libraries").rglob("*") if p.is_file())]
+            return {p.relative_to(root).as_posix(): (p.stat().st_size, build_bundle.hash_file(p)) for p in files}
+
+    def test_two_installs_give_the_same_files(self):
+        first = self.install()
+        time.sleep(3)  # a stored build time would differ
+        second = self.install()
+        self.assertGreater(len(first), 50)
+        self.assertEqual([], sorted(n for n in first.keys() | second.keys() if first.get(n) != second.get(n)))
 
 
 if __name__ == "__main__":

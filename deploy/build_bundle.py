@@ -24,7 +24,7 @@ sys.path.insert(0, str(ROOT / "scripts"))
 from prove_sickos_world import install, check_install, write_preset
 from active_suite import NEOFORGE_MAVEN, fetch, pinned_hash  # noqa: E402
 import sickos_pack  # noqa: E402
-from server_host import CANDIDATE_SCHEMA, validate_bundle, safe_path  # noqa: E402
+from server_host import CANDIDATE_SCHEMA, payload_digest, validate_bundle, safe_path  # noqa: E402
 
 
 def hash_file(path, name="sha256"):
@@ -72,6 +72,8 @@ def package(runtime, preset, output, metadata):
         safe_path(name)
     manifest = dict(metadata, schema=CANDIDATE_SCHEMA if "asset_id" in metadata else 1, files={
         name: {"size": path.stat().st_size, "sha256": hash_file(path)} for name, path in files.items()})
+    if manifest["schema"] == CANDIDATE_SCHEMA:
+        manifest["payload_digest"] = payload_digest(manifest["files"])
     validate_bundle(manifest, metadata["environment"])
     content = json.dumps(manifest, sort_keys=True, separators=(",", ":")).encode()
     with tarfile.open(output, "w:gz") as archive:
@@ -110,10 +112,10 @@ def verify_release_pack(mrpack, roster, runtime):
         downloads = [urllib.parse.quote(urllib.parse.unquote(url), safe=":/") for url in item["downloads"]]
         if downloads != [sickos_pack.file_url(entry)]:
             raise ValueError(f"released URL differs: {path}")
-        server = entry["side"] == "both"
-        if item.get("env") != {"client": "required", "server": "required" if server else "unsupported"}:
+        sides = sickos_pack.entry_sides(entry)
+        if item.get("env") != {side: "required" if side in sides else "unsupported" for side in sickos_pack.SIDES}:
             raise ValueError(f"released side differs: {path}")
-        if server:
+        if "server" in sides:
             jar = runtime / "mods" / entry["filename"]
             for algorithm in ("sha1", "sha512"):
                 if item["hashes"].get(algorithm) != hash_file(jar, algorithm):
