@@ -40,6 +40,7 @@ jobs:
           python-version: '3.12'
       - run: python3 -m unittest discover -s tests -p 'test_no_server_deploy.py'
       - run: python3 -m unittest discover -s tests -p 'test_verified_deployment.py'
+      - run: python3 -m unittest discover -s tests -p 'test_candidate_promotion.py'
 
   build:
     uses: brooswit-minecraft/schematic/.github/workflows/reusable-ci.yml@v1

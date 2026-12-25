@@ -19,6 +19,8 @@ are published or uploaded as Actions artifacts.
   the existing release queue during a large deployment. A manually published
   stable release also invokes the same receiver after the existing packaging
   job. No dry run, draft, prerelease, or older stable version may deploy.
+  The only exception is started by hand and refused by default: see
+  "One-time release candidate" below.
   The deployment tooling is checked out from the trusted main workflow SHA;
   pack inputs come from the separate exact release checkout, so a historical
   stable tag lacking deployment code can still be deliberately deployed.
@@ -174,6 +176,113 @@ the fixed receiver, with a fixed harmless marker command (the forced receiver ig
 uses strict host key checking and deletes the local bundle/key afterward.
 No credential is read during the build/test steps.
 
+## One-time release candidate
+
+Normally production takes stable versions only. This path lets the owner put
+**one exact** release candidate (`vX.Y.Z-rc.N`, N from 1) into production for
+a final playtest. It is separate from the stable path, no automation starts
+it, and it stays refused until the owner puts a permit on the host. Alpha,
+beta and every other prerelease form are always refused.
+
+Three things must agree, each refusing on its own:
+
+1. **The run.** `verified-server-deploy.yml` started by hand on main with
+   `candidate` ticked and the exact commit, tag, release ID, asset ID and asset
+   SHA-256 typed in. GitHub must show that same published prerelease, not a
+   draft, not on hold, its commit part of main, and no stable release of the
+   same or a newer version, nor a newer candidate. This is checked before
+   approval, after approval, and again after the build.
+2. **The approval.** The same protected `sickos-production` environment, queue,
+   credentials, backup and rollback as a stable release.
+3. **The permit.** One root-owned file on the host that names the same values
+   and the staging state in which the candidate was tested.
+
+### What "tested on staging" means here
+
+The receiver reads staging on the same host, without changing it, and requires
+that staging has no deployment running or unfinished; that its recorded commit,
+CI run number and running release folder are exactly those in the permit; that
+its version, pack digest (`pack.toml` and `index.toml`, which pin every mod and
+config by hash), NeoForge and Minecraft versions equal the candidate's; that
+the running release was built from the candidate's own commit; and that the mod
+JARs in it are byte for byte the ones about to go to production.
+
+It does **not** compare NeoForge's own libraries, the start script, the world
+preset or the config files on disk. Staging keeps no digest of those, and the
+production bundle is built again rather than copied. It also cannot know that
+anybody played: that judgement is the owner's when writing the permit.
+
+Any later staging deployment, even one that only moves the recorded commit,
+makes the permit stop matching. It is then refused unused, and the owner can
+write a new one. If staging went past the candidate's commit before starting
+it, that candidate cannot be promoted; make a new one. So hold merges to main
+from the candidate's commit until its promotion is finished.
+
+### The permit
+
+`/etc/sickos/production/candidate-permit.json`, a plain file owned by root,
+mode 0600 or 0400, with one name, at most 4096 bytes, and exactly these keys.
+Every value below is a placeholder and would be refused:
+
+```json
+{
+  "schema": 1,
+  "permit": "<32 new random lowercase hex digits: openssl rand -hex 16>",
+  "environment": "production",
+  "tag": "vX.Y.Z-rc.N",
+  "sha": "<40 hex digits, the tag's commit>",
+  "release_id": 0,
+  "asset_id": 0,
+  "asset_digest": "<64 hex digits, SHA-256 of Sickos-X.Y.Z-rc.N.mrpack>",
+  "pack_digest": "<pack_digest in /srv/sickos/staging/state.json>",
+  "staging": {
+    "sha": "<sha in /srv/sickos/staging/state.json>",
+    "sequence": 0,
+    "release": "<folder name that /srv/sickos/staging/current points at>"
+  }
+}
+```
+
+It counts as used at one moment: when the receiver moves it to
+`/etc/sickos/production/used-candidate-permits/<permit>.json`. That is after
+every check, and just before the recovery marker is written and the service is
+stopped.
+
+- Refused or failed before that moment: the permit is still there, unused, and
+  nothing on the server has changed. Remove it if you no longer want it.
+- Anything after it, including a failed start, a rollback or a crash: the permit
+  is used. Another attempt needs a new permit with a new number.
+- A used number is refused for as long as its file is in that folder. Keep the
+  folder; it is the record of what was allowed.
+- Sending the candidate that production already runs is a replay. It restarts
+  nothing, needs no permit, and leaves one alone if it is there.
+
+### Order
+
+A candidate goes only on top of a lower stable version or a lower candidate. It
+never replaces a stable release of the same or a newer version. After
+`X.Y.Z-rc.N`, the normal automatic path accepts stable `X.Y.Z` or newer as an
+upgrade, and skips an older stable version as stale.
+
+### Steps for the owner
+
+1. While nothing is deploying, install the reviewed `deploy/server_host.py` as
+   `/usr/local/sbin/sickos-deploy` (root, 0755). The version installed before
+   this section existed refuses every candidate. Do not go back to it while a
+   candidate is installed: it would refuse the next stable release too.
+2. Check that staging and production are on this same host, and that the
+   `sickos-production` environment requires a reviewer and allows main only.
+3. Let staging start the candidate's exact commit and test it. Hold other
+   merges to main.
+4. Read `/srv/sickos/staging/state.json` and
+   `readlink /srv/sickos/staging/current`, and the release ID, asset ID and
+   asset digest from GitHub. Compare the commit with the tag.
+5. Write the permit and check its owner and mode.
+6. Start **Verified Sickos server deployment** on main with `candidate` ticked and the same
+   values, then approve it. `sequence` is only written to the record.
+7. Check `/srv/sickos/production/state.json` and the used-permit folder. If you
+   stop before it is used, remove the permit.
+
 ## Recovery and safety
 
 The server-only runtime uses the real pinned Packwiz installer and NeoForge
@@ -229,6 +338,7 @@ A successful host readiness check is not proof a real client joined.
 ```
 python3 -m unittest discover -s tests -p 'test_verified_deployment.py'
 python3 -m unittest discover -s tests -p 'test_no_server_deploy.py'
+python3 -m unittest discover -s tests -p 'test_candidate_promotion.py'
 ```
 
 The fixtures exercise archive validation, first-install preset, held/stale/

@@ -42,6 +42,13 @@ MIN_FREE_GROWTH_BYTES = 2 * 1024**3
 MIN_FREE_GROWTH_INODES = 4096
 PLAYERS = ("ops.json", "whitelist.json", "banned-players.json", "banned-ips.json", "usercache.json")
 PRESET = "freeterraforged-preset.zip"
+# One-time release-candidate promotion. Only the canonical form vX.Y.Z-rc.N
+# (N from 1, no leading zero, nothing after it) is a candidate.
+CANDIDATE = re.compile(r"(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)-rc\.([1-9][0-9]*)")
+CANDIDATE_SCHEMA = 2
+PERMIT_FIELDS = ("tag", "sha", "release_id", "asset_id", "asset_digest", "pack_digest")
+USED_PERMITS = "used-candidate-permits"
+MAX_PERMIT = 4096
 
 
 def require(ok, message):
@@ -109,13 +116,37 @@ def validate_manifest(manifest, environment):
     return manifest
 
 
+def validate_candidate_manifest(manifest, environment):
+    """The separate form for a one-time release candidate, production only."""
+    exact_keys(manifest, ("schema", "environment", "sha", "version", "sequence", "pack_digest", "tag", "release_id",
+                          "asset_id", "asset_digest", "neoforge", "minecraft", "files"))
+    require(type(manifest["schema"]) is int and manifest["schema"] == CANDIDATE_SCHEMA, "unknown schema")
+    require(environment == "production" and manifest["environment"] == "production", "candidate is for production only")
+    # Everything a candidate shares with any other bundle goes through the one
+    # existing check. That check sees the prerelease as staging does: no claim.
+    shared = {k: v for k, v in manifest.items() if k not in ("asset_id", "asset_digest")}
+    validate_manifest(dict(shared, schema=1, environment="staging", tag=None, release_id=None), "staging")
+    require(CANDIDATE.fullmatch(manifest["version"]) and manifest["tag"] == "v" + manifest["version"],
+            "not an exact release candidate tag")
+    for key in ("release_id", "asset_id"):
+        require(type(manifest[key]) is int and manifest[key] > 0, f"invalid {key}")
+    require(isinstance(manifest["asset_digest"], str) and DIGEST.fullmatch(manifest["asset_digest"]), "invalid asset digest")
+    return manifest
+
+
+def validate_bundle(manifest, environment):
+    if type(manifest) is dict and manifest.get("schema") == CANDIDATE_SCHEMA:
+        return validate_candidate_manifest(manifest, environment)
+    return validate_manifest(manifest, environment)
+
+
 def unpack(stream, destination, environment):
     """Never extract archive metadata, links, permissions, or executable paths."""
     with tarfile.open(fileobj=stream, mode="r|gz") as archive:
         first = archive.next()
         require(first is not None and first.name == "manifest.json" and first.type in
                 (tarfile.REGTYPE, tarfile.AREGTYPE) and 0 < first.size <= MAX_MANIFEST, "missing/invalid first manifest")
-        manifest = validate_manifest(strict_json(archive.extractfile(first).read()), environment)
+        manifest = validate_bundle(strict_json(archive.extractfile(first).read()), environment)
         seen = set()
         for entry in iter(archive.next, None):
             name = entry.name
@@ -169,6 +200,46 @@ def deployment_decision(candidate, previous):
     return "deploy"
 
 
+def candidate_key(version):
+    match = CANDIDATE.fullmatch(version) if isinstance(version, str) else None
+    return tuple(map(int, match.groups())) if match else None
+
+
+def candidate_decision(candidate, previous):
+    """Order of a one-time candidate against what production runs now.
+
+    Anything but "newer" or "exactly this one already" is an error, never a
+    quiet skip: a person started this by hand and has to see why it stopped.
+    """
+    new = candidate_key(candidate["version"])
+    require(new is not None, "not a release candidate")
+    if previous is None:
+        return "deploy"
+    require(previous.get("environment") == "production", "production state is not a production record")
+    old = candidate_key(previous["version"])
+    if old is None:
+        require("-" not in previous["version"], "production runs an unknown prerelease")
+        core = tuple(map(int, previous["version"].split(".")))
+        require(new[:3] > core, "a stable release of the same or a newer version is already in production")
+        return "deploy"
+    require(new >= old, "a newer candidate is already in production")
+    if new == old:
+        require(all(candidate[k] == previous.get(k) for k in PERMIT_FIELDS), "candidate version reused or changed")
+        return "replay"
+    return "deploy"
+
+
+def production_order(manifest, previous):
+    """Send each bundle to its own rule; stable over stable stays as it was."""
+    if manifest["schema"] == CANDIDATE_SCHEMA:
+        return candidate_decision(manifest, previous)
+    installed = candidate_key(previous["version"]) if previous and manifest["environment"] == "production" else None
+    if installed:
+        # A stable release follows a candidate of the same or a lower version.
+        return "deploy" if tuple(map(int, manifest["version"].split("."))) >= installed[:3] else "stale"
+    return deployment_decision(manifest, previous)
+
+
 def fixed_dir(path):
     require(path.is_dir() and not path.is_symlink(), f"expected real directory: {path}")
 
@@ -198,6 +269,10 @@ class Config:
     eula: Path
     jvm_args: Path
     timeout: int = 600
+    # Production only: where the owner may put one candidate permit, and the
+    # staging root on this same host. Unset means no candidate, ever.
+    permit: Path | None = None
+    staging: Path | None = None
 
     @property
     def service(self):
@@ -405,6 +480,128 @@ def require_snapshot_headroom(root):
             f"insufficient deployment inode headroom: need {inodes}, have {fs.f_favail}; service left unchanged")
 
 
+def same(left, right):
+    """Equal in type too, so that true is not 1 and 1.0 is not 1."""
+    return type(left) is type(right) and left == right
+
+
+def sync_dir(path):
+    fd = os.open(path, os.O_RDONLY | os.O_DIRECTORY)
+    try:
+        os.fsync(fd)
+    finally:
+        os.close(fd)
+
+
+def read_permit(path):
+    """The owner's single permit. Absent is the normal state and means no."""
+    protected_dir(path.parent)
+    try:
+        fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+    except FileNotFoundError:
+        raise ValueError("no candidate permit on this host; a candidate is refused by default") from None
+    except OSError as exc:
+        raise ValueError("candidate permit is not a plain file") from exc
+    info = os.fstat(fd)
+    if not stat.S_ISREG(info.st_mode):
+        os.close(fd)
+        raise ValueError("candidate permit is not a plain file")
+    with os.fdopen(fd, "rb") as stream:
+        require(info.st_uid == os.geteuid(), "candidate permit has the wrong owner")
+        require(stat.S_IMODE(info.st_mode) in (0o400, 0o600), "candidate permit has the wrong mode")
+        require(info.st_nlink == 1, "candidate permit has a second name")
+        require(0 < info.st_size <= MAX_PERMIT, "candidate permit has the wrong size")
+        permit = strict_json(stream.read(MAX_PERMIT + 1))
+    exact_keys(permit, ("schema", "permit", "environment", "staging") + PERMIT_FIELDS)
+    exact_keys(permit["staging"], ("sha", "sequence", "release"))
+    require(same(permit["schema"], 1), "unknown permit schema")
+    require(isinstance(permit["permit"], str) and re.fullmatch(r"[0-9a-f]{32}", permit["permit"]), "invalid permit number")
+    require(permit["environment"] == "production", "permit is not for production")
+    return permit
+
+
+def mod_jars(release):
+    """SHA-256 of each JAR directly in a runtime's mods folder, never following links."""
+    result = {}
+    for _, _, files, fd in os.fwalk(release / "mods", follow_symlinks=False):
+        for name in files:
+            if not name.endswith(".jar"):
+                continue
+            with os.fdopen(os.open(name, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK, dir_fd=fd), "rb") as stream:
+                require(stat.S_ISREG(os.fstat(stream.fileno()).st_mode), "staging mod is not a plain file")
+                result[name] = hashlib.file_digest(stream, "sha256").hexdigest()
+        break  # the loader reads this folder only, not the ones below it
+    return result
+
+
+def require_tested_on_staging(staging, permit, manifest):
+    """Production takes only what staging started, and only while staging is
+    still exactly as the permit describes it. Reads staging, never writes it."""
+    protected_dir(staging)
+    protected_dir(staging / "releases")
+    try:
+        fd = os.open(staging / "deploy.lock", os.O_RDONLY | os.O_NOFOLLOW)
+    except OSError as exc:
+        raise ValueError("no staging deployment on this host to compare with") from exc
+    with os.fdopen(fd) as lock:
+        try:
+            fcntl.flock(lock, fcntl.LOCK_SH | fcntl.LOCK_NB)
+        except BlockingIOError:
+            raise ValueError("staging is being deployed right now") from None
+        pending, state, current = (staging / name for name in ("pending.json", "state.json", "current"))
+        require(not pending.exists() and not pending.is_symlink(), "staging has an unfinished deployment")
+        require(state.is_file() and not state.is_symlink() and current.is_symlink(), "staging has no finished deployment")
+        record = strict_json(state.read_bytes())
+        running = current.resolve(strict=True)
+        require(running.parent == (staging / "releases").resolve(), "unsafe staging current symlink")
+        live = {"sha": record["sha"], "sequence": record["sequence"], "release": running.name}
+        for key, value in live.items():
+            require(same(permit["staging"][key], value), f"staging changed since the permit: {key}")
+        for key in ("version", "pack_digest", "neoforge", "minecraft"):
+            require(record["environment"] == "staging" and same(record[key], manifest[key]),
+                    f"staging did not test this candidate: {key}")
+        # state.json moves on with a docs-only commit that starts nothing. The
+        # release folder keeps the commit whose build was really started.
+        require(re.fullmatch(re.escape(manifest["sha"]) + "-[0-9a-f]{12}", running.name),
+                "staging did not start this candidate's own commit")
+        prefix = "runtime/mods/"
+        ours = {name[len(prefix):]: info["sha256"] for name, info in manifest["files"].items()
+                if name.startswith(prefix) and name.endswith(".jar") and "/" not in name[len(prefix):]}
+        require(ours and mod_jars(running) == ours, "staging runs different mod files")
+
+
+def check_candidate(config, manifest):
+    require(config.permit is not None and config.staging is not None, "this host has no candidate path")
+    permit = read_permit(config.permit)
+    used = config.permit.parent / USED_PERMITS / (permit["permit"] + ".json")
+    require(not used.exists() and not used.is_symlink(), "candidate permit number was already used")
+    for key in PERMIT_FIELDS:
+        require(same(permit[key], manifest[key]), f"permit is for a different candidate: {key}")
+    require_tested_on_staging(config.staging, permit, manifest)
+    return permit
+
+
+def use_permit(config, permit):
+    """Spend the permit: from the rename on, it can never allow anything again.
+
+    Called under the deployment lock, after every check and before the recovery
+    marker and the service stop. The rename is one step, so a crash leaves
+    the permit either still whole or already in the used folder, never neither.
+    """
+    require(read_permit(config.permit) == permit, "candidate permit changed during the deployment")
+    folder = config.permit.parent / USED_PERMITS
+    if not folder.exists() and not folder.is_symlink():
+        folder.mkdir(mode=0o700)
+        sync_dir(folder.parent)
+    protected_dir(folder)
+    used = folder / (permit["permit"] + ".json")
+    require(not used.exists() and not used.is_symlink(), "candidate permit number was already used")
+    os.rename(config.permit, used)
+    sync_dir(folder)
+    sync_dir(folder.parent)
+    print(f"candidate permit {permit['permit']} is now used, whatever happens next", flush=True)
+
+
 def deploy(config, stream, system=None):
     system = system or Systemd(config)
     root = config.root
@@ -436,7 +633,7 @@ def deploy(config, stream, system=None):
         with tempfile.TemporaryDirectory(prefix=".incoming-", dir=root) as tmp:
             incoming = Path(tmp)
             manifest = unpack(stream, incoming, config.environment)
-            decision = deployment_decision(manifest, old)
+            decision = production_order(manifest, old)
             new_state = {k: v for k, v in manifest.items() if k != "files"}
             if decision in ("replay", "stale"):
                 print(decision)
@@ -445,6 +642,10 @@ def deploy(config, stream, system=None):
                 atomic_json(state, new_state)
                 print("same pack; no restart")
                 return decision
+            permit = None
+            if manifest["schema"] == CANDIDATE_SCHEMA:
+                permit = check_candidate(config, manifest)
+                new_state["permit"] = permit["permit"]
             # The archive was completely verified/extracted; its real disk
             # usage is already reflected in statvfs. Replays and same-pack
             # advances above never stop or snapshot a world.
@@ -471,6 +672,8 @@ def deploy(config, stream, system=None):
             os.rename(runtime, release)
             backup = root / "backups" / (time.strftime("%Y%m%dT%H%M%SZ", time.gmtime()) + "-" + uuid.uuid4().hex[:12])
             backup.mkdir(mode=0o700)
+            if permit:
+                use_permit(config, permit)
             # Write a persistent recovery marker before the first service mutation.
             atomic_json(pending, {"candidate": new_state, "old_release": str(old_release) if old_release else None,
                                   "backup": str(backup), "new_release": str(release)})
@@ -521,7 +724,9 @@ def main():
     # Root fixes these values. Nothing from SSH or the archive is used as a path.
     config = Config(Path("/srv/sickos") / env, env, f"sickos-{env}", f"sickos-{env}",
                     25566 if env == "staging" else 25565, directory / "server.properties",
-                    directory / "eula.txt", directory / "user_jvm_args.txt")
+                    directory / "eula.txt", directory / "user_jvm_args.txt",
+                    permit=directory / "candidate-permit.json" if env == "production" else None,
+                    staging=Path("/srv/sickos/staging") if env == "production" else None)
     deploy(config, sys.stdin.buffer)
 
 
