@@ -183,7 +183,7 @@ def accept(client, server, root, title):
 
 
 def ground(client, server, x, z, near=1):
-    server.run(f"forceload add {x - near} {z - near} {x + near} {z + near}", r"Marked|forced|chunk")
+    server.run(f"forceload add {x - near} {z - near} {x + near} {z + near}", r"Marked |No chunks were marked")
     end = time.monotonic() + 300
     for cx, cz in ((x, z), (x - near, z - near), (x + near, z - near), (x - near, z + near), (x + near, z + near)):
         while not test(server, f"if loaded {cx} 0 {cz}"):
@@ -269,7 +269,8 @@ def survey(server):
     """How often would a bounty at a random natural spot find its three spawn spots free?"""
     total = stuck = wet = plants = 0
     for ox, oz in ((0, 0), (1500, 0), (0, 1500), (-1500, -800), (2500, 2500)):
-        server.run(f"forceload add {ox} {oz} {ox + 111} {oz + 111}", r"Marked|forced", 120)
+        # land the world already keeps loaded gets another answer; the wait below holds for every chunk either way
+        ours = server.run(f"forceload add {ox} {oz} {ox + 111} {oz + 111}", r"(Marked )|No chunks were marked", 120).group(1)
         for corner in [(cx, cz) for cx in range(0, 112, 16) for cz in range(0, 112, 16)]:
             end = time.monotonic() + 240
             while not test(server, f"if loaded {ox + corner[0]} 0 {oz + corner[1]}"):
@@ -285,7 +286,7 @@ def survey(server):
             area = [area[0] + 1, area[1] + blocked, area[2] + water]
         say(f"survey around {ox} {oz}: of {area[0]} natural sites {area[1]} blocked, {area[2]} on water")
         total += area[0]; stuck += area[1]; wet += area[2]
-        server.run(f"forceload remove {ox} {oz} {ox + 111} {oz + 111}", r"Unmarked|no longer")
+        if ours: server.run(f"forceload remove {ox} {oz} {ox + 111} {oz + 111}", r"Unmarked")
     say(f"survey total: {stuck} of {total} natural bounty sites would never bring their targets ({plants} spots hold a replaceable plant or layer), {wet} on water")
 
 
