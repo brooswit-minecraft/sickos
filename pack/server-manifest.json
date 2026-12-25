@@ -1,6 +1,6 @@
 {
   "name": "Sickos",
-  "version": "0.75.0-beta.2",
+  "version": "0.75.0-beta.3",
   "side": "server",
   "minecraft": "1.21.1",
   "neoforge": "21.1.268",
@@ -45,13 +45,13 @@
     {
       "id": "dynamic-atmosphere",
       "name": "Dynamic Atmosphere",
-      "version": "1.4.0-alpha.1",
+      "version": "1.4.1-alpha.1",
       "side": "both",
       "prerelease": true,
-      "file": "mods/dynamicatmosphere-1.4.0-alpha.1.jar",
-      "url": "https://github.com/brooswit-minecraft/dynamic-atmosphere/releases/download/v1.4.0-alpha.1/dynamicatmosphere-1.4.0-alpha.1.jar",
-      "sha256": "1008a43e6952fee951a3a7d92baa72b2c31132051cb842707faf5e25fa803180",
-      "source": "https://github.com/brooswit-minecraft/dynamic-atmosphere/releases/tag/v1.4.0-alpha.1"
+      "file": "mods/dynamicatmosphere-1.4.1-alpha.1.jar",
+      "url": "https://github.com/brooswit-minecraft/dynamic-atmosphere/releases/download/v1.4.1-alpha.1/dynamicatmosphere-1.4.1-alpha.1.jar",
+      "sha256": "76dfe55534ae2c22fefdb4b344fc73c7b63c719bb349dc41695e5445e7c4bf03",
+      "source": "https://github.com/brooswit-minecraft/dynamic-atmosphere/releases/tag/v1.4.1-alpha.1"
     },
     {
       "id": "dynamic-backpacks",
