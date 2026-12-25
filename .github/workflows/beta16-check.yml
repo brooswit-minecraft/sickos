@@ -8,10 +8,10 @@ concurrency:
   group: beta16-check
   cancel-in-progress: true
 jobs:
-  restarts:
+  starts:
     runs-on: ubuntu-latest
     timeout-minutes: 45
-    strategy: {fail-fast: false, matrix: {pack: [beta15, beta16], copy: [a, b]}}
+    strategy: {fail-fast: false, matrix: {pack: [beta15, beta16], copy: [a, b, c, d, e, f]}}
     steps: &setup
       - uses: actions/checkout@v4
         with: {fetch-depth: 0, persist-credentials: false}
