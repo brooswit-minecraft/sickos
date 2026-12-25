@@ -153,17 +153,61 @@ class FindPackReferences(unittest.TestCase):
         entry = lambda sector, count: sector.to_bytes(3, "big") + bytes([count]) + whole[4:]
         length = lambda n: whole[:8192] + struct.pack(">I", n) + whole[8196:]
         stored = int.from_bytes(whole[8192:8196], "big")
+        second = lambda sector, count: whole[:4] + sector.to_bytes(3, "big") + bytes([count]) + whole[8:]
+        wide = whole[:3] + b"\2" + whole[4:] + b"\0" * 4096  # one chunk with room to spare
         for name, data in {
             "four zero bytes": b"\0" * 4, "half a header": whole[:4096], "no chunk after the header": whole[:8192],
             "the chunk's body cut short": whole[:8192 + 4 + stored - 1], "a header of zeros before data": b"\0" * 8192 + whole[8192:],
             "a chunk inside the header": entry(1, 1), "a chunk past the end": entry(9, 1), "a chunk without room": entry(2, 0),
             "a length of zero": length(0), "a length past its room": length(4093), "a length too short": length(stored - 9),
+            "two chunks in one place": second(2, 1), "a last sector cut to its data": whole[:8192 + 4 + stored],
+            "a last sector one byte short": whole[:-1], "a first sector without a count": second(3, 0), "a count without a first sector": second(0, 1),
+            "a place partly past the end": entry(2, 2), "places that overlap in one sector": wide[:4] + b"\0\0\3\1" + wide[8:],
         }.items():
             with self.subTest(name):
                 path.write_bytes(data)
                 code, output = self.run_main()
                 self.assertEqual(code, 2)
                 self.assertIn("NOT READ region/r.0.0.mca", output)
+
+    def test_chunks_that_share_a_place_are_both_not_read(self):
+        whole = region({"a": "nothing of the packs"})
+        (self.world / "region/r.0.0.mca").write_bytes(whole[:4] + whole[:4] + whole[8:])
+        result = references.scan(self.world)
+        self.assertEqual((len(result["unread"]), result["read"].get("chunks", 0)), (2, 0))
+
+    def test_a_whole_region_file_with_a_gap_a_cleared_chunk_and_neighbors_is_read(self):
+        one = region({"a": "nothing of the packs"})
+        chunk = one[8192:]
+        header = bytearray(8192)
+        header[0:4], header[4:8], header[12:16] = b"\0\0\2\1", b"\0\0\4\1", b"\0\0\5\2"  # sector 3 is free
+        header[4096 + 8:4096 + 12] = b"\1\2\3\4"  # the time of a chunk the game cleared
+        (self.world / "region/r.0.0.mca").write_bytes(bytes(header) + chunk + b"\7" * 4096 + chunk + chunk + b"\0" * 4096)
+        (self.world / "region/r.0.1.mca").write_bytes(bytes(4096 + 8) + b"\1\2\3\4" + bytes(4084))
+        result = references.scan(self.world)
+        self.assertEqual((result["unread"], result["read"]["chunks"]), ([], 3))
+
+    def test_a_torn_table_of_a_moving_structures_file_is_never_clean(self):
+        folder = self.world / "sublevels"
+        folder.mkdir()
+        for name, sector in (("r.0.0.slvlr", 128), ("r.0.0.0.slvls", 4096)):
+            whole = sable({"a": "nothing of the packs"}, sector, slot=0)
+            first = whole[:4]
+            (folder / name).write_bytes(whole)
+            self.assertEqual(self.run_main()[0], 0)
+            for what, data in {
+                "two entries in one place": first + first + whole[8:], "a last sector cut short": whole[:-1],
+                "a count without a first sector": first + b"\0\0\0\1" + whole[8:],
+                "a first sector without a count": first + b"\0\0\x40\0" + whole[8:],
+                "a place partly past the end": first[:3] + bytes([first[3] + 1]) + whole[4:],
+                "an empty header before data": b"\0" * 4096 + whole[4096:], "half a header": whole[:2048],
+            }.items():
+                with self.subTest(what, file=name):
+                    (folder / name).write_bytes(data)
+                    code, output = self.run_main()
+                    self.assertEqual(code, 2)
+                    self.assertIn(f"NOT READ sublevels/{name}", output)
+            (folder / name).unlink()
 
     def test_a_region_file_without_a_byte_is_counted_apart(self):
         (self.world / "region/r.0.0.mca").write_bytes(b"")

@@ -116,9 +116,10 @@ The gate stays closed when the inventory
 
 - is missing, or was made by another version of the script;
 - names a single thing of the five packs;
-- could not read everything: a damaged piece of land, a region file that was cut short or torn,
-  a closed folder, a link, a kind of file the script doesn't know, or a world that changed
-  while it was being read;
+- could not read everything: a damaged piece of land, a region file or a moving structures file
+  that was cut short or whose table of places is torn (half an entry, a place past the end, two
+  chunks in one place), a closed folder, a link, a kind of file the script doesn't know, or a
+  world that changed while it was being read;
 - comes from a world where the five packs never ran, because that isn't staging's.
 
 Two mentions don't count, because they are records and not things in the world: the list of
@@ -128,7 +129,8 @@ installed mods in `level.dat`, and players' statistics. Both are reported apart.
 copy must be of the stopped staging world, or a backup made while it was stopped, and the look
 is repeated on the last backup before the merge. The result also counts region files of no bytes.
 The game leaves some itself, but so does a failed copy: that number must be the same in the
-original.
+original. A server that was killed instead of stopped leaves files that end inside a sector, and
+those are refused too: take a copy after a clean stop.
 
 A clean record holds only counts and a checksum of the world. A record with findings holds
 players' coordinates: **never commit that one**, this repository is public.

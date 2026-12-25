@@ -42,7 +42,7 @@ LEAVING = ("unucivil", "unucustom", "unudecor", "unuparts", "unupartsexpanded",
            "iv_tcp_v3_utility", "iv_tpp", "iv_tpp_v4_tests", "belroftmotors")
 SIZES = {1: "b", 2: "h", 3: "i", 4: "q", 5: "f", 6: "d"}
 ARRAYS = {7: 1, 11: 4, 12: 8}
-FORMAT = 1
+FORMAT = 2  # 1 let damaged tables of region files through
 BROKEN = (OSError, EOFError, ValueError, IndexError, struct.error, zlib.error, RecursionError)
 
 
@@ -110,23 +110,43 @@ def unzipped(data):
     return gzip.decompress(data) if data[:2] == b"\x1f\x8b" else data
 
 
+def entries(data, header, sector):
+    """(slot, where it starts, its room, what is wrong with it) of every used entry of the table that
+    region files and Sable's files both begin with: the first sector in three bytes, then how many.
+    """
+    if len(data) < header:
+        raise ValueError("the file ends inside its header")
+    if len(data) % sector:  # both writers fill the last sector up when they close a file
+        raise ValueError("the file ends inside a sector")
+    if len(data) > header and not any(data[:header]):
+        raise ValueError("the file holds data, but its header is empty")
+    used = [(slot, entry >> 8, entry & 255) for slot, entry in enumerate(struct.unpack(">1024I", data[:4096])) if entry]
+    owners = collections.Counter(at for _, start, count in used for at in range(start, start + count))
+    for slot, start, count in used:
+        wrong = None
+        if not start or not count:
+            wrong = "its entry in the header is only half there"
+        elif start * sector < header:
+            wrong = "its place lies inside the header"
+        elif (start + count) * sector > len(data):
+            wrong = "its place reaches past the end of the file"
+        elif any(owners[at] > 1 for at in range(start, start + count)):
+            wrong = "another entry claims the same place"
+        yield slot, start * sector, count * sector, wrong
+
+
 def region_chunks(path, data, outside):
     """(x, z, NBT or the error) of every chunk; `outside` collects the .mcc files that were used."""
     _, rx, rz, _ = path.name.split(".")
-    if len(data) < 8192:
-        raise ValueError("the region file ends inside its header")
-    # The game empties a chunk's entry but leaves its time: a header without either was never written whole.
-    if len(data) > 8192 and not any(data[:8192]):
-        raise ValueError("the region file holds data, but its header is empty")
-    for slot in range(1024):
-        offset = int.from_bytes(data[slot * 4:slot * 4 + 3], "big") * 4096
-        if not offset:
-            continue
+    # The game empties a chunk's entry but leaves its time, so a used file's 8,192 bytes of header are never all zero.
+    for slot, offset, room, wrong in entries(data, 8192, 4096):
         x, z = int(rx) * 32 + slot % 32, int(rz) * 32 + slot // 32
         try:
-            length, room = int.from_bytes(data[offset:offset + 4], "big"), data[slot * 4 + 3] * 4096
-            if offset < 8192 or not 1 <= length <= room - 4 or offset + 4 + length > len(data):
-                raise ValueError("the header or the chunk's length does not fit the file")
+            if wrong:
+                raise ValueError(wrong)
+            length = int.from_bytes(data[offset:offset + 4], "big")
+            if not 1 <= length <= room - 4:
+                raise ValueError("the chunk's length does not fit its place")
             kind = data[offset + 4]
             body = data[offset + 5:offset + 4 + length]
             if kind & 128:  # an oversized chunk lives in its own file
@@ -147,18 +167,13 @@ def sable_entries(path, data):
     A table of 1,024 spans, then sectors: 128 bytes each in .slvlr files (which moving
     structures are in which chunk), 4,096 in .slvls files (the structures themselves).
     """
-    size = 128 if path.suffix == ".slvlr" else 4096
-    if len(data) < 4096:
-        raise ValueError("Sable's file ends inside its header")
-    for slot in range(1024):
-        span = int.from_bytes(data[slot * 4:slot * 4 + 4], "big")
-        if not span:
-            continue
+    for slot, start, room, wrong in entries(data, 4096, 128 if path.suffix == ".slvlr" else 4096):
         try:
-            start, room = (span >> 8) * size, (span & 255) * size
+            if wrong:
+                raise ValueError(wrong)
             length = int.from_bytes(data[start:start + 4], "big")
-            if start < 4096 or not 5 <= length + 4 <= room or start + 4 + length > len(data):
-                raise ValueError("the entry doesn't fit its place in the file")
+            if not 1 <= length <= room - 4:
+                raise ValueError("the entry's length does not fit its place")
             body = data[start + 5:start + 4 + length]
             if data[start + 4] == 16:  # an oversized entry lives in its own file
                 body = path.with_suffix(".r" if path.suffix == ".slvlr" else ".s").joinpath(f"{slot}.slvl").read_bytes()
