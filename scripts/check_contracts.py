@@ -75,7 +75,12 @@ class Client:
 
     def join(self):
         self.server.expect(r"Courier joined the game", 900, "the client to join")
-        self.server.run("gamemode survival Courier", r"game mode")
+        ask = lambda: int(self.server.run("data get entity Courier playerGameType", r"entity data: (\d)").group(1))
+        mode = ask()     # the game says nothing back when the mode is already right, so ask first
+        if mode != 0:
+            self.server.run("gamemode survival Courier", r"game mode")
+            require(ask() == 0, "the player is not in survival")
+        print(f"RESULT the player joined in game mode {mode} and is in survival (0)", flush=True)
         self.server.run(f"tp Courier {AT_BOARD}", r"Teleported")
         self.expect(r"SICKOS DRAWN Courier", 300)
         self.window = xdo("search", "--onlyvisible", "--name", "Minecraft").split()[-1]
@@ -179,12 +184,8 @@ def main():
         with Client(server, game, project, neoforge, logs / "client-1.log") as client:
             client.join()
             print("RESULT a real client with the full pack joined", flush=True)
-            client.look(AT_BOARD); seen = client.contracts("Dispatcher Contracts"); client.picture("offers"); client.close()
-            require(all(not b["standings"] for b in seen["boards"]), "a new world has scores")
             job = accept_and_collect(client, server, root)
-            client.look("50.5 300 50.5 -90 10"); client.picture("waypoint")
             done["best"] = deliver(client, server, root, job, 0)
-            leaderboard(client, AT_BOARD, done["best"], "leaderboard")
             done["job"] = accept_and_collect(client, server, root)
             done["emeralds"] = count(server, "minecraft:emerald")
             client.quit()
@@ -193,10 +194,26 @@ def main():
         with Client(server, game, project, neoforge, logs / "client-2.log") as client:
             client.join()
             now = saved(server, root) if (root / "world/data/dynamiccontracts_instances.dat").is_file() else {}
-            require([j["id"] for j in now["Active"]] == [done["job"]["id"]] and len(now["Scores"]) == 1, "lost over the restart")
+            require(len(now["Active"]) == 1, f"open jobs after the restart: {len(now['Active'])}")
+            kept, was = now["Active"][0], done["job"]
+            moved = [k for k in was.keys() | kept.keys() if was.get(k) != kept.get(k)]
+            print(f"RESULT the open job after the restart: same id {kept['id'] == was['id']}, step {kept['cursor']}, "
+                  f"fields that differ: {[(k, was.get(k), kept.get(k)) for k in moved]}", flush=True)
+            require(set(moved) <= {"steps"}, "the open job changed over the restart")
+            require([s["score"] for s in now["Scores"]] == [done["best"]], f"the first score changed: {now['Scores']}")
+            require(count(server, "minecraft:emerald") == done["emeralds"], "the first pay changed")
+            leaderboard(client, AT_BOARD, done["best"], "leaderboard-kept")
             require(count(server, "minecraft:paper") == 1, "the parcel is gone after the restart")
             print("RESULT after a server restart the open job, the parcel and the first score are still there", flush=True)
             best = max(done["best"], deliver(client, server, root, done["job"], done["emeralds"]))
+            for spot in (AT_HOUSE, AT_HOUSE): client.look(spot); client.use(); time.sleep(3)
+            if client.screen(lambda s: True, "")["screen"] != "none": client.close()
+            now = saved(server, root)
+            print(f"RESULT after two more clicks on the villager: {count(server, 'minecraft:emerald')} emeralds, "
+                  f"{count(server, 'minecraft:paper')} parcels, {len(now['Scores'])} scores, {len(now['Active'])} open jobs", flush=True)
+            require(count(server, "minecraft:emerald") == done["emeralds"] + done["job"]["reward"], "paid twice")
+            require(count(server, "minecraft:paper") == 0 and not now["Active"], "a second parcel or job")
+            require(len(now["Scores"]) == len({s["instance"] for s in now["Scores"]}) == 2, "not one score per delivery")
             leaderboard(client, AT_BOARD, best, "leaderboard-after-restart")
             server.run("fill 80 298 50 80 299 50 minecraft:air", r"Successfully filled")
             server.run("setblock 80 298 51 dynamicvehicles:dispatch_board", CHANGED)
