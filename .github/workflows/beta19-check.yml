@@ -1,0 +1,44 @@
+name: Beta.19 check (throwaway)
+on:
+  push:
+    branches: [claude/beta19-check]
+permissions:
+  contents: read
+concurrency:
+  group: beta19-check
+  cancel-in-progress: true
+jobs:
+  starts:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy: {fail-fast: false, matrix: {copy: [old-world, new-world, own-check]}}
+    steps: &setup
+      - uses: actions/checkout@v4
+        with: {fetch-depth: 0, persist-credentials: false}
+      - uses: actions/setup-python@v5
+        with: {python-version: '3.12'}
+      - uses: actions/setup-java@v4
+        with: {distribution: temurin, java-version: '21'}
+      - name: Fetch the pinned official packwiz installer
+        run: |
+          mkdir -p build/tools
+          curl -fsSL --retry 3 -o build/tools/bootstrap.jar https://github.com/packwiz/packwiz-installer-bootstrap/releases/download/v0.0.3/packwiz-installer-bootstrap.jar
+          curl -fsSL --retry 3 -o build/tools/installer.jar https://github.com/packwiz/packwiz-installer/releases/download/v0.5.14/packwiz-installer.jar
+          sha256sum -c <<'SUMS'
+          a8fbb24dc604278e97f4688e82d3d91a318b98efc08d5dbfcbcbcab6443d116c  build/tools/bootstrap.jar
+          c9f646908d340d84773948a9a7d98bc1dae250d35e1016dc6e2b8459760b5598  build/tools/installer.jar
+          SUMS
+      - name: Run
+        env:
+          JOB: ${{ matrix.copy }}
+        run: bash scripts/beta19_${JOB}.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ${{ github.job }}-${{ matrix.copy }}
+          path: |
+            build/**/logs/*.log
+            build/**/logs/*.png
+            build/extra-logs
+            build/*.json
+          if-no-files-found: ignore
