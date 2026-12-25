@@ -1,12 +1,12 @@
 name = "Sickos"
 author = "brooswit"
-version = "0.75.0-beta.4"
+version = "0.75.0-beta.5"
 pack-format = "packwiz:1.1.0"
 
 [index]
 file = "index.toml"
 hash-format = "sha256"
-hash = "0e1b4c17f8922b59c5e191758c13b246982d868a292614153fba19861338575e"
+hash = "83f3c0dfd2a500eb5440369d7acbd608c3c813d61fdfc8d0a2a7a3bce25820cb"
 
 [versions]
 minecraft = "1.21.1"

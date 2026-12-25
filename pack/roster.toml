@@ -18,11 +18,11 @@ id = "layered-blocks"
 name = "Layered Blocks"
 side = "both"
 repository = "brooswit-minecraft/layered-blocks"
-tag = "v0.8.1"
-commit = "f8dd19782d3b1cac3786a414600e43857b861064"
+tag = "v0.8.2"
+commit = "dcf1c1ddbf1dfa0176b759379af69e34c31aa675"
 prerelease = false
-filename = "layeredslopes-0.8.1.jar"
-sha256 = "d55e58019a61f8b37ec803c46854c42c1c7481c1ba37d0ac7524edd48b184f65"
+filename = "layeredslopes-0.8.2.jar"
+sha256 = "2d0c6c06b4d8da04379859d8b7b0651fe9b2819676d9f34f62cb84f15d99e3fa"
 mods = ["layeredslopes"]
 bundled = []
 

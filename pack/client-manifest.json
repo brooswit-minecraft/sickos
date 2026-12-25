@@ -1,6 +1,6 @@
 {
   "name": "Sickos",
-  "version": "0.75.0-beta.4",
+  "version": "0.75.0-beta.5",
   "side": "client",
   "minecraft": "1.21.1",
   "neoforge": "21.1.268",
@@ -216,13 +216,13 @@
     {
       "id": "layered-blocks",
       "name": "Layered Blocks",
-      "version": "0.8.1",
+      "version": "0.8.2",
       "side": "both",
       "prerelease": false,
-      "file": "mods/layeredslopes-0.8.1.jar",
-      "url": "https://github.com/brooswit-minecraft/layered-blocks/releases/download/v0.8.1/layeredslopes-0.8.1.jar",
-      "sha256": "d55e58019a61f8b37ec803c46854c42c1c7481c1ba37d0ac7524edd48b184f65",
-      "source": "https://github.com/brooswit-minecraft/layered-blocks/releases/tag/v0.8.1"
+      "file": "mods/layeredslopes-0.8.2.jar",
+      "url": "https://github.com/brooswit-minecraft/layered-blocks/releases/download/v0.8.2/layeredslopes-0.8.2.jar",
+      "sha256": "2d0c6c06b4d8da04379859d8b7b0651fe9b2819676d9f34f62cb84f15d99e3fa",
+      "source": "https://github.com/brooswit-minecraft/layered-blocks/releases/tag/v0.8.2"
     },
     {
       "id": "layered-blocks-flowing-fluids-immersion",
