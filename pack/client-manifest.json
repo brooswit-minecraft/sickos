@@ -1,6 +1,6 @@
 {
   "name": "Sickos",
-  "version": "0.75.0-beta.8",
+  "version": "0.75.0-beta.9",
   "side": "client",
   "minecraft": "1.21.1",
   "neoforge": "21.1.268",
@@ -333,6 +333,17 @@
       "url": "https://cdn.modrinth.com/data/T9PomCSv/versions/vmXpTRHT/sable-neoforge-1.21.1-2.0.7.jar",
       "sha512": "3256611d44bb29e496e529adbaa00e9c7afea63b8f78241ee75bc8109d84526e32d92f040affa5491b8d4e5165d3c307474256607fe10545eb7ee130dd31f3eb",
       "source": "https://modrinth.com/mod/T9PomCSv/version/vmXpTRHT"
+    },
+    {
+      "id": "sickos-observability",
+      "name": "Sickos Observability",
+      "version": "0.1.0",
+      "side": "client",
+      "prerelease": true,
+      "file": "mods/sickos-observability-client-0.1.0.jar",
+      "url": "https://github.com/brooswit-minecraft/sickos-observability/releases/download/v0.1.0/sickos-observability-client-0.1.0.jar",
+      "sha256": "ec9f249284e648920c6959deba28fd213e2e0ab48a57084b68f3df1d476b1661",
+      "source": "https://github.com/brooswit-minecraft/sickos-observability/releases/tag/v0.1.0"
     },
     {
       "id": "xaeros-minimap",

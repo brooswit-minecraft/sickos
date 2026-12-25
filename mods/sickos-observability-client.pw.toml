@@ -1,0 +1,8 @@
+name = "Sickos Observability"
+filename = "sickos-observability-client-0.1.0.jar"
+side = "client"
+
+[download]
+url = "https://github.com/brooswit-minecraft/sickos-observability/releases/download/v0.1.0/sickos-observability-client-0.1.0.jar"
+hash-format = "sha256"
+hash = "ec9f249284e648920c6959deba28fd213e2e0ab48a57084b68f3df1d476b1661"

@@ -11,7 +11,8 @@ release process.
 
 ## The mods
 
-28 mods, picked by John, and the 3 libraries they require. Exact versions, hashes and
+29 logical mods, picked by John, and the 3 libraries they require. The new experimental
+observability mod uses separate matching client and server artifacts (32 client files, 27 server). Exact versions, hashes and
 sources are in [pack/roster.toml](pack/roster.toml); the generated
 [client](pack/client-manifest.json) and [server](pack/server-manifest.json) manifests list
 what each side gets.
@@ -24,6 +25,7 @@ what each side gets.
 | Create | Create, Create Diesel Generators, Create Power Grid |
 | Food | Pam's HarvestCraft 2 Food Core, Crops, Trees, Food Extended |
 | Play | Dynamic Backpacks, Dynamic Despawn, Dynamic Contracts (beta), Passable Foliage |
+| Optional diagnostics | Sickos Observability (experimental; disabled by default) |
 | Client only | Distant Horizons, Xaero's Minimap, Xaero's World Map, Default Options |
 | Libraries | Architectury API (for Power Grid), Kiwi (for Passable Foliage), Balm (client only, for Default Options) |
 
@@ -494,17 +496,16 @@ make pack-verify # compares every pin with its official source, the ids and depe
                  # inside the jars, and the exported .mrpack
 ```
 
-The optional `sickos-observability` entry is not part of the current roster. If its exact reviewed
-release is later approved, it must be two `[[github]]` entries with the same logical `id`, one
+The optional experimental `sickos-observability` release is pinned as two `[[github]]` entries with the same logical `id`, one
 `side = "client"` and one `side = "server"`, from `brooswit-minecraft/sickos-observability`.
 They must share tag, commit, name and one mod id, but use distinct artifact filenames and SHA-256
 hashes. Packwiz pins and CurseForge listing keys use `sickos-observability-client` and
 `sickos-observability-server`; each per-side manifest retains the same logical id. CurseForge's
 client import names only the client file, and the two files must have distinct file IDs on the same
 project. A missing server-only CurseForge file does not block the client import. The normal
-published-release, exact hash and per-side dependency checks still apply. This schema change does
-not install the mod or certify its contents: review the actual client artifact for absence of the
-server SDK and secrets before adding any pin.
+published-release, exact hash and per-side dependency checks still apply. This schema change does not enable telemetry or certify absence of arbitrary embedded credentials. The client artifact
+has no nested JARs or server implementation; the dedicated server artifact contains the SDK.
+Telemetry is OFF by default. No credentials or telemetry endpoint are supplied by this pack.
 
 Do not use `packwiz add`, `remove` or `update` here: the checks refuse a mod that is not on
 the roster. The pins have no `[update]` table, so the automatic updaters below can't move

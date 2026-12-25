@@ -21,6 +21,8 @@ import curseforge_pack as cf
 class SplitTest(unittest.TestCase):
     def setUp(self):
         self.roster = sp.load_roster()
+        # The dummy pair exercises schema rules independently of any approved actual pair.
+        self.roster["github"] = [e for e in self.roster["github"] if e["id"] != sp.SPLIT_ID]
         self.base = copy.deepcopy(self.roster)
         self.temp = tempfile.TemporaryDirectory()
         self.addCleanup(self.temp.cleanup)
@@ -125,6 +127,7 @@ class SplitTest(unittest.TestCase):
         with mock.patch.object(sp, "fetch_entry", side_effect=lambda entry, mc: payloads[entry["filename"]]), \
              mock.patch.object(sp.suite_tool, "dependency_checker", return_value=checker), \
              mock.patch.object(sp, "jar_ids", side_effect=ids), \
+             mock.patch.object(sp, "check_split_artifact"), \
              mock.patch.object(sp.suite_tool, "fetch", return_value=b""), contextlib.redirect_stdout(io.StringIO()):
             sp.verify(self.roster, self.root)
         self.assertEqual((self.root/"client"/"dummy-client.jar").read_bytes(), payloads["dummy-client.jar"])
@@ -133,6 +136,39 @@ class SplitTest(unittest.TestCase):
             names = calls.args[0]
             self.assertIn(f"dummy-{side}.jar", names)
             self.assertNotIn(f"dummy-{'server' if side == 'client' else 'client'}.jar", names)
+
+    def test_exact_experimental_plain_tag_cannot_be_marked_stable(self):
+        for e in (self.client, self.server):
+            e["tag"] = "v0.1.0"
+            e["prerelease"] = True
+        sp.validate(self.roster)
+        self.client["prerelease"] = False
+        self.refused("prerelease must say")
+        self.client["prerelease"] = True
+        self.client["tag"] = "v0.1.1"
+        self.refused("prerelease must say")
+
+    def test_side_implementation_and_sdk_are_checked_from_bytes(self):
+        prefix = "io/github/brooswitminecraft/observability/"
+        client = [prefix + "client/ClientStart.class"]
+        server = [prefix + "DedicatedServerObservability.class", prefix + "TelemetryRuntime.class",
+                  "META-INF/jarjar/launchdarkly-java-server-sdk-7.17.3.jar"]
+        def jar(names):
+            data = io.BytesIO()
+            with zipfile.ZipFile(data, "w") as archive:
+                for name in names:
+                    archive.writestr(name, b"dummy")
+            return data.getvalue()
+        sp.check_split_artifact(self.client, jar(client))
+        sp.check_split_artifact(self.server, jar(server))
+        for entry, names, reason in ((self.client, server, "client artifact"), (self.server, client, "server artifact"),
+                                     (self.client, client + [server[0]], "opposite-side"),
+                                     (self.client, client + [server[2]], "nested SDK"),
+                                     (self.client, client + ["com/launchdarkly/sdk/server/LDClient.class"], "client artifact"),
+                                     (self.server, server + client, "server artifact"),
+                                     (self.server, server[:2], "server artifact")):
+            with self.subTest(side=entry["side"], names=names), self.assertRaisesRegex(sp.SuiteError, reason):
+                sp.check_split_artifact(entry, jar(names))
 
     def test_mrpack_env_and_hashes_fail_closed(self):
         # Render all fake bytes/hashes locally, no fake real pins written into the repo.

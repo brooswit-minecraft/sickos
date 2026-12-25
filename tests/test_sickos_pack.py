@@ -155,10 +155,8 @@ class ChecksNoticeTest(unittest.TestCase):
 
     def test_a_client_only_mod_on_the_server(self):
         with self.refused("are client-only"):
-            text = (self.root / "pack/roster.toml").read_text(encoding="utf-8")
-            self.assertIn('side = "client"', text)
-            (self.root / "pack/roster.toml").write_text(
-                text.replace('side = "client"', 'side = "both"'), encoding="utf-8")
+            self.edit("pack/roster.toml", 'id = "distant-horizons"\nname = "Distant Horizons"\nside = "client"',
+                      'id = "distant-horizons"\nname = "Distant Horizons"\nside = "both"')
 
     def test_a_download_from_somewhere_else(self):
         with self.refused("own file on cdn.modrinth.com"):

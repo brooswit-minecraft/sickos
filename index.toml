@@ -161,6 +161,16 @@ hash = "a1961be04d94cf6d3e12fa10f5ac875813a7558ce827121ef232b425f8382c84"
 metafile = true
 
 [[files]]
+file = "mods/sickos-observability-client.pw.toml"
+hash = "365eb0fa962b5159c4cde920d15820ce6ae00c03cbae92a1f6ad3363807568f4"
+metafile = true
+
+[[files]]
+file = "mods/sickos-observability-server.pw.toml"
+hash = "212f30abd21260b5ee99500e9efa9d28215e55cc9e96d0b314169cee48d57b8e"
+metafile = true
+
+[[files]]
 file = "mods/xaeros-minimap.pw.toml"
 hash = "f5893f91b8360b20281cd755ab6157d9432379cf0f59e0245bed497c1e95fea8"
 metafile = true

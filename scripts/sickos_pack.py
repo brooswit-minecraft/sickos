@@ -20,6 +20,7 @@ import argparse
 import concurrent.futures
 import hashlib
 import http.cookiejar
+import io
 import json
 import re
 import shutil
@@ -137,7 +138,11 @@ def validate(roster):
                 require(re.fullmatch(r"v\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?", entry["tag"]), f"{label}: bad tag")
                 require(re.fullmatch(r"[0-9a-f]{40}", entry["commit"]), f"{label}: commit must be a full SHA")
                 require(re.fullmatch(r"[0-9a-f]{64}", entry["sha256"]), f"{label}: bad sha256")
-                require(entry["prerelease"] is ("-" in entry["tag"]),
+                # The explicitly experimental split v0.1.0 has a plain tag but GitHub
+                # labels its release a prerelease. Keep the original convention elsewhere;
+                # check_github_record verifies the actual flag and immutable tag on download.
+                experimental_split = entry["id"] == SPLIT_ID and entry["tag"] == "v0.1.0"
+                require(entry["prerelease"] is (experimental_split or "-" in entry["tag"]),
                         f"{label}: prerelease must say whether {entry['tag']} is one")
             elif kind == "curseforge":
                 require(re.fullmatch(r"[0-9a-f]{128}", entry["sha512"]), f"{label}: bad sha512")
@@ -338,6 +343,31 @@ def jar_ids(checker, jar):
     return own, sorted({mod["id"] for nested in every[1:] for mod in nested["mods"]})
 
 
+def check_split_artifact(entry, data):
+    """Fail closed on opposite-side code and SDK packaging, independently of filenames.
+
+    A hash/structure check cannot prove absence of every possible embedded credential;
+    release source and artifact security review remain required before pinning.
+    """
+    if entry["id"] != SPLIT_ID:
+        return
+    prefix = "io/github/brooswitminecraft/observability/"
+    with zipfile.ZipFile(io.BytesIO(data)) as jar:
+        names = set(jar.namelist())
+    client_code = any(n.startswith(prefix + "client/") and n.endswith(".class") for n in names)
+    server_code = all(prefix + n + ".class" in names for n in ("DedicatedServerObservability", "TelemetryRuntime"))
+    any_server_code = any(prefix + n + ".class" in names for n in ("DedicatedServerObservability", "TelemetryRuntime", "ObservabilityConfig"))
+    sdk = any(re.search(r"(?:^|/)launchdarkly-java-server-sdk-\d[^/]*\.jar$", n.lower()) for n in names)
+    sdk_classes = any("launchdarkly/" in n.lower() and n.endswith(".class") for n in names)
+    nested = any(n.endswith(".jar") for n in names)
+    if entry["side"] == "client":
+        require(client_code and not any_server_code and not sdk and not sdk_classes and not nested,
+                f"{artifact_key(entry)}: client artifact contains opposite-side code or nested SDK, or lacks client implementation")
+    else:
+        require(server_code and sdk and not client_code,
+                f"{artifact_key(entry)}: server artifact lacks server implementation/SDK or contains client code")
+
+
 def check_dependencies(roster, side, jars, checker):
     versions = dict(roster["pack"]["versions"])
     rows, notes = checker.analyze([jars[artifact_key(entry)] for entry in entries(roster, side)], versions)
@@ -365,6 +395,7 @@ def verify(roster, download_dir=None):
     checker = suite_tool.dependency_checker()
     jars, problems = {}, []
     for entry in every:
+        check_split_artifact(entry, files[artifact_key(entry)])
         jars[artifact_key(entry)] = checker.load_jar(entry["filename"], files[artifact_key(entry)])
         own, bundled = jar_ids(checker, jars[artifact_key(entry)])
         print(f"OK    {artifact_key(entry)} {version_of(entry)}: official file, {pinned_hash(entry)[0]} "
