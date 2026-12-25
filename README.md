@@ -510,7 +510,8 @@ Telemetry is OFF by default. No credentials or telemetry endpoint are supplied b
 Do not use `packwiz add`, `remove` or `update` here: the checks refuse a mod that is not on
 the roster. The pins have no `[update]` table, so the automatic updaters below can't move
 them. CI also installs the pack with packwiz and Prism Launcher and starts a fresh
-FreeTerraForged world on a throwaway server (`.github/workflows/sickos-pack.yml`).
+FreeTerraForged world on a throwaway server (`.github/workflows/sickos-pack.yml`). A second
+throwaway server opens a world made by the last stable release, to show that worlds carry over.
 
 ```sh
 make check     # fails if the committed index.toml is stale

@@ -2,8 +2,9 @@ name: Sickos Pack
 
 # Checks the root pack: the roster, every pin against its official source, and
 # real installs with packwiz and Prism Launcher, then a fresh world on a
-# throwaway server inside the job. Read-only: it has no secrets, creates no
-# release, uploads no jars and can't reach a hosted server.
+# throwaway server inside the job, and a world made by the last stable release
+# opened with this pack. Read-only: it has no secrets, creates no release,
+# uploads no jars and can't reach a hosted server.
 
 on:
   pull_request:
@@ -15,11 +16,13 @@ on:
       - pack/**
       - scripts/sickos_pack.py
       - scripts/prove_sickos_world.py
+      - scripts/prove_sickos_upgrade.py
       - scripts/prove_sickos_install.py
       - scripts/prove_active_suite_install.py
       - scripts/active_suite.py
       - scripts/dependency_closure_check.py
       - tests/test_sickos_pack.py
+      - tests/test_sickos_upgrade.py
       - tests/test_side_specific_pins.py
       - scripts/curseforge_pack.py
       - tests/fixtures/preset-writer/**
@@ -73,6 +76,7 @@ jobs:
         run: |
           python3 -m unittest discover -s tests -p 'test_sickos_pack.py'
           python3 -m unittest discover -s tests -p 'test_side_specific_pins.py'
+          python3 -m unittest discover -s tests -p 'test_sickos_upgrade.py'
 
   fresh-world:
     runs-on: ubuntu-latest
@@ -109,6 +113,51 @@ jobs:
         with:
           name: sickos-fresh-world-logs
           path: build/fresh-world/logs
+          if-no-files-found: ignore
+
+  stable-world-upgrade:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    env:
+      # The stable release whose worlds must open with this pack. Raise it when
+      # a newer stable release has worlds of its own. The commit is written
+      # down too, so a moved tag fails instead of testing something else.
+      STABLE_TAG: v0.74.2
+      STABLE_SHA: 2dc3fb99a427c18a3aafbfa9fbc453cf9d57b0d7
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Fetch the pinned official packwiz installer
+        run: *packwiz-installer
+      - name: Make a world with the stable release's own pack and script
+        run: |
+          test "$(git rev-parse "refs/tags/$STABLE_TAG^{commit}")" = "$STABLE_SHA" ||
+            { echo "::error::$STABLE_TAG is not $STABLE_SHA"; exit 1; }
+          git worktree add --detach build/stable "$STABLE_SHA"
+          python3 build/stable/scripts/prove_sickos_world.py --work build/stable-world \
+            --bootstrap build/tools/bootstrap.jar --installer build/tools/installer.jar
+      - name: Open that world with this pack
+        run: |
+          python3 scripts/prove_sickos_upgrade.py --stable build/stable-world/server \
+            --work build/upgraded-world \
+            --bootstrap build/tools/bootstrap.jar --installer build/tools/installer.jar
+      - name: Keep the server logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: sickos-stable-world-upgrade-logs
+          path: |
+            build/stable-world/logs
+            build/upgraded-world/logs
           if-no-files-found: ignore
 
   client-install:
