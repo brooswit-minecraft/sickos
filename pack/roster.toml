@@ -4,8 +4,9 @@
 # server-manifest.json. The pack version and the Minecraft and NeoForge
 # versions live in the root pack.toml.
 #
-# [[github]], [[modrinth]] and [[curseforge]] entries are the 28 mods John picked.
-# Nothing else may be added there: scripts/sickos_pack.py holds the same 28 ids.
+# [[github]], [[modrinth]] and [[curseforge]] entries are the 28 original mods John picked, plus the one optional
+# observability mod represented by two disjoint side artifacts. scripts/sickos_pack.py
+# keeps the original allowlist and permits only that exact optional pair.
 # [[library]] entries exist only because a listed mod declares them as required.
 #
 # `mods` are the mod ids a jar must contain and `bundled` the ids of the jars
@@ -155,6 +156,33 @@ prerelease = true
 filename = "dynamiccontracts-0.1.0-beta.1.jar"
 sha256 = "ae0d9ae542b101700d3dcce41b5d1383d690312e04aeb7c0b34cac1ea0cdb2b5"
 mods = ["dynamiccontracts"]
+bundled = []
+
+# Optional experimental diagnostics; telemetry remains OFF until explicitly configured.
+[[github]]
+id = "sickos-observability"
+name = "Sickos Observability"
+side = "client"
+repository = "brooswit-minecraft/sickos-observability"
+tag = "v0.1.0"
+commit = "2f90d024f36d2293623d706973a92833aa92d97f"
+prerelease = true
+filename = "sickos-observability-client-0.1.0.jar"
+sha256 = "ec9f249284e648920c6959deba28fd213e2e0ab48a57084b68f3df1d476b1661"
+mods = ["sickosobservability"]
+bundled = []
+
+[[github]]
+id = "sickos-observability"
+name = "Sickos Observability"
+side = "server"
+repository = "brooswit-minecraft/sickos-observability"
+tag = "v0.1.0"
+commit = "2f90d024f36d2293623d706973a92833aa92d97f"
+prerelease = true
+filename = "sickos-observability-server-0.1.0.jar"
+sha256 = "e7e8042cc958edaafcb0e06e389920d32b17675575487b8d716aa119d179bf9b"
+mods = ["sickosobservability"]
 bundled = []
 
 # Newest release our own Flowing Fluids mods are tested with; 2.x is not.

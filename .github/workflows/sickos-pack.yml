@@ -20,6 +20,8 @@ on:
       - scripts/active_suite.py
       - scripts/dependency_closure_check.py
       - tests/test_sickos_pack.py
+      - tests/test_side_specific_pins.py
+      - scripts/curseforge_pack.py
       - tests/fixtures/preset-writer/**
       - .github/workflows/sickos-pack.yml
       - .packwizignore
@@ -68,7 +70,9 @@ jobs:
           path: build/Sickos-*.mrpack
           if-no-files-found: error
       - name: Nothing excluded, and the checks notice mistakes
-        run: python3 -m unittest discover -s tests -p 'test_sickos_pack.py'
+        run: |
+          python3 -m unittest discover -s tests -p 'test_sickos_pack.py'
+          python3 -m unittest discover -s tests -p 'test_side_specific_pins.py'
 
   fresh-world:
     runs-on: ubuntu-latest

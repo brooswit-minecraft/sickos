@@ -20,6 +20,7 @@ import argparse
 import concurrent.futures
 import hashlib
 import http.cookiejar
+import io
 import json
 import re
 import shutil
@@ -53,6 +54,10 @@ ALLOWED = frozenset("""
     passable-foliage distant-horizons xaeros-minimap xaeros-world-map
     default-options
 """.split())
+# Optional first-party split release. This does not add a pin: only the reviewed
+# pair of published, independently hashed artifacts can be listed.
+SPLIT_ID = "sickos-observability"
+SPLIT_REPOSITORY = "brooswit-minecraft/sickos-observability"
 CLIENT_ONLY = frozenset({"distant-horizons", "xaeros-minimap", "xaeros-world-map", "default-options"})
 
 # The pack's own settings. Anything else in these folders is a leftover.
@@ -87,6 +92,15 @@ def entries(roster, side=None):
     return [entry for entry in found if side is None or entry["side"] in ("both", side)]
 
 
+def artifact_key(entry):
+    """Unambiguous physical pin key; each side manifest still uses the logical mod id."""
+    return f"{entry['id']}-{entry['side']}" if entry['id'] == SPLIT_ID else entry["id"]
+
+
+def entry_sides(entry):
+    return set(SIDES) if entry["side"] == "both" else {entry["side"]}
+
+
 def is_curseforge(entry):
     return "file" in entry
 
@@ -113,17 +127,22 @@ def validate(roster):
             require(re.fullmatch(r"[A-Za-z0-9 ']+", entry["name"]), f"{label}: bad name")
             require(re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9 ._+-]*\.jar", entry["filename"]),
                     f"{label}: filename must be a plain .jar name")
-            require(entry["side"] in ("both", "client"), f"{label}: side must be both or client")
+            require(entry["side"] in ("both", *SIDES), f"{label}: side must be both, client or server")
             require(entry["mods"] == sorted(set(entry["mods"])), f"{label}: mods must be sorted, without repeats")
             require(entry["bundled"] == sorted(set(entry["bundled"])),
                     f"{label}: bundled must be sorted, without repeats")
             if kind == "github":
-                require(re.fullmatch(re.escape(suite_tool.ORGANIZATION) + r"/[a-z0-9-]+", entry["repository"]),
-                        f"{label}: repository must be in {suite_tool.ORGANIZATION}")
+                require((entry["id"] == SPLIT_ID and entry["repository"] == SPLIT_REPOSITORY) or
+                        (entry["id"] != SPLIT_ID and entry["repository"] != SPLIT_REPOSITORY and re.fullmatch(re.escape(suite_tool.ORGANIZATION) + r"/[a-z0-9-]+", entry["repository"])),
+                        f"{label}: repository is not permitted for this mod")
                 require(re.fullmatch(r"v\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?", entry["tag"]), f"{label}: bad tag")
                 require(re.fullmatch(r"[0-9a-f]{40}", entry["commit"]), f"{label}: commit must be a full SHA")
                 require(re.fullmatch(r"[0-9a-f]{64}", entry["sha256"]), f"{label}: bad sha256")
-                require(entry["prerelease"] is ("-" in entry["tag"]),
+                # The explicitly experimental split v0.1.0 has a plain tag but GitHub
+                # labels its release a prerelease. Keep the original convention elsewhere;
+                # check_github_record verifies the actual flag and immutable tag on download.
+                experimental_split = entry["id"] == SPLIT_ID and entry["tag"] == "v0.1.0"
+                require(entry["prerelease"] is (experimental_split or "-" in entry["tag"]),
                         f"{label}: prerelease must say whether {entry['tag']} is one")
             elif kind == "curseforge":
                 require(re.fullmatch(r"[0-9a-f]{128}", entry["sha512"]), f"{label}: bad sha512")
@@ -138,20 +157,43 @@ def validate(roster):
 
     listed = {entry["id"] for kind in ("github", "modrinth", "curseforge")
               for entry in roster.get(kind, [])}
-    require(listed == ALLOWED, f"roster.toml: differs from John's list: {sorted(listed ^ ALLOWED)}")
-    for field in ("id", "filename"):
-        values = [entry[field].lower() for entry in entries(roster)]
+    require(listed in (ALLOWED, ALLOWED | {SPLIT_ID}),
+            f"roster.toml: differs from John's list: {sorted(listed ^ ALLOWED)}")
+    every = entries(roster)
+    split = [entry for entry in every if entry["id"] == SPLIT_ID]
+    if split:
+        require(len(split) == 2 and {entry["side"] for entry in split} == set(SIDES) and
+                all(entry in roster.get("github", []) and entry["repository"] == SPLIT_REPOSITORY for entry in split),
+                f"{SPLIT_ID}: requires exactly one client and one server GitHub artifact")
+        require(all(split[0][key] == split[1][key] for key in ("repository", "tag", "commit", "prerelease", "name", "mods"))
+                and len(split[0]["mods"]) == 1,
+                f"{SPLIT_ID}: artifacts must share the same project, release and single mod id")
+        require(split[0]["sha256"] != split[1]["sha256"], f"{SPLIT_ID}: artifacts must have distinct bytes")
+        mod_id = split[0]["mods"][0]
+        require(all(mod_id not in entry["bundled"] for entry in every),
+                f"{SPLIT_ID}: the split mod id must not be bundled inside another artifact")
+    for field, values in (("artifact id", [artifact_key(e).lower() for e in every]),
+                          ("filename", [e["filename"].lower() for e in every])):
         repeated = sorted({value for value in values if values.count(value) > 1})
         require(not repeated, f"roster.toml: repeated {field} {repeated}")
+    for side in SIDES:
+        group = entries(roster, side)
+        for field, values in (("id", [e["id"] for e in group]), ("mod id", [m for e in group for m in e["mods"]])):
+            repeated = sorted({value for value in values if values.count(value) > 1})
+            require(not repeated, f"roster.toml: repeated {field} on {side}: {repeated}")
     require({entry["id"] for entry in roster["modrinth"] if entry["side"] == "client"} == CLIENT_ONLY
-            and all(entry["side"] == "both" for entry in roster["github"] + roster["curseforge"]),
-            f"roster.toml: exactly {sorted(CLIENT_ONLY)} are client-only")
-    sides = {entry["id"]: entry["side"] for entry in entries(roster)}
+            and all(entry["side"] == "both" for entry in roster["github"] + roster["curseforge"] if entry["id"] != SPLIT_ID)
+            and all(entry["side"] in ("client", "both") for entry in roster["modrinth"]),
+            f"roster.toml: exactly {sorted(CLIENT_ONLY)} are client-only, apart from the optional split release")
+    sides = {entry["id"]: set() for entry in every}
+    for entry in every:
+        sides[entry["id"]].update(entry_sides(entry))
     for entry in roster.get("library", []):
         needed = entry["needed-by"]
         require(needed and set(needed) <= set(sides) - {entry["id"]},
                 f"library {entry['id']!r}: needed-by must name mods in this pack")
-        want = "both" if any(sides[name] == "both" for name in needed) else "client"
+        want_sides = set().union(*(sides[name] for name in needed))
+        want = "both" if want_sides == set(SIDES) else next(iter(want_sides))
         require(entry["side"] == want, f"library {entry['id']!r}: side must be {want}, like the mods that need it")
 
 
@@ -201,7 +243,7 @@ def render_manifest(roster, side, root):
 
 
 def expected_files(roster, root):
-    files = {f"mods/{entry['id']}.pw.toml": render_pin(entry) for entry in entries(roster)}
+    files = {f"mods/{artifact_key(entry)}.pw.toml": render_pin(entry) for entry in entries(roster)}
     files |= {f"pack/{side}-manifest.json": render_manifest(roster, side, root) for side in SIDES}
     return files
 
@@ -301,9 +343,34 @@ def jar_ids(checker, jar):
     return own, sorted({mod["id"] for nested in every[1:] for mod in nested["mods"]})
 
 
+def check_split_artifact(entry, data):
+    """Fail closed on opposite-side code and SDK packaging, independently of filenames.
+
+    A hash/structure check cannot prove absence of every possible embedded credential;
+    release source and artifact security review remain required before pinning.
+    """
+    if entry["id"] != SPLIT_ID:
+        return
+    prefix = "io/github/brooswitminecraft/observability/"
+    with zipfile.ZipFile(io.BytesIO(data)) as jar:
+        names = set(jar.namelist())
+    client_code = any(n.startswith(prefix + "client/") and n.endswith(".class") for n in names)
+    server_code = all(prefix + n + ".class" in names for n in ("DedicatedServerObservability", "TelemetryRuntime"))
+    any_server_code = any(prefix + n + ".class" in names for n in ("DedicatedServerObservability", "TelemetryRuntime", "ObservabilityConfig"))
+    sdk = any(re.search(r"(?:^|/)launchdarkly-java-server-sdk-\d[^/]*\.jar$", n.lower()) for n in names)
+    sdk_classes = any("launchdarkly/" in n.lower() and n.endswith(".class") for n in names)
+    nested = any(n.endswith(".jar") for n in names)
+    if entry["side"] == "client":
+        require(client_code and not any_server_code and not sdk and not sdk_classes and not nested,
+                f"{artifact_key(entry)}: client artifact contains opposite-side code or nested SDK, or lacks client implementation")
+    else:
+        require(server_code and sdk and not client_code,
+                f"{artifact_key(entry)}: server artifact lacks server implementation/SDK or contains client code")
+
+
 def check_dependencies(roster, side, jars, checker):
     versions = dict(roster["pack"]["versions"])
-    rows, notes = checker.analyze([jars[entry["id"]] for entry in entries(roster, side)], versions)
+    rows, notes = checker.analyze([jars[artifact_key(entry)] for entry in entries(roster, side)], versions)
     other = "CLIENT" if side == "server" else "SERVER"
     problems = [f"{row['owner']} needs {row['dep']} {row['range']}: {row['status']}, {row['detail']}"
                 for row in rows if row["status"] not in ("satisfied", "platform")
@@ -316,36 +383,38 @@ def verify(roster, download_dir=None):
     minecraft, neoforge = (roster["pack"]["versions"][name] for name in ("minecraft", "neoforge"))
     every = entries(roster)
     with concurrent.futures.ThreadPoolExecutor(8) as pool:
-        files = dict(zip([entry["id"] for entry in every],
+        files = dict(zip([artifact_key(entry) for entry in every],
                          pool.map(lambda entry: fetch_entry(entry, minecraft), every)))
     if download_dir:
         # For the later steps of the same job. Never commit or upload this folder.
         for entry in every:
             folder = download_dir / entry["side"]
             folder.mkdir(parents=True, exist_ok=True)
-            (folder / entry["filename"]).write_bytes(files[entry["id"]])
+            (folder / entry["filename"]).write_bytes(files[artifact_key(entry)])
 
     checker = suite_tool.dependency_checker()
     jars, problems = {}, []
     for entry in every:
-        jars[entry["id"]] = checker.load_jar(entry["filename"], files[entry["id"]])
-        own, bundled = jar_ids(checker, jars[entry["id"]])
-        print(f"OK    {entry['id']} {version_of(entry)}: official file, {pinned_hash(entry)[0]} "
+        check_split_artifact(entry, files[artifact_key(entry)])
+        jars[artifact_key(entry)] = checker.load_jar(entry["filename"], files[artifact_key(entry)])
+        own, bundled = jar_ids(checker, jars[artifact_key(entry)])
+        print(f"OK    {artifact_key(entry)} {version_of(entry)}: official file, {pinned_hash(entry)[0]} "
               f"{pinned_hash(entry)[1][:16]}..., mods = {json.dumps(own)}, bundled = {json.dumps(bundled)}")
         if own != entry["mods"] or bundled != entry["bundled"]:
-            problems.append(f"{entry['id']}: jar holds {own} and bundles {bundled}, "
+            problems.append(f"{artifact_key(entry)}: jar holds {own} and bundles {bundled}, "
                             f"the roster says {entry['mods']} and {entry['bundled']}")
 
     suite_tool.fetch(f"{suite_tool.NEOFORGE_MAVEN}/{neoforge}/neoforge-{neoforge}-installer.jar", method="HEAD")
+    rows_by_side = {}
     for side in SIDES:
-        rows = check_dependencies(roster, side, jars, checker)
+        rows = rows_by_side[side] = check_dependencies(roster, side, jars, checker)
         print(f"OK    {side}: {len(entries(roster, side))} mods on NeoForge {neoforge}, "
               f"{len(rows)} required dependencies satisfied")
-    rows = check_dependencies(roster, "client", jars, checker)
     for entry in roster.get("library", []):
         provided = set(entry["mods"]) | set(entry["bundled"])
-        # A row's owner is a mod id; name the pack's own entry instead.
-        users = {other["id"] for other in every if other["id"] != entry["id"]
+        # Attribute required dependencies on the side where the actual jar was installed.
+        users = {other["id"] for side, rows in rows_by_side.items() for other in entries(roster, side)
+                 if other["id"] != entry["id"]
                  and set(other["mods"]) & {row["owner"] for row in rows if row["dep"] in provided}}
         if users != set(entry["needed-by"]):
             problems.append(f"library {entry['id']}: really needed by {sorted(users)}, "
@@ -377,7 +446,7 @@ def check_mrpack(roster, mrpack, jars, root=ROOT):
         suite_tool.check_file(entry, data)
         expected[f"mods/{entry['filename']}"] = (
             [file_url(entry)], hashlib.sha512(data).hexdigest(),
-            {"client": "required", "server": "required" if entry["side"] == "both" else "unsupported"})
+            {side: "required" if side in entry_sides(entry) else "unsupported" for side in SIDES})
     actual = {item["path"]: ([urllib.parse.quote(urllib.parse.unquote(url), safe=":/")
                               for url in item["downloads"]], item["hashes"]["sha512"], item.get("env"))
               for item in index["files"]}

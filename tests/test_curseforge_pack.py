@@ -21,7 +21,7 @@ class CommittedListingTest(unittest.TestCase):
     def test_every_file_in_the_pack_is_accounted_for(self):
         roster = sickos_pack.load_roster()
         found, missing = curseforge_pack.load_listing(roster)
-        self.assertEqual(set(found) | set(missing), {entry["id"] for entry in sickos_pack.entries(roster)})
+        self.assertEqual(set(found) | set(missing), {sickos_pack.artifact_key(entry) for entry in sickos_pack.entries(roster)})
         self.assertFalse(set(found) & set(missing))
 
 
@@ -47,9 +47,14 @@ class ExportTest(unittest.TestCase):
     def complete_the_listing(self):
         """Pretend CurseForge has every file, with invented numbers for the missing ones."""
         text = (self.root / "pack/curseforge.toml").read_text(encoding="utf-8")
-        for number, entry in enumerate(sickos_pack.entries(sickos_pack.load_roster(self.root)), 1):
-            text = re.sub(rf'\[\[missing\]\]\nid = "{entry["id"]}"\nreason = ".*"',
-                          f'[[file]]\nid = "{entry["id"]}"\nproject = {number}\nfile = {number}\n'
+        roster = sickos_pack.load_roster(self.root)
+        found, _ = curseforge_pack.load_listing(roster, self.root)
+        split_project = next((v["project"] for k, v in found.items() if k.startswith(sickos_pack.SPLIT_ID + "-")), 999998)
+        for number, entry in enumerate(sickos_pack.entries(roster), 1):
+            key = sickos_pack.artifact_key(entry)
+            project = split_project if entry["id"] == sickos_pack.SPLIT_ID else number
+            text = re.sub(rf'\[\[missing\]\]\nid = "{key}"\nreason = ".*"',
+                          f'[[file]]\nid = "{key}"\nproject = {project}\nfile = {number}\n'
                           f'filename = "{entry["filename"]}"', text)
         self.assertNotIn("\n[[missing]]", text)
         (self.root / "pack/curseforge.toml").write_text(text, encoding="utf-8")
@@ -63,7 +68,8 @@ class ExportTest(unittest.TestCase):
         roster, found, missing = self.load()
         with mock.patch.object(curseforge_pack, "verify") as verify:
             curseforge_pack.export(roster, found, missing, self.zip, self.root)
-        verify.assert_called_once_with(roster, found)
+        client_keys = {sickos_pack.artifact_key(entry) for entry in sickos_pack.entries(roster, "client")}
+        verify.assert_called_once_with(roster, {k: v for k, v in found.items() if k in client_keys})
         with zipfile.ZipFile(self.zip) as archive:
             self.assertEqual(sorted(archive.namelist()), sorted([
                 "manifest.json", "modlist.html", *[f"overrides/{name}" for name in sickos_pack.CONFIG_FILES]]))
@@ -77,9 +83,9 @@ class ExportTest(unittest.TestCase):
                           "modLoaders": [{"id": f"neoforge-{versions['neoforge']}", "primary": True}]},
             "manifestType": "minecraftModpack", "manifestVersion": 1, "name": "Sickos",
             "version": roster["pack"]["version"], "author": "brooswit", "overrides": "overrides"})
-        self.assertEqual(len(files), 31)
+        self.assertEqual(len(files), 31 + any(e["id"] == sickos_pack.SPLIT_ID for e in sickos_pack.entries(roster, "client")))
         self.assertEqual({(item["projectID"], item["fileID"]) for item in files},
-                         {(item["project"], item["file"]) for item in found.values()})
+                         {(item["project"], item["file"]) for key, item in found.items() if key in client_keys})
         self.assertTrue(all(item["required"] is True for item in files))
 
     def test_a_missing_file_stops_the_export_and_is_named(self):

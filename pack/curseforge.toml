@@ -172,3 +172,11 @@ reason = "no public CurseForge project found"
 [[missing]]
 id = "dynamic-contracts"
 reason = "GitHub beta is public; exact public CurseForge file pending"
+
+[[missing]]
+id = "sickos-observability-client"
+reason = "The exact experimental client file has no verified public CurseForge listing"
+
+[[missing]]
+id = "sickos-observability-server"
+reason = "The exact experimental server file has no verified public CurseForge listing"

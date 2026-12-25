@@ -46,7 +46,7 @@ def load_listing(roster, root=sickos_pack.ROOT):
             require(set(item) == fields, f"curseforge.toml: {kind} entry {item.get('id', '?')!r} "
                     f"must have exactly {sorted(fields)}")
             ids.append(item["id"])
-    pack = {entry["id"]: entry for entry in sickos_pack.entries(roster)}
+    pack = {sickos_pack.artifact_key(entry): entry for entry in sickos_pack.entries(roster)}
     require(len(ids) == len(set(ids)), "curseforge.toml: a mod is listed twice")
     require(set(ids) == set(pack), f"curseforge.toml and roster.toml differ: {sorted(set(ids) ^ set(pack))}")
 
@@ -61,9 +61,19 @@ def load_listing(roster, root=sickos_pack.ROOT):
             found[item["id"]] = item
         else:
             missing[item["id"]] = f"CurseForge's file was looked up for {item['filename']}, not this one"
-    for field in ("project", "file"):
-        numbers = [item[field] for item in found.values()]
-        require(len(numbers) == len(set(numbers)), f"curseforge.toml: two mods share a {field}")
+    numbers = [item["file"] for item in found.values()]
+    require(len(numbers) == len(set(numbers)), "curseforge.toml: two mods share a file")
+    projects = {}
+    for key, item in found.items():
+        for other in projects.setdefault(item["project"], []):
+            left, right = pack[key], pack[other]
+            require(left["id"] == right["id"] == sickos_pack.SPLIT_ID and
+                    not (sickos_pack.entry_sides(left) & sickos_pack.entry_sides(right)),
+                    "curseforge.toml: two mods share a project on the same side or are unrelated")
+        projects[item["project"]].append(key)
+    split = [item for key, item in found.items() if pack[key]["id"] == sickos_pack.SPLIT_ID]
+    require(len(split) < 2 or split[0]["project"] == split[1]["project"],
+            f"curseforge.toml: {sickos_pack.SPLIT_ID} artifacts must share one project")
     return found, missing
 
 
@@ -71,16 +81,16 @@ def report(roster, found, missing):
     every = sickos_pack.entries(roster)
     print(f"On CurseForge: {len(found)} of {len(every)} files")
     for entry in every:
-        if entry["id"] in found:
-            item = found[entry["id"]]
+        if sickos_pack.artifact_key(entry) in found:
+            item = found[sickos_pack.artifact_key(entry)]
             print(f"  {entry['name']}: {entry['filename']} = project {item['project']}, file {item['file']}")
     print(f"Not on CurseForge: {len(missing)}")
     print(missing_lines(roster, missing))
 
 
-def missing_lines(roster, missing):
-    return "\n".join(f"  {entry['name']}: {entry['filename']}: {missing[entry['id']]}"
-                     for entry in sickos_pack.entries(roster) if entry["id"] in missing)
+def missing_lines(roster, missing, side=None):
+    return "\n".join(f"  {entry['name']}: {entry['filename']}: {missing[sickos_pack.artifact_key(entry)]}"
+                     for entry in sickos_pack.entries(roster, side) if sickos_pack.artifact_key(entry) in missing)
 
 
 def verify_file(entry, item):
@@ -94,10 +104,10 @@ def verify_file(entry, item):
 
 
 def verify(roster, found):
-    checked = [entry for entry in sickos_pack.entries(roster) if entry["id"] in found]
+    checked = [entry for entry in sickos_pack.entries(roster) if sickos_pack.artifact_key(entry) in found]
     problems = []
     with concurrent.futures.ThreadPoolExecutor(4) as pool:
-        runs = [(entry, pool.submit(verify_file, entry, found[entry["id"]])) for entry in checked]
+        runs = [(entry, pool.submit(verify_file, entry, found[sickos_pack.artifact_key(entry)])) for entry in checked]
     for entry, run in runs:
         try:
             run.result()
@@ -119,19 +129,21 @@ def manifest(roster, found):
         "name": pack["name"],
         "version": pack["version"],
         "author": pack["author"],
-        "files": [{"projectID": found[entry["id"]]["project"], "fileID": found[entry["id"]]["file"],
-                   "required": True} for entry in sickos_pack.entries(roster)],
+        "files": [{"projectID": found[sickos_pack.artifact_key(entry)]["project"], "fileID": found[sickos_pack.artifact_key(entry)]["file"],
+                   "required": True} for entry in sickos_pack.entries(roster, "client")],
         "overrides": "overrides",
     }
 
 
 def export(roster, found, missing, output, root=sickos_pack.ROOT):
     output.unlink(missing_ok=True)  # an older zip must not pass for this one
-    require(not missing, f"no CurseForge pack was written, because {len(missing)} of its files "
-            f"aren't on CurseForge:\n{missing_lines(roster, missing)}")
-    verify(roster, found)
-    links = "".join(f'<li><a href="https://www.curseforge.com/projects/{found[entry["id"]]["project"]}">'
-                    f"{html.escape(entry['name'])}</a></li>\n" for entry in sickos_pack.entries(roster))
+    client_keys = {sickos_pack.artifact_key(entry) for entry in sickos_pack.entries(roster, "client")}
+    client_missing = {key: reason for key, reason in missing.items() if key in client_keys}
+    require(not client_missing, f"no CurseForge pack was written, because {len(client_missing)} of its files "
+            f"aren't on CurseForge:\n{missing_lines(roster, client_missing, 'client')}")
+    verify(roster, {key: item for key, item in found.items() if key in client_keys})
+    links = "".join(f'<li><a href="https://www.curseforge.com/projects/{found[sickos_pack.artifact_key(entry)]["project"]}">'
+                    f"{html.escape(entry['name'])}</a></li>\n" for entry in sickos_pack.entries(roster, "client"))
     contents = {"manifest.json": json.dumps(manifest(roster, found), indent=2).encode() + b"\n",
                 "modlist.html": f"<ul>\n{links}</ul>\n".encode()}
     for name in sickos_pack.CONFIG_FILES:
