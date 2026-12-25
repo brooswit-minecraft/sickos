@@ -180,3 +180,25 @@ reason = "The exact experimental client file has no verified public CurseForge l
 [[missing]]
 id = "sickos-observability-server"
 reason = "The exact experimental server file has no verified public CurseForge listing"
+
+[[missing]]
+id = "unu-civilian-pack"
+reason = "Exact cross-store file identity not yet verified"
+
+[[missing]]
+id = "unu-parts-pack"
+reason = "Exact cross-store file identity not yet verified"
+
+[[missing]]
+id = "trin-civil-pack"
+reason = "Exact cross-store file identity not yet verified"
+
+[[missing]]
+id = "trin-part-pack"
+reason = "Exact cross-store file identity not yet verified"
+
+[[file]]
+id = "belroft-transport-empire"
+project = 1618243
+file = 10531943
+filename = "1.21.1-NeoForge-Belroft-Motors-Mk-20.jar"

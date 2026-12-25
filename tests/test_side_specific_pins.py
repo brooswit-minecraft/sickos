@@ -45,14 +45,14 @@ class SplitTest(unittest.TestCase):
     def test_existing_roster_preserved_and_pair_one_logical_id(self):
         sp.validate(self.base)
         sp.validate(self.roster)
-        self.assertEqual(len(sp.entries(self.base, "client")), 31)
-        self.assertEqual(len(sp.entries(self.base, "server")), 26)
+        self.assertEqual(len(sp.entries(self.base, "client")), 36)
+        self.assertEqual(len(sp.entries(self.base, "server")), 31)
         all_pins = sp.expected_files(self.roster, ROOT)
         before = sp.expected_files(self.base, ROOT)
         for path, text in before.items():
             if path.startswith("mods/"):
                 self.assertEqual(all_pins[path], text)
-        for side, expected_count, other in (("client", 32, "server"), ("server", 27, "client")):
+        for side, expected_count, other in (("client", 37, "server"), ("server", 32, "client")):
             key = f"mods/{sp.SPLIT_ID}-{side}.pw.toml"
             pin = tomllib.loads(all_pins[key])
             self.assertEqual(pin["side"], side)
@@ -216,7 +216,7 @@ class SplitTest(unittest.TestCase):
         found, missing = listing()
         self.assertFalse(missing)
         manifest = cf.manifest(self.roster, found)
-        self.assertEqual(len(manifest["files"]), 32)
+        self.assertEqual(len(manifest["files"]), 37)
         client, server = [found[f"{sp.SPLIT_ID}-{side}"] for side in sp.SIDES]
         self.assertEqual([x["fileID"] for x in manifest["files"] if x["projectID"] == client["project"]], [client["file"]])
         with mock.patch.object(cf, "verify") as verify:
