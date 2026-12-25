@@ -3,7 +3,7 @@ set -euo pipefail
 git clone -q --depth 1 --branch v1.10.0-alpha.1 https://github.com/brooswit-minecraft/dynamic-atmosphere build/da
 cd build/da
 test "$(git rev-parse HEAD)" = 9ee89c0838b7cc20365554bcafa9c32fe7b0b03f
-./gradlew build -x test --no-daemon -q
+./gradlew build -x test --no-daemon -q -Pmod_version=1.10.0-alpha.1  # the test-only mods accept exactly the version they were built with
 mkdir -p extra
 curl -fsSL --retry 3 -o extra/dynamicatmosphere-1.10.0-alpha.1.jar https://github.com/brooswit-minecraft/dynamic-atmosphere/releases/download/v1.10.0-alpha.1/dynamicatmosphere-1.10.0-alpha.1.jar
 curl -fsSL --retry 3 -o extra/companion.jar https://github.com/brooswit-minecraft/layered-blocks-flowing-fluids-immersion/releases/download/v0.3.0/layeredslopesflowingfluids-0.3.0.jar
