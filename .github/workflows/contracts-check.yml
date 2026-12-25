@@ -7,7 +7,7 @@ permissions:
 jobs:
   contracts:
     runs-on: ubuntu-latest
-    timeout-minutes: 50
+    timeout-minutes: 75
     steps:
       - uses: actions/checkout@v4
         with: {fetch-depth: 0, persist-credentials: false}
@@ -26,3 +26,11 @@ jobs:
           SUMS
       - name: Run
         run: bash scripts/contracts.sh
+      - name: Keep the full logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: contracts-logs
+          path: |
+            build/contracts/logs
+            build/contracts/client-*/screenshots
