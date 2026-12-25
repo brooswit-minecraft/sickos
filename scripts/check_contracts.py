@@ -188,7 +188,7 @@ def ground(client, server, x, z, near=1):
     for cx, cz in ((x, z), (x - near, z - near), (x + near, z - near), (x - near, z + near), (x + near, z + near)):
         while not test(server, f"if loaded {cx} 0 {cz}"):
             require(time.monotonic() < end, f"no land at {cx} {cz}"); time.sleep(1)
-    server.run(f"execute positioned {x}.5 0 {z}.5 positioned over motion_blocking_no_leaves run tp {client.name} ~ ~ ~", r"Teleported")
+    server.run(f"execute positioned {x + .5} 0 {z + .5} positioned over motion_blocking_no_leaves run tp {client.name} ~ ~ ~", r"Teleported")
     client.far = True
 
 
@@ -237,13 +237,15 @@ def go_to_targets(client, server, root, job):
     x, z = site_of(job); ground(client, server, x, z, 16)
     n = job["steps"][1]["step"]["count"]
     columns = [(x + ((i % 4) - 2) * 3, z + (i // 4 - 2) * 3) for i in range(n)]
-    over = lambda cx, cz: f"positioned {cx}.5 0 {cz}.5 positioned over motion_blocking_no_leaves"
+    over = lambda cx, cz: f"positioned {cx + .5} 0 {cz + .5} positioned over motion_blocking_no_leaves"
     water = [test(server, f"{over(*c)} if block ~ ~-1 ~ minecraft:water") for c in columns]
     clear = [free(server, over(*c)) for c in columns]
     time.sleep(8); now = active(server, root, client.name)
     say(f"natural site {x} {z}: over water {water}, spawn spots empty {clear}, targets after 8 s: {len(now['spawned'])}, step {now['cursor']}")
     if not now["spawned"]:
         client.picture(f"stuck-{client.name}"); time.sleep(12)
+        kinds = ("#minecraft:replaceable", "minecraft:short_grass", "minecraft:tall_grass", "minecraft:snow", "#minecraft:flowers", "#minecraft:leaves")
+        say(f"in those spots: {[[k.split(':')[1] for k in kinds if test(server, f'{over(*c)} if block ~ ~ ~ {k}')] for c in columns]}")
         now = active(server, root, client.name)
         say(f"after 20 s at the site: {len(now['spawned'])} targets, step {now['cursor']}: the bounty is stuck here")
         for c in columns:
@@ -279,10 +281,10 @@ def survey(server):
         for i in range(36):
             x, z = ox + 12 + 18 * (i % 6), oz + 12 + 18 * (i // 6); blocked = water = False
             for dx in (-6, -3, 0):
-                over = f"positioned {x + dx}.5 0 {z - 6}.5 positioned over motion_blocking_no_leaves"
+                over = f"positioned {x + dx + .5} 0 {z - 6 + .5} positioned over motion_blocking_no_leaves"
                 if free(server, over): continue
                 blocked = True; plants += test(server, f"{over} if block ~ ~ ~ #minecraft:replaceable")
-            water = test(server, f"positioned {x}.5 0 {z - 6}.5 positioned over motion_blocking_no_leaves if block ~ ~-1 ~ minecraft:water")
+            water = test(server, f"positioned {x + .5} 0 {z - 6 + .5} positioned over motion_blocking_no_leaves if block ~ ~-1 ~ minecraft:water")
             area = [area[0] + 1, area[1] + blocked, area[2] + water]
         say(f"survey around {ox} {oz}: of {area[0]} natural sites {area[1]} blocked, {area[2]} on water")
         total += area[0]; stuck += area[1]; wet += area[2]
