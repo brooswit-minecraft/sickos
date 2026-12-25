@@ -1,8 +1,8 @@
 name = "Dynamic Atmosphere"
-filename = "dynamicatmosphere-1.6.1-alpha.1.jar"
+filename = "dynamicatmosphere-1.6.2-alpha.1.jar"
 side = "both"
 
 [download]
-url = "https://github.com/brooswit-minecraft/dynamic-atmosphere/releases/download/v1.6.1-alpha.1/dynamicatmosphere-1.6.1-alpha.1.jar"
+url = "https://github.com/brooswit-minecraft/dynamic-atmosphere/releases/download/v1.6.2-alpha.1/dynamicatmosphere-1.6.2-alpha.1.jar"
 hash-format = "sha256"
-hash = "5bdd5d89a9bd69a6a8c0df0081d2a77434abc1a28bb8f65fae73f523deae796b"
+hash = "68a10b26e7943c6c746a4463a9a27cb9716189f9a7648b9ee58b4754697204db"
