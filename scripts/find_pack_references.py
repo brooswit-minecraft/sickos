@@ -115,13 +115,19 @@ def region_chunks(path, data, outside):
     _, rx, rz, _ = path.name.split(".")
     if len(data) < 8192:
         raise ValueError("the region file ends inside its header")
+    # The game empties a chunk's entry but leaves its time: a header without either was never written whole.
+    if len(data) > 8192 and not any(data[:8192]):
+        raise ValueError("the region file holds data, but its header is empty")
     for slot in range(1024):
         offset = int.from_bytes(data[slot * 4:slot * 4 + 3], "big") * 4096
         if not offset:
             continue
         x, z = int(rx) * 32 + slot % 32, int(rz) * 32 + slot // 32
         try:
-            length, kind = int.from_bytes(data[offset:offset + 4], "big"), data[offset + 4]
+            length, room = int.from_bytes(data[offset:offset + 4], "big"), data[slot * 4 + 3] * 4096
+            if offset < 8192 or not 1 <= length <= room - 4 or offset + 4 + length > len(data):
+                raise ValueError("the header or the chunk's length does not fit the file")
+            kind = data[offset + 4]
             body = data[offset + 5:offset + 4 + length]
             if kind & 128:  # an oversized chunk lives in its own file
                 other = path.with_name(f"c.{x}.{z}.mcc")
@@ -240,7 +246,8 @@ def scan(world, packs=LEAVING):
 
     def look_into(path, name, data):
         if path.suffix == ".mca":
-            read["region files"] += 1
+            # The game itself leaves files of no bytes where it only looked for land. A failed copy can too, so they are counted apart.
+            read["region files" if data else "empty region files"] += 1
             for x, z, tag in region_chunks(path, data, outside) if data else ():
                 if isinstance(tag, Exception):
                     unread.append(f"{name}, chunk {x},{z}: {type(tag).__name__}: {tag}")
