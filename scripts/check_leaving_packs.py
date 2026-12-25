@@ -150,21 +150,26 @@ def main():
         print(f"\n==== {name}", flush=True)
         log = world.boot(root, name, logs, steps); problems(name, log); report(name, root); return log
 
-    go("made-with-five", five, make)
-    settings = [q.relative_to(five).as_posix() for q in (five / "config").rglob("*") if q.is_file() and any(w in q.read_text(errors="replace") for w in finder.LEAVING)]
-    print("SETTINGS that name a leaving pack:", settings, flush=True)
-    two = a.work / "two"; shutil.copytree(five, two, symlinks=True)
-    go("control-five-again", five, again)
-    for i in FILES: (two / "mods" / entries[i]["filename"]).unlink()
-    print("TWO-PACK folder:", len(list((two / "mods").glob("*.jar"))) - 1, "mods and the test helper", flush=True)
-    go("two-packs-first", two, again)
-    loaded = world.loaded_mods(logs, "two-packs-first") - {"sickostestreferences"}
-    gone = {m for i in FILES for m in entries[i]["mods"]}
-    require(loaded == world.expected_mods(roster) - gone, f"mods differ: {sorted(loaded ^ (world.expected_mods(roster) - gone))}")
-    print("OK    exactly the roster without the five files loaded:", len(loaded), "mod ids", flush=True)
-    go("two-packs-again", two, again)
-    for i in FILES: shutil.copy(five / "mods" / entries[i]["filename"], two / "mods")
-    go("five-put-back", two, again)
+    def gate(name, wanted):
+        result = finder.scan(five / "world"); reason = finder.refusal(result)
+        kinds = collections.Counter()
+        for row in result["found"]: kinds[row["kind"]] += row["count"]
+        files = collections.Counter(p.suffix or p.name for p in (five / "world").rglob("*") if p.is_file())
+        print(f"GATE  {name}: {reason or 'ALLOWED'}; kinds {dict(kinds)}; read {result['read']}; installed {len(result['installed'])}; "
+              f"statistics {result['statistics']}; files {dict(files)}", flush=True)
+        for line in result["unread"][:80]: print("      NOT READ", line, flush=True)
+        problems_.extend([] if (reason or "") == wanted else [f"{name}: {reason!r}, not {wanted!r}"])
+        return result
+
+    problems_ = []
+    def only_installed(server):
+        server.run("forceload add 0 0 159 63", r"chunks? in minecraft:overworld|Marked", 120); time.sleep(20)
+        server.run("save-all flush", r"Saved the game", 120)
+    go("only-installed", five, only_installed); clean = gate("only installed", "")
+    require(clean == {**finder.scan(five / "world"), "checked": clean["checked"]}, "two looks at the same world differ")
+    go("made-with-five", five, make); full = gate("with their things in it", "the world still holds something of the trial packs")
+    require({"vehicle", "vehicle part", "item", "placed decoration"} <= {row["kind"] for row in full["found"]}, "a kind is missing")
+    require(not problems_, "; ".join(problems_)); print("gate: everything above held", flush=True)
 
 
 if __name__ == "__main__":
