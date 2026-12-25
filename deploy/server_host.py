@@ -223,6 +223,13 @@ class Systemd:
             result = run("systemctl", "show", "-p", "Result", "--value", self.config.service,
                          capture_output=True).stdout.strip()
             require(result == "success", "prior server stop was not successful; inspect before proceeding")
+            # systemd can label SIGTERM as success. A normal Minecraft stop
+            # must instead make the startup script exit successfully itself.
+            status = run("systemctl", "show", "-p", "ExecMainStatus", "--value", self.config.service,
+                         capture_output=True).stdout.strip()
+            code = run("systemctl", "show", "-p", "ExecMainCode", "--value", self.config.service,
+                       capture_output=True).stdout.strip()
+            require(status == "0" and code == "1", "prior server did not exit normally; inspect before proceeding")
             log = run("journalctl", "--no-pager", "-o", "cat", "--since", f"@{stopping_at}",
                       f"_SYSTEMD_INVOCATION_ID={invocation}", capture_output=True).stdout
             require("All dimensions are saved" in log, "prior server did not report clean world save; inspect before proceeding")

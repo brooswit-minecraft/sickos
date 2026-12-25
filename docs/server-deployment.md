@@ -82,7 +82,18 @@ separate SSH key/account for each environment, a forced command exactly
 exact command and argument; never general sudo. Disable password login for
 these accounts. The runtime accounts have no deployment privileges.
 
-Example systemd unit for staging (production uses its own names and limits):
+Install the separate reviewed `deploy/server_console.py` as
+`/usr/local/libexec/sickos-console`, root-owned mode 0755. It runs only as the
+unprivileged runtime user, not as root. It requires Linux pidfd support and
+Python 3.11+. The private runtime directory and FIFO do not expose a network
+console; the only written command is the normal Minecraft `stop`, and the
+stop helper waits for the service main process to finish before systemd can
+signal its cgroup. Do not use a bare SIGTERM: some mod shutdown hooks can exit
+without Minecraft's clean-save report.
+
+Example systemd unit for staging (production changes the two `sickos-staging`
+user/directory/argument names to `sickos-production`/`production`, and uses its
+own paths and limits):
 
 ```ini
 [Unit]
@@ -94,11 +105,14 @@ Type=simple
 User=sickos-staging
 Group=sickos-staging
 WorkingDirectory=/srv/sickos/staging/current
-ExecStart=/usr/bin/bash run.sh nogui
+RuntimeDirectory=sickos-staging-console
+RuntimeDirectoryMode=0700
+ExecStart=/usr/local/libexec/sickos-console start staging
+ExecStop=/usr/local/libexec/sickos-console stop staging $MAINPID
 StandardOutput=journal
 StandardError=journal
 KillSignal=SIGTERM
-TimeoutStopSec=180
+TimeoutStopSec=300
 Restart=no
 NoNewPrivileges=true
 PrivateTmp=true
@@ -170,7 +184,8 @@ archive symlinks/hardlinks/devices, absolute paths or traversal. It enforces
 size/count limits and SHA-256 for every file before stopping a service.
 
 Under a per-environment lock the receiver saves and stops only the selected
-service, requires the previously active invocation to log a clean dimension save, snapshots the entire shared directory (world and player lists),
+service, requiring a successful normal process exit and the previously active invocation
+to log a clean dimension save, then snapshots the entire shared directory (world and player lists),
 then atomically switches `current`. If candidate startup fails, it stops the
 candidate, preserves rejected shared data in the backup directory, restores
 the original shared snapshot and prior runtime, and waits for the old
@@ -196,8 +211,12 @@ current release untouched. Free space deliberately and use a fresh verified
 deployment rather than forcing a restart.
 A power loss or failed rollback leaves a root-owned `pending.json` and refuses
 any further deployment. An operator must inspect the actual service, root
-state, backup and old/new paths in that marker before resolving it. Never
-delete this marker blindly. The receiver does not provide a reset command.
+state, backup and old/new paths in that marker before resolving it. If the prior service could not shut down cleanly, its old current still
+points at the old runtime; the receiver does not start the candidate or claim
+it has a valid stopped snapshot. Preserve the actual shared world and current
+runtime, inspect the service journal, repair the graceful console service, and
+verify a clean save before any deliberate operator recovery. Never delete this
+marker blindly. The receiver does not provide a reset command.
 
 The service's game directory is the runtime's release folder; world and
 player lists are shared symlinks and remain isolated per environment.
