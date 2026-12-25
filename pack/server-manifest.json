@@ -1,6 +1,6 @@
 {
   "name": "Sickos",
-  "version": "0.75.0-beta.16",
+  "version": "0.75.0-beta.17",
   "side": "server",
   "minecraft": "1.21.1",
   "neoforge": "21.1.268",
@@ -191,24 +191,24 @@
     {
       "id": "layered-blocks",
       "name": "Layered Blocks",
-      "version": "0.12.0",
+      "version": "0.13.0",
       "side": "both",
       "prerelease": false,
-      "file": "mods/layeredslopes-0.12.0.jar",
-      "url": "https://github.com/brooswit-minecraft/layered-blocks/releases/download/v0.12.0/layeredslopes-0.12.0.jar",
-      "sha256": "2512afcf2db869772fc629eceb3f94305ada4fd9e65c385987636d43cda083da",
-      "source": "https://github.com/brooswit-minecraft/layered-blocks/releases/tag/v0.12.0"
+      "file": "mods/layeredslopes-0.13.0.jar",
+      "url": "https://github.com/brooswit-minecraft/layered-blocks/releases/download/v0.13.0/layeredslopes-0.13.0.jar",
+      "sha256": "d1095eb8de3e0a98c24215567e66f6dc22947b4b5ce3f9c6191375882bd40b8a",
+      "source": "https://github.com/brooswit-minecraft/layered-blocks/releases/tag/v0.13.0"
     },
     {
       "id": "layered-blocks-flowing-fluids-immersion",
       "name": "Layered Blocks Flowing Fluids Immersion",
-      "version": "0.2.4",
+      "version": "0.3.0",
       "side": "both",
       "prerelease": false,
-      "file": "mods/layeredslopesflowingfluids-0.2.4.jar",
-      "url": "https://github.com/brooswit-minecraft/layered-blocks-flowing-fluids-immersion/releases/download/v0.2.4/layeredslopesflowingfluids-0.2.4.jar",
-      "sha256": "e9803ba3733479a2cb3732011a5e9b4d6797190dd0ec6a01019a104174754844",
-      "source": "https://github.com/brooswit-minecraft/layered-blocks-flowing-fluids-immersion/releases/tag/v0.2.4"
+      "file": "mods/layeredslopesflowingfluids-0.3.0.jar",
+      "url": "https://github.com/brooswit-minecraft/layered-blocks-flowing-fluids-immersion/releases/download/v0.3.0/layeredslopesflowingfluids-0.3.0.jar",
+      "sha256": "44539ffe94fd88f5447d3aa0896b836ca91653b7a19ff8becd56f3e5066ee934",
+      "source": "https://github.com/brooswit-minecraft/layered-blocks-flowing-fluids-immersion/releases/tag/v0.3.0"
     },
     {
       "id": "mts-official-content-pack",

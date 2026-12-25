@@ -1,8 +1,8 @@
 name = "Layered Blocks Flowing Fluids Immersion"
-filename = "layeredslopesflowingfluids-0.2.4.jar"
+filename = "layeredslopesflowingfluids-0.3.0.jar"
 side = "both"
 
 [download]
-url = "https://github.com/brooswit-minecraft/layered-blocks-flowing-fluids-immersion/releases/download/v0.2.4/layeredslopesflowingfluids-0.2.4.jar"
+url = "https://github.com/brooswit-minecraft/layered-blocks-flowing-fluids-immersion/releases/download/v0.3.0/layeredslopesflowingfluids-0.3.0.jar"
 hash-format = "sha256"
-hash = "e9803ba3733479a2cb3732011a5e9b4d6797190dd0ec6a01019a104174754844"
+hash = "44539ffe94fd88f5447d3aa0896b836ca91653b7a19ff8becd56f3e5066ee934"
