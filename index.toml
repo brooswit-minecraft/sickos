@@ -97,7 +97,7 @@ metafile = true
 
 [[files]]
 file = "mods/layered-block-generation.pw.toml"
-hash = "0dbf320225da672e7e71b419f485d2475c463023a0f944a5c346f959e8d15b21"
+hash = "960ff53bf89b031ce9d34becd3f429227efd3b770b2e0c06899d7bba702bf61b"
 metafile = true
 
 [[files]]
