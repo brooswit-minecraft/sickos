@@ -106,11 +106,16 @@ class Client:
         m = self.server.run(f"clear {self.name} {item} 0", r"Found (\d+) matching item|No items were found")
         return int(m.group(1) or 0)
 
-    def drop(self, item):
-        """Press the item's own hotbar key, then Q."""
+    def hold(self, item):
+        """Press the item's own hotbar key and see that the server agrees; the pack's own first items fill the first slots."""
         slot = int(self.server.run(f'data get entity {self.name} Inventory[{{id:"minecraft:{item}"}}].Slot', r"entity data: (\d+)b").group(1))
         require(slot < 9, f"the {item} is not in the hotbar")
-        self.xdo("key", slot + 1); time.sleep(.7); self.xdo("key", "q"); time.sleep(1); self.xdo("key", 1); time.sleep(.5)
+        self.xdo("key", slot + 1); time.sleep(.7)
+        self.server.run(f"data get entity {self.name} SelectedItem.id", rf'entity data: "minecraft:{item}"')
+
+    def drop(self, item):
+        """Press the item's own hotbar key, then Q."""
+        self.hold(item); self.xdo("key", "q"); time.sleep(1); self.xdo("key", 1); time.sleep(.5)
 
     def pick_up(self, item, want):
         end = time.monotonic() + 45
@@ -257,13 +262,17 @@ def go_to_targets(client, server, root, job):
 
 
 def kill(client, server, root, target):
-    """Real sword hits; the player is only placed next to the target and turned to it."""
+    """Real sword hits; the player is only placed next to the target and turned to it, eyes to eyes."""
+    client.hold("netherite_sword")
     for hit in range(80):
         if not test(server, f"if entity {target}"): return hit
         dx, dz = [(0, 1.7), (1.7, 0), (0, -1.7), (-1.7, 0)][hit % 4]; up = hit // 4 % 2
         free = " ".join(f"if block ~{dx} ~{y} ~{dz} #minecraft:replaceable" for y in (up, up + 1))
-        tell(server, f"execute as {target} at @s {free} run tp {client.name} ~{dx} ~{up} ~{dz} facing entity @s eyes")
+        tell(server, f"execute as {target} at @s anchored eyes {free} run tp {client.name} ~{dx} ~{up} ~{dz} facing entity @s eyes")
         time.sleep(.45); client.xdo("click", 1); time.sleep(.8)
+    client.picture(f"no-kill-{client.name}")
+    for what in (f"{target} Health", f"{target} Pos", f"{client.name} Pos", f"{client.name} Rotation", f"{client.name} SelectedItem.id"):
+        say(f"{what.replace(target, 'target')}: " + server.run(f"data get entity {what}", r"entity data: (.*)|(No entity was found)").group(0))
     require(False, "the target never died")
 
 
