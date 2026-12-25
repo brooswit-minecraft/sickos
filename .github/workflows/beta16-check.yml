@@ -11,7 +11,7 @@ jobs:
   starts:
     runs-on: ubuntu-latest
     timeout-minutes: 45
-    strategy: {fail-fast: false, matrix: {pack: [beta15, beta16], copy: [a, b, c, d, e, f]}}
+    strategy: {fail-fast: false, matrix: {pack: [beta15, beta16], copy: [a, b]}}
     steps: &setup
       - uses: actions/checkout@v4
         with: {fetch-depth: 0, persist-credentials: false}

@@ -4,7 +4,7 @@
 With the EULA not agreed to, the server loads and registers every mod and then
 leaves by itself, so one run covers mod loading only and makes no world.
 """
-import os, shutil, signal, subprocess, sys, time
+import os, shutil, signal, subprocess, sys, threading, time
 from pathlib import Path
 repo, work, minutes = Path(sys.argv[1]).resolve(), Path(sys.argv[2]).resolve(), float(sys.argv[3])
 sys.path.insert(0, str(repo / "scripts"))
@@ -19,28 +19,39 @@ p.check_install(roster, root, "server")
 p.install_neoforge(root, os.environ["NEOFORGE"])
 (root / "eula.txt").write_text("eula=false\n")
 kept = work / "logs"; kept.mkdir()
-good = bad = 0
+shutil.copytree(root, work / "server2")
+counts = {"fine": 0, "failed": 0}
+lock = threading.Lock()
 end = time.monotonic() + minutes * 60
-while time.monotonic() < end and bad < 6:
-    shutil.rmtree(root / "logs", ignore_errors=True); shutil.rmtree(root / "crash-reports", ignore_errors=True)
-    start = time.monotonic()
-    process = subprocess.Popen(["bash", "run.sh", "nogui"], cwd=root, stdin=subprocess.DEVNULL,
-                               stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors="replace", start_new_session=True)
-    try:
-        out = process.communicate(timeout=300)[0]
-    except subprocess.TimeoutExpired:
-        os.killpg(process.pid, signal.SIGKILL); out = "HUNG\n" + process.communicate()[0]
-    n = good + bad + 1
-    if "You need to agree to the EULA" in out and process.returncode == 0:
-        good += 1
-        if good in (1, 2) or good % 25 == 0: print(f"RESULT load {n} fine, {time.monotonic() - start:.0f}s", flush=True)
-        if good == 1: shutil.copy(root / "logs/debug.log", kept / "first-good-debug.log")
-        continue
-    bad += 1
-    print(f"RESULT load {n} FAILED, exit code {process.returncode}, {time.monotonic() - start:.0f}s", flush=True)
-    (kept / f"failed-{n}.log").write_text(out)
-    for path in [*(root / "logs").glob("*.log"), *(root / "crash-reports").glob("*"), *root.glob("hs_err*")]:
-        shutil.copy(path, kept / f"failed-{n}-{path.name}.log")
-    for line in [l for l in out.splitlines() if "MTSERROR" not in l][-700:]: print("LOG", line[:500])
-    sys.stdout.flush()
-print(f"RESULT {work.name}: {good} loads fine, {bad} failed", flush=True)
+
+def loop(root, name):
+    n = 0
+    while time.monotonic() < end and counts["failed"] < 6:
+        n += 1
+        shutil.rmtree(root / "logs", ignore_errors=True); shutil.rmtree(root / "crash-reports", ignore_errors=True)
+        start = time.monotonic()
+        process = subprocess.Popen(["bash", "run.sh", "nogui"], cwd=root, stdin=subprocess.DEVNULL,
+                                   stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors="replace", start_new_session=True)
+        try:
+            out = process.communicate(timeout=300)[0]
+        except subprocess.TimeoutExpired:
+            os.killpg(process.pid, signal.SIGKILL); out = "HUNG\n" + process.communicate()[0]
+        took = f"{time.monotonic() - start:.0f}s"
+        with lock:
+            if "You need to agree to the EULA" in out and process.returncode == 0:
+                counts["fine"] += 1
+                if counts["fine"] % 20 == 1: print(f"RESULT {counts} last took {took}", flush=True)
+                if n == 1: shutil.copy(root / "logs/debug.log", kept / f"good-{name}-debug.log")
+                continue
+            counts["failed"] += 1
+            print(f"RESULT load {name}{n} FAILED, exit code {process.returncode}, {took}", flush=True)
+            (kept / f"failed-{name}{n}.log").write_text(out)
+            for path in [*(root / "logs").glob("*.log"), *(root / "crash-reports").glob("*"), *root.glob("hs_err*")]:
+                shutil.copy(path, kept / f"failed-{name}{n}-{path.name}.log")
+            for line in [l for l in out.splitlines() if "MTSERROR" not in l][-700:]: print("LOG", line[:500])
+            sys.stdout.flush()
+
+threads = [threading.Thread(target=loop, args=(work / d, "b" if d[6:] else "a")) for d in ("server", "server2")]
+for t in threads: t.start()
+for t in threads: t.join()
+print(f"RESULT {work.name}: {counts}", flush=True)
