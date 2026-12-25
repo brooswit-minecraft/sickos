@@ -132,7 +132,17 @@ def tell(server, line):
     server.process.stdin.write(line + "\n"); server.process.stdin.flush()
 
 
-def test(server, condition): return server.run(f"execute {condition}", r"Test (passed|failed)").group(1) == "passed"
+def test(server, condition):
+    """One condition at a time: of several, the server only answers for the last, and says nothing at all if an earlier one fails."""
+    require(len(re.findall(r"(?:^| )(?:if|unless) ", condition)) == 1, f"not exactly one condition: {condition}")
+    answer = server.run(f"execute {condition}", r"Test (passed|failed)|(That position is .*|Unknown or incomplete command.*|Incorrect argument.*|.*<--\[HERE\].*)")
+    require(answer[1], f"the server can't answer '{condition}': {answer[2]}")
+    return answer[1] == "passed"
+
+
+def free(server, over):
+    """Both blocks a target stands in are plain air, as the bounty's own code wants."""
+    return test(server, f"{over} if block ~ ~ ~ minecraft:air") and test(server, f"{over} if block ~ ~1 ~ minecraft:air")
 
 
 def saved(server, root):
@@ -175,8 +185,9 @@ def accept(client, server, root, title):
 def ground(client, server, x, z, near=1):
     server.run(f"forceload add {x - near} {z - near} {x + near} {z + near}", r"Marked|forced|chunk")
     end = time.monotonic() + 300
-    while not test(server, f"if loaded {x} 0 {z}"):
-        require(time.monotonic() < end, f"no land at {x} {z}"); time.sleep(1)
+    for cx, cz in ((x, z), (x - near, z - near), (x + near, z - near), (x - near, z + near), (x + near, z + near)):
+        while not test(server, f"if loaded {cx} 0 {cz}"):
+            require(time.monotonic() < end, f"no land at {cx} {cz}"); time.sleep(1)
     server.run(f"execute positioned {x}.5 0 {z}.5 positioned over motion_blocking_no_leaves run tp {client.name} ~ ~ ~", r"Teleported")
     client.far = True
 
@@ -228,7 +239,7 @@ def go_to_targets(client, server, root, job):
     columns = [(x + ((i % 4) - 2) * 3, z + (i // 4 - 2) * 3) for i in range(n)]
     over = lambda cx, cz: f"positioned {cx}.5 0 {cz}.5 positioned over motion_blocking_no_leaves"
     water = [test(server, f"{over(*c)} if block ~ ~-1 ~ minecraft:water") for c in columns]
-    clear = [test(server, f"{over(*c)} if block ~ ~ ~ minecraft:air if block ~ ~1 ~ minecraft:air") for c in columns]
+    clear = [free(server, over(*c)) for c in columns]
     time.sleep(8); now = active(server, root, client.name)
     say(f"natural site {x} {z}: over water {water}, spawn spots empty {clear}, targets after 8 s: {len(now['spawned'])}, step {now['cursor']}")
     if not now["spawned"]:
@@ -258,24 +269,23 @@ def survey(server):
     """How often would a bounty at a random natural spot find its three spawn spots free?"""
     total = stuck = wet = plants = 0
     for ox, oz in ((0, 0), (1500, 0), (0, 1500), (-1500, -800), (2500, 2500)):
-        if ox or oz:
-            server.run(f"forceload add {ox} {oz} {ox + 111} {oz + 111}", r"Marked|forced", 120)
-            for corner in ((0, 0), (111, 0), (0, 111), (111, 111), (56, 56)):
-                end = time.monotonic() + 240
-                while not test(server, f"if loaded {ox + corner[0]} 0 {oz + corner[1]}"):
-                    require(time.monotonic() < end, "no land"); time.sleep(1)
+        server.run(f"forceload add {ox} {oz} {ox + 111} {oz + 111}", r"Marked|forced", 120)
+        for corner in [(cx, cz) for cx in range(0, 112, 16) for cz in range(0, 112, 16)]:
+            end = time.monotonic() + 240
+            while not test(server, f"if loaded {ox + corner[0]} 0 {oz + corner[1]}"):
+                require(time.monotonic() < end, "no land"); time.sleep(1)
         area = [0, 0, 0]
         for i in range(36):
             x, z = ox + 12 + 18 * (i % 6), oz + 12 + 18 * (i // 6); blocked = water = False
             for dx in (-6, -3, 0):
                 over = f"positioned {x + dx}.5 0 {z - 6}.5 positioned over motion_blocking_no_leaves"
-                if test(server, f"{over} if block ~ ~ ~ minecraft:air if block ~ ~1 ~ minecraft:air"): continue
+                if free(server, over): continue
                 blocked = True; plants += test(server, f"{over} if block ~ ~ ~ #minecraft:replaceable")
             water = test(server, f"positioned {x}.5 0 {z - 6}.5 positioned over motion_blocking_no_leaves if block ~ ~-1 ~ minecraft:water")
             area = [area[0] + 1, area[1] + blocked, area[2] + water]
         say(f"survey around {ox} {oz}: of {area[0]} natural sites {area[1]} blocked, {area[2]} on water")
         total += area[0]; stuck += area[1]; wet += area[2]
-        if ox or oz: server.run(f"forceload remove {ox} {oz} {ox + 111} {oz + 111}", r"Unmarked|no longer")
+        server.run(f"forceload remove {ox} {oz} {ox + 111} {oz + 111}", r"Unmarked|no longer")
     say(f"survey total: {stuck} of {total} natural bounty sites would never bring their targets ({plants} spots hold a replaceable plant or layer), {wet} on water")
 
 
