@@ -97,11 +97,11 @@ id = "dynamic-immersive-vehicles"
 name = "Dynamic Immersive Vehicles"
 side = "both"
 repository = "brooswit-minecraft/dynamic-immersive-vehicles"
-tag = "v0.1.0-experimental.9"
-commit = "c5df85bfa3a0729b54b829cc330e8948ab19b10b"
+tag = "v0.1.0-experimental.10"
+commit = "8e7a92d35b50a6ab6a9b55def0a8332a301e3686"
 prerelease = true
-filename = "dynamic-immersive-vehicles-0.1.0-experimental.9.jar"
-sha256 = "8b8a5e003e05955ed58ee687a2156aa0e9090c93d877436e5152252105c2538c"
+filename = "dynamic-immersive-vehicles-0.1.0-experimental.10.jar"
+sha256 = "c0b14dd322d477734e3e90c23bf9c4c506e4bb0ee40dc6a26143b773012a3f89"
 mods = ["dynamicimmersivevehicles"]
 bundled = []
 
