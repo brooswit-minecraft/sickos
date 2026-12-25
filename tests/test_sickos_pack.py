@@ -40,7 +40,11 @@ class CommittedPackTest(unittest.TestCase):
         self.assertEqual(len(sickos_pack.ALLOWED), 28)
         libraries = {entry["id"] for entry in self.roster["library"]}
         self.assertEqual(libraries, {"architectury-api", "kiwi", "balm"})
-        self.assertEqual(set(self.pins), sickos_pack.ALLOWED | libraries)
+        base = [entry for entry in sickos_pack.entries(self.roster) if entry["id"] != sickos_pack.SPLIT_ID]
+        self.assertEqual({entry["id"] for entry in base}, sickos_pack.ALLOWED | libraries)
+        self.assertEqual(set(self.pins), {sickos_pack.artifact_key(e) for e in sickos_pack.entries(self.roster)})
+        for side, count in (("client", 31), ("server", 26)):
+            self.assertEqual(sum(side in sickos_pack.entry_sides(e) for e in base), count)
 
     def test_no_excluded_mod_is_pinned_or_packed_inside_another(self):
         for entry in sickos_pack.entries(self.roster):
@@ -62,11 +66,15 @@ class CommittedPackTest(unittest.TestCase):
 
     def test_client_only_mods_stay_off_the_server(self):
         client = {name for name, pin in self.pins.items() if pin["side"] == "client"}
-        self.assertEqual(client, sickos_pack.CLIENT_ONLY | {"balm"})
+        extra = {f"{sickos_pack.SPLIT_ID}-client"} if any(e["id"] == sickos_pack.SPLIT_ID for e in sickos_pack.entries(self.roster)) else set()
+        self.assertEqual(client, sickos_pack.CLIENT_ONLY | {"balm"} | extra)
         server = json.loads((ROOT / "pack/server-manifest.json").read_text(encoding="utf-8"))
         everyone = json.loads((ROOT / "pack/client-manifest.json").read_text(encoding="utf-8"))
-        self.assertEqual({mod["id"] for mod in everyone["mods"]}, set(self.pins))
-        self.assertEqual({mod["id"] for mod in server["mods"]}, set(self.pins) - client)
+        for side, actual in (("client", everyone), ("server", server)):
+            expected = sickos_pack.entries(self.roster, side)
+            self.assertEqual(len(actual["mods"]), len(expected))
+            self.assertEqual({(mod["id"], mod["file"]) for mod in actual["mods"]},
+                             {(e["id"], f"mods/{e['filename']}") for e in expected})
 
     def test_the_automatic_updaters_have_nothing_to_move(self):
         self.assertEqual([name for name, pin in self.pins.items() if "update" in pin], [])
@@ -78,7 +86,8 @@ class CommittedPackTest(unittest.TestCase):
         self.assertEqual(versions["minecraft"], "1.21.1")
         self.assertGreaterEqual([int(part) for part in versions["neoforge"].split(".")], [21, 1, 265])
         prereleases = {entry["id"] for entry in self.roster["github"] if entry["prerelease"]}
-        self.assertEqual(prereleases, {"dynamic-atmosphere", "dynamic-immersive-vehicles", "dynamic-contracts"})
+        self.assertEqual(prereleases - {sickos_pack.SPLIT_ID},
+                         {"dynamic-atmosphere", "dynamic-immersive-vehicles", "dynamic-contracts"})
 
     def test_cloud_defaults_only_seed_the_requested_settings(self):
         self.assertEqual((ROOT / "config/defaultoptions/options.txt").read_text(),

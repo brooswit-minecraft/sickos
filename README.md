@@ -49,7 +49,7 @@ Use a new, empty instance, with Java 21.
 ### CurseForge
 
 There is no CurseForge version yet. `make curseforge` exports one, naming every file by its
-CurseForge number and holding no mods, but it refuses while any exact file of the pack isn't
+CurseForge number and holding no mods, but it refuses while any exact client file of the pack isn't
 on CurseForge. `python3 scripts/curseforge_pack.py report` lists which are and which aren't,
 from [pack/curseforge.toml](pack/curseforge.toml).
 
@@ -493,6 +493,18 @@ make pack-check  # fails if anything committed differs from the roster (offline)
 make pack-verify # compares every pin with its official source, the ids and dependencies
                  # inside the jars, and the exported .mrpack
 ```
+
+The optional `sickos-observability` entry is not part of the current roster. If its exact reviewed
+release is later approved, it must be two `[[github]]` entries with the same logical `id`, one
+`side = "client"` and one `side = "server"`, from `brooswit-minecraft/sickos-observability`.
+They must share tag, commit, name and one mod id, but use distinct artifact filenames and SHA-256
+hashes. Packwiz pins and CurseForge listing keys use `sickos-observability-client` and
+`sickos-observability-server`; each per-side manifest retains the same logical id. CurseForge's
+client import names only the client file, and the two files must have distinct file IDs on the same
+project. A missing server-only CurseForge file does not block the client import. The normal
+published-release, exact hash and per-side dependency checks still apply. This schema change does
+not install the mod or certify its contents: review the actual client artifact for absence of the
+server SDK and secrets before adding any pin.
 
 Do not use `packwiz add`, `remove` or `update` here: the checks refuse a mod that is not on
 the roster. The pins have no `[update]` table, so the automatic updaters below can't move
