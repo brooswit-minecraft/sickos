@@ -52,7 +52,7 @@ metafile = true
 
 [[files]]
 file = "mods/dynamic-atmosphere.pw.toml"
-hash = "72834ecb4fe7339ff8fcccc95a52072d60df676e71b41cbe8aafa22469020e3a"
+hash = "5f898cb5f12c900c07a41a8d4d07aea5ff0a528fa516a146d9d2e4984b5ebffb"
 metafile = true
 
 [[files]]
@@ -117,7 +117,7 @@ metafile = true
 
 [[files]]
 file = "mods/layered-blocks.pw.toml"
-hash = "36ed7d690c91981c885b411acd3b00c8465f0fd16848d85050011c165873f8a8"
+hash = "683cc530556bfd8186769fa67e943565cbc16d99cd91ea20c880cd93a43bf7c0"
 metafile = true
 
 [[files]]
