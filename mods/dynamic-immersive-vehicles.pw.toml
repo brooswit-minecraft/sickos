@@ -1,8 +1,8 @@
 name = "Dynamic Immersive Vehicles"
-filename = "dynamic-immersive-vehicles-0.1.0-experimental.9.jar"
+filename = "dynamic-immersive-vehicles-0.1.0-experimental.10.jar"
 side = "both"
 
 [download]
-url = "https://github.com/brooswit-minecraft/dynamic-immersive-vehicles/releases/download/v0.1.0-experimental.9/dynamic-immersive-vehicles-0.1.0-experimental.9.jar"
+url = "https://github.com/brooswit-minecraft/dynamic-immersive-vehicles/releases/download/v0.1.0-experimental.10/dynamic-immersive-vehicles-0.1.0-experimental.10.jar"
 hash-format = "sha256"
-hash = "8b8a5e003e05955ed58ee687a2156aa0e9090c93d877436e5152252105c2538c"
+hash = "c0b14dd322d477734e3e90c23bf9c4c506e4bb0ee40dc6a26143b773012a3f89"

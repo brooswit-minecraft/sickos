@@ -67,7 +67,7 @@ metafile = true
 
 [[files]]
 file = "mods/dynamic-immersive-vehicles.pw.toml"
-hash = "f69b65a10102d274c6a2713df732601a5f112e693b24327dd731d7b116cce6eb"
+hash = "71fe201364b675ee39c29e9c1d75f947a4081f0e0aa6076decd7817297b754fa"
 metafile = true
 
 [[files]]
