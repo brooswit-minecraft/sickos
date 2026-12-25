@@ -84,11 +84,11 @@ id = "dynamic-atmosphere"
 name = "Dynamic Atmosphere"
 side = "both"
 repository = "brooswit-minecraft/dynamic-atmosphere"
-tag = "v1.5.0-alpha.1"
-commit = "d93888ff4543de0eabe4dfd124be5e6f2bf0c045"
+tag = "v1.6.0-alpha.1"
+commit = "e270940e9a681c7ecc124338b0ddb534fee11dbb"
 prerelease = true
-filename = "dynamicatmosphere-1.5.0-alpha.1.jar"
-sha256 = "a606f7f4b7db934a7b2fb214b006c02f189b26f4dc937c093cdf71d57b2917f6"
+filename = "dynamicatmosphere-1.6.0-alpha.1.jar"
+sha256 = "d922c774ca9a63d7d3e51a743efb134e26b19dc38dc0091e3c4445a8a7340b66"
 mods = ["dynamicatmosphere"]
 bundled = []
 
