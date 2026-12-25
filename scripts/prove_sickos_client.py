@@ -83,8 +83,13 @@ def count_problems(name, text, marker):
                 print(f"COUNT   {name} {part} {kind} x{times} {group}")
 
 
+def sections(log):
+    return [int(n) for n in re.findall(r"SICKOS SECTIONS (\d+)", log.read_text(encoding="utf-8", errors="replace"))]
+
+
 def play(server, game, project, neoforge, log):
     """Run the client until it reports and quits by itself."""
+    before = 0
     with log.open("w", encoding="utf-8") as output:
         client = subprocess.Popen(
             ["gradle", "-p", str(project), "runClient", "--no-daemon", f"-PneoVersion={neoforge}",
@@ -98,6 +103,15 @@ def play(server, game, project, neoforge, log):
             server.process.stdin.write(f"tp @a {os.environ["VIEW"]}\n")
             server.process.stdin.flush()
             print(f"      looking from {os.environ["VIEW"]}", flush=True)
+            # First the view of the failed run, long enough to pass it; then the ground, with the same rule and time.
+            end = time.monotonic() + 90
+            while client.poll() is None and time.monotonic() < end: time.sleep(1)
+            if client.poll() is None:
+                (game / "probe-part").write_text("sickos-sky.png"); (game / "probe-part").rename(game / "probe-picture"); time.sleep(12)
+                print(f"RESULT terrain sections drawn from there: {sections(log)}", flush=True)
+                before = len(sections(log))
+                server.run("execute positioned 80 0 80 positioned over motion_blocking run tp @a ~ ~9 ~ -45 24", r"Teleported")
+                print("      now looking over the ground at 80 80", flush=True)
             deadline = time.monotonic() + 420
             said = 0  # TEMPORARY: answers to the driving probe
             while client.poll() is None:
@@ -114,6 +128,7 @@ def play(server, game, project, neoforge, log):
                 os.killpg(client.pid, signal.SIGKILL)
                 client.wait()
     require(client.returncode == 0, f"the client ended with code {client.returncode}")
+    print(f"RESULT terrain sections drawn over the ground: {sections(log)[before:]}", flush=True)
 
 
 def prove(roster, server_root, work, bootstrap, installer):
@@ -130,7 +145,7 @@ def prove(roster, server_root, work, bootstrap, installer):
         boot(server_root, "server-with-client", logs,
              lambda server: play(server, game, project, neoforge, logs / "client-gradle.log"))
     finally:
-        for name in ("logs/latest.log", "logs/debug.log", "screenshots/sickos-client.png", "sickos-client.json",
+        for name in ("logs/latest.log", "logs/debug.log", "screenshots/sickos-client.png", "screenshots/sickos-sky.png", "sickos-client.json",
                      "screenshots/sickos-drive.png", "sickos-drive.json"):
             if (game / name).is_file():
                 shutil.copy(game / name, logs / Path(name).name)

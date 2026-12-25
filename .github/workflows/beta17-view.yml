@@ -1,17 +1,17 @@
-name: Beta.17 pair check (throwaway)
+name: Beta.17 client view (throwaway)
 on:
   push:
-    branches: [claude/beta17-pair-check]
+    branches: [claude/beta17-client-view]
 permissions:
   contents: read
 concurrency:
-  group: beta17-check
+  group: beta17-view
   cancel-in-progress: true
 jobs:
   starts:
     runs-on: ubuntu-latest
-    timeout-minutes: 60
-    strategy: {fail-fast: false, matrix: {copy: [old-world, new-world]}}
+    timeout-minutes: 40
+    strategy: {fail-fast: false, matrix: {copy: [beta16, beta17]}}
     steps: &setup
       - uses: actions/checkout@v4
         with: {fetch-depth: 0, persist-credentials: false}
@@ -31,7 +31,7 @@ jobs:
       - name: Run
         env:
           JOB: ${{ matrix.copy }}
-        run: bash scripts/beta17_${JOB}.sh
+        run: bash scripts/client_view.sh "$JOB"
       - uses: actions/upload-artifact@v4
         if: always()
         with:

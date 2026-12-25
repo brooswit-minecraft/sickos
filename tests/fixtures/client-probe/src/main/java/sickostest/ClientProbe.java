@@ -21,6 +21,7 @@ public final class ClientProbe {
     private static final int TICKS_WITH_TERRAIN = 700;
     private String screen = "";
     private int ticks;
+    private int seen;
     private int openTicks;
     private int closed;
     private boolean reported;
@@ -48,6 +49,19 @@ public final class ClientProbe {
             }
         } else {
             openTicks = 0;
+        }
+        // Only says what is drawn; what counts as drawn below is unchanged.
+        if (game.level != null && game.player != null && ++seen % 100 == 0) {
+            System.out.println("SICKOS SECTIONS " + game.levelRenderer.countRenderedSections());
+            Path ask = game.gameDirectory.toPath().resolve("probe-picture");
+            if (Files.exists(ask)) {
+                try {
+                    Screenshot.grab(game.gameDirectory, Files.readString(ask).trim(), game.getMainRenderTarget(), message -> { });
+                    Files.delete(ask);
+                } catch (IOException error) {
+                    throw new IllegalStateException(error);
+                }
+            }
         }
         if (reported) {
             return;
