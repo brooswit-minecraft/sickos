@@ -45,11 +45,11 @@ id = "layered-block-generation"
 name = "Layered Block Generation"
 side = "both"
 repository = "brooswit-minecraft/layered-block-generation"
-tag = "v0.9.1"
-commit = "063b432294bc6a2fb07e3ff066ee5632abd3979b"
+tag = "v0.10.0"
+commit = "2f48ff065604616007df3fff46ef85e1660d107c"
 prerelease = false
-filename = "smoothslopes-0.9.1.jar"
-sha256 = "82232411d6438f81e753464da6135bb2093f81fa50f8fbf45381682863e846e7"
+filename = "smoothslopes-0.10.0.jar"
+sha256 = "d7cf616d5d130fa3a1d02e2fc05ef356efce82d85f6f2d170b7146215b05ee5e"
 mods = ["smoothslopes"]
 bundled = []
 
