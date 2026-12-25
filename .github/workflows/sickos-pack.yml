@@ -15,6 +15,7 @@ on:
       - config/**
       - pack/**
       - scripts/sickos_pack.py
+      - scripts/find_pack_references.py
       - scripts/prove_sickos_world.py
       - scripts/prove_sickos_upgrade.py
       - scripts/prove_sickos_install.py

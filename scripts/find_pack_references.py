@@ -1,24 +1,35 @@
 #!/usr/bin/env python3
 """List what a Minecraft world still holds from content packs that are to leave.
 
-Read-only: it opens the world's files for reading, writes nothing and prints a
-report. Run it on a copy of a stopped server's world, never on a live one.
+Read-only: it opens the world's files for reading, writes nothing into the world
+and changes, removes or migrates nothing. Run it on a copy of a stopped server's
+world, never on a live one.
 
-Every NBT string in every dimension is looked at: blocks, containers, placed
-vehicles with their parts, dropped items, players and the world's saved data.
+Every file of the world is looked at: blocks, containers, placed vehicles with
+their parts, dropped items, players and saved data in every dimension. A file it
+does not understand counts as not read, and then the world is not called clean.
 Items of Immersive Vehicles packs are named "mts:<pack>.<item>", placed things
 carry the bare pack name.
 
+Two mentions are listed apart, because they are not content: the list of
+installed mods in level.dat, and players' statistics.
+
+`make pack-check` refuses a pack without the five trial files until a clean
+result of this script is committed as pack/world-inventory.json.
+
 Usage: find_pack_references.py WORLD [--pack ID ...] [--json FILE]
-Exit code: 0 nothing found, 3 something found, 2 some file could not be read.
+Exit code: 0 nothing found, 3 something found, 2 something could not be read.
 """
 
 from __future__ import annotations
 
 import argparse
 import collections
+import datetime
 import gzip
+import hashlib
 import json
+import os
 import re
 import struct
 import sys
@@ -31,6 +42,8 @@ LEAVING = ("unucivil", "unucustom", "unudecor", "unuparts", "unupartsexpanded",
            "iv_tcp_v3_utility", "iv_tpp", "iv_tpp_v4_tests", "belroftmotors")
 SIZES = {1: "b", 2: "h", 3: "i", 4: "q", 5: "f", 6: "d"}
 ARRAYS = {7: 1, 11: 4, 12: 8}
+FORMAT = 1
+BROKEN = (OSError, EOFError, ValueError, IndexError, struct.error, zlib.error, RecursionError)
 
 
 def matcher(packs):
@@ -38,8 +51,13 @@ def matcher(packs):
     return re.compile(rf"(?:^|(?<![A-Za-z0-9_.-]))(?:mts:)?({names})(?=$|[.:])")
 
 
+def text_matcher(packs):
+    names = "|".join(re.escape(name) for name in sorted(packs, key=len, reverse=True))
+    return re.compile(rf"(?<![A-Za-z0-9_.-])(?:mts:)?({names})(?![A-Za-z0-9_-])(?:[.][A-Za-z0-9_.-]+)?")
+
+
 def parse(data):
-    """One named root tag; a malformed file raises struct.error, ValueError or IndexError."""
+    """One named root tag and nothing after it; anything else raises one of BROKEN."""
     at = 0
 
     def take(layout):
@@ -82,25 +100,73 @@ def parse(data):
     if take("b") != 10:
         raise ValueError("not a compound")
     text()
-    return value(10)
+    root = value(10)
+    if at != len(data):
+        raise ValueError(f"{len(data) - at} bytes after the end")
+    return root
 
 
-def region_chunks(path):
-    data = path.read_bytes()
+def unzipped(data):
+    return gzip.decompress(data) if data[:2] == b"\x1f\x8b" else data
+
+
+def region_chunks(path, data, outside):
+    """(x, z, NBT or the error) of every chunk; `outside` collects the .mcc files that were used."""
     _, rx, rz, _ = path.name.split(".")
-    for slot in range(min(1024, len(data) // 4)):
+    if len(data) < 8192:
+        raise ValueError("the region file ends inside its header")
+    # The game empties a chunk's entry but leaves its time: a header without either was never written whole.
+    if len(data) > 8192 and not any(data[:8192]):
+        raise ValueError("the region file holds data, but its header is empty")
+    for slot in range(1024):
         offset = int.from_bytes(data[slot * 4:slot * 4 + 3], "big") * 4096
         if not offset:
             continue
         x, z = int(rx) * 32 + slot % 32, int(rz) * 32 + slot // 32
-        length, kind = int.from_bytes(data[offset:offset + 4], "big"), data[offset + 4]
-        body = data[offset + 5:offset + 4 + length]
-        if kind & 128:  # an oversized chunk lives in its own file
-            body = path.with_name(f"c.{x}.{z}.mcc").read_bytes()
-        unpack = {1: gzip.decompress, 2: zlib.decompress, 3: bytes}.get(kind & 127)
-        if unpack is None:
-            raise ValueError(f"chunk {x},{z} uses compression {kind & 127}, which this script can't read")
-        yield x, z, unpack(body)
+        try:
+            length, room = int.from_bytes(data[offset:offset + 4], "big"), data[slot * 4 + 3] * 4096
+            if offset < 8192 or not 1 <= length <= room - 4 or offset + 4 + length > len(data):
+                raise ValueError("the header or the chunk's length does not fit the file")
+            kind = data[offset + 4]
+            body = data[offset + 5:offset + 4 + length]
+            if kind & 128:  # an oversized chunk lives in its own file
+                other = path.with_name(f"c.{x}.{z}.mcc")
+                outside.add(other)
+                body = other.read_bytes()
+            unpack = {1: gzip.decompress, 2: zlib.decompress, 3: bytes}.get(kind & 127)
+            if unpack is None:
+                raise ValueError(f"compression {kind & 127} is unknown to this script")
+            yield x, z, parse(unpack(body))
+        except BROKEN as error:
+            yield x, z, error
+
+
+def sable_entries(path, data):
+    """(slot, NBT or the error) of every entry in one of Sable's files, as Sable 2.0.7 writes them.
+
+    A table of 1,024 spans, then sectors: 128 bytes each in .slvlr files (which moving
+    structures are in which chunk), 4,096 in .slvls files (the structures themselves).
+    """
+    size = 128 if path.suffix == ".slvlr" else 4096
+    if len(data) < 4096:
+        raise ValueError("Sable's file ends inside its header")
+    for slot in range(1024):
+        span = int.from_bytes(data[slot * 4:slot * 4 + 4], "big")
+        if not span:
+            continue
+        try:
+            start, room = (span >> 8) * size, (span & 255) * size
+            length = int.from_bytes(data[start:start + 4], "big")
+            if start < 4096 or not 5 <= length + 4 <= room or start + 4 + length > len(data):
+                raise ValueError("the entry doesn't fit its place in the file")
+            body = data[start + 5:start + 4 + length]
+            if data[start + 4] == 16:  # an oversized entry lives in its own file
+                body = path.with_suffix(".r" if path.suffix == ".slvlr" else ".s").joinpath(f"{slot}.slvl").read_bytes()
+            elif data[start + 4]:
+                raise ValueError(f"entry type {data[start + 4]} is unknown to this script")
+            yield slot, parse(gzip.decompress(body))
+        except BROKEN as error:
+            yield slot, error
 
 
 def strings(node, holder=None, trail=()):
@@ -123,45 +189,136 @@ def strings(node, holder=None, trail=()):
 
 
 def files(world):
-    """(path, kind) of everything in the world folder that holds NBT."""
-    for path in sorted(world.rglob("*")):
-        if path.is_file() and path.suffix == ".mca":
-            yield path, "region"
-        elif path.is_file() and path.suffix in (".dat", ".dat_old", ".nbt"):
-            yield path, "data"
+    """Every file of the world, and what can't be looked into: links and closed folders."""
+    found, closed = [], []
+    for folder, folders, names in os.walk(world, onerror=lambda error: closed.append(
+            f"{error.filename}: {type(error).__name__}: {error.strerror}")):
+        for name in sorted(folders + names):
+            path = Path(folder) / name
+            if path.is_symlink() or not (path.is_dir() or path.is_file()):
+                closed.append(f"{path.relative_to(world).as_posix()}: a link or special file, not followed")
+            elif path.is_file():
+                found.append(path)
+    return sorted(found), closed
+
+
+def state(paths):
+    return [(path, path.stat().st_size, path.stat().st_mtime_ns) for path in paths]
+
+
+def kind_of(text, holder, trail):
+    """What a player would call it: only for the report, the count doesn't depend on it."""
+    last = trail[-1] if trail else ""
+    if last == "packID":
+        if any(step.startswith("part_") for step in trail):
+            return "vehicle part"
+        return "vehicle" if holder.startswith("mts:builder_existing") else "placed decoration"
+    if trail[-2:] == ("palette", "Name"):
+        return "block"
+    if trail[-2:] == ("Entities", "id"):
+        return "entity"
+    return "item" if text.startswith("mts:") else "other"
 
 
 def scan(world, packs=LEAVING):
-    wanted, found, unread, read = matcher(packs), collections.Counter(), [], collections.Counter()
-    places = {}
+    wanted, wanted_in_text = matcher(packs), text_matcher(packs)
+    counts = {"found": collections.Counter(), "installed": collections.Counter(), "statistics": collections.Counter()}
+    places, read, outside, digest = {}, collections.Counter(), set(), hashlib.sha256()
 
     def look(tag, where):
         for text, holder, trail in strings(tag):
             match = wanted.search(text)
-            if match:
-                holder_name, spot = holder or ("saved data", None)
-                key = (where, match.group(1), text[:120], holder_name, ".".join(trail[-3:]))
-                found[key] += 1
-                places.setdefault(key, set()).add(spot)
+            if not match:
+                continue
+            holder_name, spot = holder or ("saved data", None)
+            group = "found"
+            if where in ("level.dat", "level.dat_old") and trail[:2] == ("fml", "LoadingModList"):
+                group = "installed"
+            elif where.startswith("stats/"):
+                group = "statistics"
+            key = (kind_of(text, holder_name, trail), where, match.group(1), text[:120], holder_name, ".".join(trail[-3:]))
+            counts[group][key] += 1
+            places.setdefault(key, set()).add(spot)
 
-    for path, kind in files(world):
+    def look_at_text(text, where):
+        for match in wanted_in_text.finditer(text):
+            counts["found"]["other", where, match.group(1), match.group(0), "text", ""] += 1
+
+    def look_into(path, name, data):
+        if path.suffix == ".mca":
+            # The game itself leaves files of no bytes where it only looked for land. A failed copy can too, so they are counted apart.
+            read["region files" if data else "empty region files"] += 1
+            for x, z, tag in region_chunks(path, data, outside) if data else ():
+                if isinstance(tag, Exception):
+                    unread.append(f"{name}, chunk {x},{z}: {type(tag).__name__}: {tag}")
+                else:
+                    read["chunks"] += 1
+                    look(tag, path.parent.relative_to(world).as_posix())
+        elif path.suffix in (".slvlr", ".slvls"):
+            read["Sable files"] += 1
+            for slot, tag in sable_entries(path, data) if data else ():
+                if isinstance(tag, Exception):
+                    unread.append(f"{name}, entry {slot}: {type(tag).__name__}: {tag}")
+                else:
+                    read["Sable entries"] += 1
+                    look(tag, path.parent.relative_to(world).as_posix())
+        elif path.suffix in (".dat", ".dat_old", ".nbt") or data[:2] == b"\x1f\x8b":
+            look(parse(unzipped(data)), name)
+            read["data files"] += 1
+        elif path.suffix == ".json":
+            look(json.loads(data), name)
+            read["text files"] += 1
+        elif name != "icon.png":
+            if b"\0" in data:
+                raise ValueError("a kind of file this script doesn't know")
+            look_at_text(data.decode("utf-8"), name)
+            read["text files"] += 1
+
+    paths, unread = files(world)
+    before = state(paths)
+    for path in paths:
         name = path.relative_to(world).as_posix()
-        read[kind] += 1
         try:
-            if kind == "region":
-                if path.stat().st_size:
-                    for x, z, body in region_chunks(path):
-                        read["chunks"] += 1
-                        look(parse(body), path.parent.relative_to(world).as_posix())
-            else:
-                data = path.read_bytes()
-                look(parse(gzip.decompress(data) if data[:2] == b"\x1f\x8b" else data), name)
-        except (OSError, EOFError, ValueError, IndexError, struct.error, zlib.error, RecursionError) as error:
+            data = path.read_bytes()
+            digest.update(f"{name}\0{hashlib.sha256(data).hexdigest()}\n".encode())
+            if path.suffix != ".mcc":
+                look_into(path, name, data)
+        except BROKEN as error:
             unread.append(f"{name}: {type(error).__name__}: {error}")
-    rows = [{"where": where, "pack": pack, "text": text, "in": holder, "field": field, "count": count,
-             "places": sorted(spot for spot in places[where, pack, text, holder, field] if spot)[:20]}
-            for (where, pack, text, holder, field), count in sorted(found.items())]
-    return {"read": dict(read), "unread": unread, "found": rows}
+    unread += [f"{path.relative_to(world).as_posix()}: no region file refers to it"
+               for path in paths if path.suffix == ".mcc" and path not in outside]
+    try:
+        same = files(world)[0] == paths and state(paths) == before
+    except OSError:
+        same = False
+    if not same:
+        unread.append("the world changed while it was being read: use a copy of a stopped server's world")
+
+    def rows(group):
+        return [{"kind": kind, "where": where, "pack": pack, "text": text, "in": holder, "field": field, "count": count,
+                 "places": sorted(spot for spot in places.get((kind, where, pack, text, holder, field), ()) if spot)[:20]}
+                for (kind, where, pack, text, holder, field), count in sorted(counts[group].items())]
+    return {"format": FORMAT, "checked": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+            "world": digest.hexdigest(), "packs": sorted(packs), "read": dict(read),
+            "installed": sorted({key[2] for key in counts["installed"]}),
+            "statistics": sum(counts["statistics"].values()), "unread": unread, "found": rows("found")}
+
+
+def refusal(result):
+    """Why this result does not allow the five trial files to leave the pack, or None."""
+    if not isinstance(result, dict) or result.get("format") != FORMAT:
+        return "it is not a result of scripts/find_pack_references.py"
+    if result.get("packs") != sorted(LEAVING):
+        return "it did not look for exactly the five trial files' mods"
+    if result.get("unread") != []:
+        return "part of the world could not be read"
+    if result.get("found") != []:
+        return "the world still holds something of the trial packs"
+    if not re.fullmatch(r"[0-9a-f]{64}", str(result.get("world"))) or not result.get("read", {}).get("chunks"):
+        return "it does not say which world was read, or no chunk was"
+    if result.get("installed") != sorted(LEAVING):
+        return "that world never ran with all five trial files, so it is not the one to look at"
+    return None
 
 
 def main(argv=None):
@@ -175,16 +332,21 @@ def main(argv=None):
     if args.json and args.world.resolve() in args.json.resolve().parents:
         parser.error("the result can't go inside the world")
     result = scan(args.world, args.pack or LEAVING)
-    print(f"read: {result['read']}")
+    print(f"read: {result['read']}, world {result['world'][:16]}")
     for row in result["found"]:
-        print(f"{row['count']:6} {row['pack']:18} {row['text']}  in {row['in']} ({row['where']}; {row['field']}) "
-              f"at {row['places'][:5]}")
+        print(f"{row['count']:6} {row['kind']:17} {row['pack']:18} {row['text']}  in {row['in']} "
+              f"({row['where']}; {row['field']}) at {row['places'][:5]}")
     for line in result["unread"]:
         print(f"NOT READ {line}")
-    print(f"{sum(row['count'] for row in result['found'])} references to "
-          f"{len({row['pack'] for row in result['found']})} packs, {len(result['unread'])} files not read")
+    kinds = collections.Counter()
+    for row in result["found"]:
+        kinds[row["kind"]] += row["count"]
+    print(f"apart: {len(result['installed'])} of the mods listed as installed, "
+          f"{result['statistics']} in players' statistics")
+    print(f"{sum(kinds.values())} references {dict(kinds)} to "
+          f"{len({row['pack'] for row in result['found']})} packs, {len(result['unread'])} things not read")
     if args.json:
-        args.json.write_text(json.dumps(result, indent=1), encoding="utf-8")
+        args.json.write_text(json.dumps(result, indent=1) + "\n", encoding="utf-8")
     return 2 if result["unread"] else 3 if result["found"] else 0
 
 
