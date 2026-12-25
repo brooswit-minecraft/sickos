@@ -35,6 +35,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import active_suite as suite_tool  # noqa: E402
+import find_pack_references  # noqa: E402
 from active_suite import SuiteError, file_url, is_ours, pinned_hash, require  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -55,6 +56,11 @@ ALLOWED = frozenset("""
     default-options
     unu-civilian-pack unu-parts-pack trin-civil-pack trin-part-pack belroft-transport-empire
 """.split())
+# The staging trial's vehicle packs. Once they are gone, a world loses their cars and items for
+# good, so none may leave before a clean look at the staging world is committed.
+TRIAL_PACKS = frozenset("unu-civilian-pack unu-parts-pack trin-civil-pack trin-part-pack "
+                        "belroft-transport-empire".split())
+WORLD_INVENTORY = "pack/world-inventory.json"
 # Optional first-party split release. This does not add a pin: only the reviewed
 # pair of published, independently hashed artifacts can be listed.
 SPLIT_ID = "sickos-observability"
@@ -265,9 +271,26 @@ def generate(root, packwiz):
 
 # --------------------------------------------------------------------- check
 
+def check_world_inventory(roster, root):
+    """Every release and deployment runs this too. It only refuses; it never removes anything."""
+    gone = sorted(TRIAL_PACKS - {entry["id"] for entry in entries(roster)})
+    if not gone:
+        return
+    path = root / WORLD_INVENTORY
+    require(path.is_file(), f"{gone} can't leave the pack yet: {WORLD_INVENTORY} is missing; "
+            "see docs/two-pack-release-plan.md")
+    try:
+        result = json.loads(path.read_text(encoding="utf-8"))
+    except ValueError as error:
+        raise SuiteError(f"{WORLD_INVENTORY}: {error}") from error
+    reason = find_pack_references.refusal(result)
+    require(reason is None, f"{gone} can't leave the pack yet: {WORLD_INVENTORY}: {reason}")
+
+
 def check(root=ROOT):
     """Everything that can be proven from the committed files alone."""
     roster = load_roster(root)
+    check_world_inventory(roster, root)
     expected = expected_files(roster, root)
     problems = [f"{name} is missing or differs from the roster" for name, text in expected.items()
                 if not (root / name).is_file() or (root / name).read_text(encoding="utf-8") != text]
