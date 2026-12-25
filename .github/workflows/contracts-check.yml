@@ -1,18 +1,14 @@
-name: Beta.17 pair check (throwaway)
+name: Contracts in the full pack (throwaway)
 on:
   push:
-    branches: [claude/beta17-pair-check]
+    branches: [claude/contracts-check]
 permissions:
   contents: read
-concurrency:
-  group: beta17-check
-  cancel-in-progress: true
 jobs:
-  starts:
+  contracts:
     runs-on: ubuntu-latest
-    timeout-minutes: 60
-    strategy: {fail-fast: false, matrix: {copy: [old-world, new-world]}}
-    steps: &setup
+    timeout-minutes: 50
+    steps:
       - uses: actions/checkout@v4
         with: {fetch-depth: 0, persist-credentials: false}
       - uses: actions/setup-python@v5
@@ -29,16 +25,4 @@ jobs:
           c9f646908d340d84773948a9a7d98bc1dae250d35e1016dc6e2b8459760b5598  build/tools/installer.jar
           SUMS
       - name: Run
-        env:
-          JOB: ${{ matrix.copy }}
-        run: bash scripts/beta17_${JOB}.sh
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: ${{ github.job }}-${{ matrix.copy }}
-          path: |
-            build/**/logs/*.log
-            build/**/logs/*.png
-            build/extra-logs
-            build/*.json
-          if-no-files-found: ignore
+        run: bash scripts/contracts.sh

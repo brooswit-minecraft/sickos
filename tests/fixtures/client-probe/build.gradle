@@ -13,7 +13,7 @@ neoForge {
         client {
             client()
             gameDirectory = file(findProperty('gameDir'))
-            programArguments.addAll('--quickPlayMultiplayer', findProperty('join') as String)
+            programArguments.addAll('--username', 'Courier', '--width', '1024', '--height', '768', '--quickPlayMultiplayer', findProperty('join') as String)
             jvmArgument '-Xmx4G'
         }
     }

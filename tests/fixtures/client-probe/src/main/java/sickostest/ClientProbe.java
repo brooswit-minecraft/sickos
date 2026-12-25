@@ -4,26 +4,21 @@ import com.google.gson.Gson;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.List;
+import java.util.LinkedHashMap;
 import java.util.Map;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.Screenshot;
 import net.neoforged.api.distmarker.Dist;
-import net.neoforged.fml.ModList;
 import net.neoforged.fml.common.Mod;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.neoforged.neoforge.common.NeoForge;
-import net.neoforged.neoforgespi.language.IModInfo;
 
-/** Reports what a real client sees after it joins the throwaway server, then quits. */
+/** THROWAWAY: tells the test which screen the real client shows, takes pictures and quits on request. It never clicks. */
 @Mod(value = "sickostestclient", dist = Dist.CLIENT)
 public final class ClientProbe {
-    private static final int TICKS_WITH_TERRAIN = 700;
-    private String screen = "";
-    private int ticks;
-    private int openTicks;
-    private int closed;
-    private boolean reported;
+    private static final Path REQUEST = Path.of("probe-request");
+    private Object shown = this;
+    private int drawn;
 
     public ClientProbe() {
         NeoForge.EVENT_BUS.addListener(this::tick);
@@ -31,52 +26,47 @@ public final class ClientProbe {
 
     private void tick(ClientTickEvent.Post event) {
         Minecraft game = Minecraft.getInstance();
-        String now = game.screen == null ? "none" : game.screen.getClass().getName() + " \"" + game.screen.getTitle().getString() + "\"";
-        if (!now.equals(screen)) {
-            screen = now;
-            System.out.println("SICKOS SCREEN " + now);
+        if (game.screen != shown) {
+            shown = game.screen;
+            System.out.println("SICKOS SCREEN " + describe(game));
         }
-        // TEMPORARY: close a mod's own screen after two seconds, as a player would, and time how fast it returns.
-        if (game.screen != null && game.player != null && game.screen.getClass().getName().startsWith("mcinterface")) {
-            if (++openTicks == 1) {
-                System.out.println("SICKOS POPUP opened at player tick " + game.player.tickCount);
-            } else if (openTicks == 40 && closed < 3) {
-                closed++;
-                game.setScreen(null);
-                System.out.println("SICKOS POPUP closed at player tick " + game.player.tickCount);
-                openTicks = 0;
-            }
-        } else {
-            openTicks = 0;
+        if (game.level != null && game.player != null && game.levelRenderer.countRenderedSections() >= 5 && ++drawn == 100) {
+            System.out.println("SICKOS DRAWN " + game.getUser().getName());
         }
-        if (reported) {
-            return;
-        }
-        if (game.level == null || game.player == null || game.levelRenderer.countRenderedSections() < 20) {
-            return;
-        }
-        if (++ticks == TICKS_WITH_TERRAIN) {
-            Screenshot.grab(game.gameDirectory, "sickos-client.png", game.getMainRenderTarget(), message -> { });
-        } else if (ticks == TICKS_WITH_TERRAIN + 40) {
-            report(game);
-            System.out.println("SICKOS REPORT written");
-            reported = true;
-            game.stop();
-        }
-    }
-
-    private static void report(Minecraft game) {
-        List<String> mods = ModList.get().getMods().stream().map(IModInfo::getModId).sorted().toList();
-        Map<String, Object> seen = Map.of(
-                "mods", mods,
-                "dimension", game.level.dimension().location().toString(),
-                "maxY", game.level.getMaxBuildHeight() - 1,
-                "sections", game.levelRenderer.countRenderedSections(),
-                "screen", game.screen == null ? "none" : game.screen.getClass().getName());
+        if (!Files.exists(REQUEST)) return;
         try {
-            Files.writeString(Path.of("sickos-client.json"), new Gson().toJson(seen));
+            String[] words = Files.readString(REQUEST).trim().split(" ");
+            Files.delete(REQUEST);
+            if (words[0].equals("picture")) {
+                Screenshot.grab(game.gameDirectory, words[1], game.getMainRenderTarget(),
+                        message -> System.out.println("SICKOS PICTURE " + words[1]));
+            } else if (words[0].equals("quit")) {
+                System.out.println("SICKOS QUIT");
+                game.stop();
+            }
         } catch (IOException error) {
             throw new IllegalStateException(error);
         }
+    }
+
+    private static String describe(Minecraft game) {
+        Map<String, Object> seen = new LinkedHashMap<>();
+        seen.put("screen", game.screen == null ? "none" : game.screen.getClass().getName());
+        if (game.screen != null) {
+            seen.put("title", game.screen.getTitle().getString());
+            seen.put("width", game.screen.width);
+            seen.put("height", game.screen.height);
+            seen.put("scale", game.getWindow().getGuiScale());
+            if (game.screen.getClass().getSimpleName().equals("ContractsScreen")) {
+                try {
+                    Object menu = game.screen.getClass().getMethod("getMenu").invoke(game.screen);
+                    seen.put("rows", menu.getClass().getMethod("rows").invoke(menu));
+                    seen.put("boards", menu.getClass().getMethod("boards").invoke(menu));
+                } catch (ReflectiveOperationException error) {
+                    throw new IllegalStateException(error);
+                }
+            }
+        }
+        return new Gson().toJson(seen);
     }
 }
