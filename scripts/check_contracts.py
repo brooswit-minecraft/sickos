@@ -156,8 +156,10 @@ def free(server, over):
     return test(server, f"{over} if block ~ ~ ~ minecraft:air") and test(server, f"{over} if block ~ ~1 ~ minecraft:air")
 
 
-def saved(server, root):
-    server.run("save-all flush", r"Saved the game", 180)
+def saved(server, root, flush=True):
+    # A flush waits for all land still being made around a player: in new, far land that froze the server
+    # for 31 s, and clients give up after 30. There, save without it and let the caller look again.
+    server.run("save-all flush" if flush else "save-all", r"Saved the game", 180)
     data = read_nbt(gzip.decompress((root / "world/data/dynamiccontracts_instances.dat").read_bytes()))["data"]
     return {k: [json.loads(v) for v in data[k]] for k in ("Active", "Completed", "Scores")}
 
@@ -170,8 +172,8 @@ def ids(server, name, cache={}):
     return cache[name]
 
 
-def active(server, root, name):
-    rows = [i for i in saved(server, root)["Active"] if i["player"] == ids(server, name)]
+def active(server, root, name, flush=True):
+    rows = [i for i in saved(server, root, flush)["Active"] if i["player"] == ids(server, name)]
     require(len(rows) < 2, "two open jobs for one player")
     return rows[0] if rows else None
 
@@ -215,6 +217,7 @@ def rule(job, score):
 def finished(client, server, root, job, before, paid_later=False):
     line = client.expect(rf"\[CHAT\].*Contract complete: {job['title']}.*score (\d+)", 40)
     if not paid_later: client.expect(r"\[CHAT\].*Reward: (\d+) emeralds"); time.sleep(3)
+    if client.far and not paid_later: client.park()                # out of new land before the full save
     now = saved(server, root); score, = [s for s in now["Scores"] if s["instance"] == job["id"]]
     want, pay = rule(job, score); paid = client.emeralds() - before
     say(f"{client.name} finished {job['title']} at rank {job['acceptedRank']}: score {score['score']} (by the rule {want}), "
@@ -435,8 +438,10 @@ def main():
                 before = one.emeralds(); job = accept(one, server, root, RACE)
                 require(job["acceptedRank"] == 3, "not rank 3 after six jobs")
                 for n, step in enumerate(job["steps"][:4]):
-                    ground(one, server, step["target"]["x"], step["target"]["z"]); time.sleep(3)
-                    now = active(server, root, "Courier")
+                    ground(one, server, step["target"]["x"], step["target"]["z"])
+                    for _ in range(10):
+                        time.sleep(3); now = active(server, root, "Courier", flush=False)
+                        if (now["cursor"] if now else 5) >= n + 1: break
                     require((now["cursor"] if now else 5) >= n + 1, f"race checkpoint {n + 1} did not count")
                 race = finished(one, server, root, job, before)
                 boards(one, RACE, [("Courier", race)], "race-board"); one.park()
