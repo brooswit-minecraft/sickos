@@ -202,7 +202,8 @@ def main():
             server.run("give Courier minecraft:iron_sword", r"Gave")
             server.run("forceload remove all", r"Unmarked|No force loaded|no longer")   # from here the player loads its own land
             by = next(y for y in range(319, -64, -1) if real.block(f"{bx} {y} {bz}", "dynamicvehicles:dispatch_board"))
-            one.learn_mouse(); one.request("start"); one.picture("village")
+            one.learn_mouse(); one.xdo("key", 9)   # an empty hand
+            one.request("start"); one.picture("village")
             say(f"Courier stands in the village in iron armor, with an iron sword and no effects; the board is at {bx} {by} {bz}")
 
             def to_board():
@@ -251,8 +252,8 @@ def main():
 
             # ---- a parcel to somebody who lives here
             job, had = take(LOCAL); to_board(); one.expect(r"\[CHAT\].*Deliver parcel to marked villager")
-            require(one.count("minecraft:paper") == 1, "not exactly one parcel")
-            give(job["steps"][1]["target"]["participant"], "to the villager"); paid(job, had); one.picture("villager")
+            require(one.count("minecraft:paper") == 1, "not exactly one parcel"); one.hold("paper")
+            give(job["steps"][1]["target"]["participant"], "to the villager"); paid(job, had); one.xdo("key", 9); one.picture("villager")
 
             # ---- three marked places and back
             job, had = take(CIRCUIT)
@@ -278,10 +279,10 @@ def main():
                 if pos.group(4): time.sleep(1); continue
                 spot = tuple(float(pos.group(n)) for n in (1, 2, 3)); one.walk(lambda: spot, .8, "to the proof"); time.sleep(1.5)
             require(one.count("minecraft:name_tag") == 1, "no proof in the bag")
-            to_board(); paid(job, had); require(one.count("minecraft:name_tag") == 0, "the proof is still there")
+            one.xdo("key", 9); to_board(); paid(job, had); require(one.count("minecraft:name_tag") == 0, "the proof is still there")
 
             # ---- a parcel to the next village, rank 2
-            job, had = take(NEIGHBOR); to_board(); one.expect(r"\[CHAT\].*Travel to the village location")
+            job, had = take(NEIGHBOR); to_board(); one.expect(r"\[CHAT\].*Travel to the village location"); one.hold("paper")
             t = job["steps"][1]["target"]; one.walk(lambda: (t["x"] + .5, -999, t["z"] + .5), 40, "to the next village", 25)
             one.expect(r"\[CHAT\].*Deliver parcel to a local villager", 15); somebody, end = None, time.monotonic() + 60
             while not somebody and time.monotonic() < end:

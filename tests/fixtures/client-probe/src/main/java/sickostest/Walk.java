@@ -16,7 +16,6 @@ import java.util.Set;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.Direction;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.tags.FluidTags;
 import net.minecraft.world.entity.Entity;
@@ -121,6 +120,14 @@ final class Walk {
         return true;
     }
 
+    /** The height feet in the middle of a block rest at: on a slope that is not the block's highest corner. */
+    private static double under(VoxelShape shape) {
+        double top = Double.NEGATIVE_INFINITY;
+        for (AABB part : shape.toAabbs())
+            if (part.maxX > .5 - HALF && part.minX < .5 + HALF && part.maxZ > .5 - HALF && part.minZ < .5 + HALF) top = Math.max(top, part.maxY);
+        return top;
+    }
+
     /** Where feet would rest when stepping from a height into this column: up to one block up, three down. */
     private Node step(Node from, int x, int z, double tx, double tz) {
         if (!level.getChunkSource().hasChunk(x >> 4, z >> 4)) return null;
@@ -133,11 +140,12 @@ final class Walk {
             VoxelShape shape = state.getCollisionShape(level, p, CollisionContext.of(walker));
             boolean water = shape.isEmpty() && state.getFluidState().is(FluidTags.WATER);
             if (shape.isEmpty() && !water) continue;
-            double top = water ? by + .4 : by + shape.max(Direction.Axis.Y), rise = top - from.y;
+            double top = water ? by + .4 : by + under(shape), rise = top - from.y;
+            if (top == Double.NEGATIVE_INFINITY) continue;                    // nothing of this block is under the feet
             if (rise > 1.2) continue;
             if (rise < -3.2 && !water) return null;
             if (!clear(cx, cz, top, Math.max(top, from.y) + TALL)) { if (water) return null; continue; }
-            if (rise > .6 && !clear(from.x + .5, from.z + .5, from.y + .6, top + TALL)) return null;
+            if (rise > .6 && !clear(from.x + .5, from.z + .5, from.y + TALL - .1, top + TALL)) return null;   // head room to jump
             double far = Math.hypot(x - from.x, z - from.z);
             double cost = from.cost + far * (water ? 3 : 1) + Math.abs(rise) * .5 + (rise < -1.2 ? 3 : 0) + (door ? 3 : 0);
             return new Node(x, z, top, water, door, from, cost, Math.hypot(cx - tx, cz - tz));
@@ -190,7 +198,7 @@ final class Walk {
         Map<String, Object> out = new LinkedHashMap<>();
         out.put("id", id); out.put("end", goal != null ? "goal" : edge != null ? "edge" : "nearest"); out.put("looked", looked);
         out.put("ms", (System.nanoTime() - begun) / 1_000_000); out.put("points", points);
-        List<String> around = new ArrayList<>();
+        List<String> around = new ArrayList<>(List.of("feet at " + walker.getY()));
         int by = (int) Math.floor(walker.getY());
         for (int[] d : new int[][] {{0, 0}, {1, 0}, {0, 1}, {-1, 0}, {0, -1}}) {
             StringBuilder column = new StringBuilder(d[0] + "," + d[1] + (d[0] == 0 && d[1] == 0 ? "" : step(start, sx + d[0], sz + d[1], tx, tz) == null ? " shut" : " open"));
