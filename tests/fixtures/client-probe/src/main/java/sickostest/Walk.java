@@ -39,12 +39,13 @@ final class Walk {
     private long ticks;
     long frames;                                     // the game takes keys and mouse once per drawn frame
     private double lastX, lastZ, walked, longest;
-    private int bodies;
+    private int bodies, setBacks;
+    private final java.util.ArrayDeque<double[]> trail = new java.util.ArrayDeque<>();   // where the player stood in the last ten seconds
 
     void request(Minecraft game, String[] words) throws IOException {
         switch (words[0]) {
             case "watch" -> { watched.clear(); for (int n = 1; n < words.length; n++) watched.add(words[n]); }
-            case "start" -> { walked = longest = 0; bodies = 0; }
+            case "start" -> { walked = longest = 0; bodies = setBacks = 0; trail.clear(); }
             case "way" -> put(WAY, way(game, words[1], Double.parseDouble(words[2]), Double.parseDouble(words[3]), Double.parseDouble(words[4]),
                     Double.parseDouble(words[5])));
             default -> { }
@@ -57,9 +58,12 @@ final class Walk {
         if (player != same) { same = player; bodies++; }
         else {
             double step = Math.hypot(player.getX() - lastX, player.getZ() - lastZ);
-            walked += step; longest = Math.max(longest, step);
+            // A server that stalled refuses the last steps and puts the player back on one it had taken: that lands on the player's own trail.
+            boolean back = step >= 1.2 && trail.stream().anyMatch(p -> Math.hypot(player.getX() - p[0], player.getZ() - p[1]) < .5);
+            if (back) { setBacks++; walked -= step; } else { walked += step; longest = Math.max(longest, step); }
         }
         lastX = player.getX(); lastZ = player.getZ();
+        trail.addLast(new double[] {lastX, lastZ}); if (trail.size() > 200) trail.removeFirst();
         if (++ticks % 2 != 0) return;
         Map<String, Object> seen = new LinkedHashMap<>();
         seen.put("tick", ticks); seen.put("frame", frames);
@@ -69,7 +73,7 @@ final class Walk {
         seen.put("ground", player.onGround()); seen.put("water", player.isInWater());
         seen.put("health", player.getHealth()); seen.put("food", player.getFoodData().getFoodLevel());
         seen.put("open", game.screen == null ? "none" : game.screen.getClass().getSimpleName());
-        seen.put("walked", walked); seen.put("longest", longest); seen.put("bodies", bodies);
+        seen.put("walked", walked); seen.put("longest", longest); seen.put("setBacks", setBacks); seen.put("bodies", bodies);
         if (game.hitResult instanceof EntityHitResult hit) seen.put("on", hit.getEntity().getUUID().toString());
         else if (game.hitResult instanceof BlockHitResult hit && hit.getType() == net.minecraft.world.phys.HitResult.Type.BLOCK) {
             BlockPos p = hit.getBlockPos(); seen.put("on", p.getX() + " " + p.getY() + " " + p.getZ());

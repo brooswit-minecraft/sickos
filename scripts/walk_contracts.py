@@ -4,7 +4,8 @@
 Keys and mouse only: W, S and Space to move, the mouse to look, real clicks to open, hit and hand over.
 The test's own client mod only looks: it says where the player is and which way over the land is open.
 From taking a job to its pay the server gets nothing but questions, and the client's own steps are counted:
-one step longer than running allows, a new body, or a lost life ends the test.
+one step longer than running allows, a new body, or a lost life ends the test. Only being put back by the server, onto the
+player's own trail and with a refusal in the server's log for each, is not counted as a step.
 """
 import argparse, hashlib, json, math, os, re, shutil, sys, time, zipfile
 from pathlib import Path
@@ -173,11 +174,15 @@ class Walker(Client):
 
     def step_out(self, title):
         """The job is taken; from here on only keys and mouse."""
-        self.request("start"); self.server.walking = True; self.begun = time.monotonic(); self.title = title
+        self.request("start"); self.server.walking = True; self.logged = len(self.server.log); self.begun = time.monotonic(); self.title = title
 
     def arrived(self):
         now = self.state(); self.server.walking = False; self.keys()
         require(now["bodies"] == 0, "a new body on the way"); require(now["longest"] < 1.2, f"one step of {now['longest']:.2f} blocks: that is no walking")
+        # The game's own guard: after a stall the server refuses the last steps and puts the player back. Never forward, and each one is in its log.
+        refused = [line.strip()[-90:] for line in self.server.log[self.logged:] if re.search(rf"{self.name} moved (too quickly|wrongly)!", line)]
+        require(now["setBacks"] <= len(refused), f"{now['setBacks']} jumps back, the server refused {len(refused)} steps")
+        if refused: say(f"{self.title}: the server stalled and set the player back {now['setBacks']} times: {refused}")
         say(f"{self.title}: {now['walked']:.0f} blocks on foot in {time.monotonic() - self.begun:.0f}s, longest single step {now['longest']:.2f}, health {now['health']:.0f}, no command moved anybody")
 
 
