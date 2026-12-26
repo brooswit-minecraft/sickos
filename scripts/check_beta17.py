@@ -213,10 +213,11 @@ def layered(world):
 PAID = {"glowstone": ("dynamicatmosphere:glowstone_gas", 64), "slime_block": ("dynamicatmosphere:slime_block_gas", 20)}
 
 
-def paid(world):
-    """Everything glowstone and slime are worth in the whole overworld: blocks, layers and gas, in gas units."""
+def paid(world, land):
+    """Everything glowstone and slime are worth in these chunks: blocks, layers and gas, in gas units."""
     layers, gas = collections.Counter(), collections.Counter()
     for c in chunks(world, -8192, -8192, 8191, 8191):
+        if (c["xPos"], c["zPos"]) not in land: continue
         for name, (material, _) in PAID.items():
             cells = c.get("neoforge:attachments", {}).get("dynamicatmosphere:materials", {}).get(material, {}).get("cells", ())
             gas[name] += sum(cells[3::4])
@@ -237,8 +238,10 @@ def keep(old, new):
     a, waiting, full = layered(old / "world"); b, _, now = layered(new / "world")
     # Since Dynamic Atmosphere 1.11.0 glowstone and slime layers turn into gas and back on purpose. So for these two
     # the world must still hold exactly as much as before, layers and gas together. Everything else must not change.
-    before, after = paid(old / "world"), paid(new / "world")
-    print(f"RESULT glowstone and slime (layers, gas, worth together): {before} before, {after} after", flush=True)
+    # New land brings natural glowstone of its own, so only the chunks the old world had finished count.
+    land = {(c["xPos"], c["zPos"]) for c in chunks(old / "world", -8192, -8192, 8191, 8191) if c.get("Status") == "minecraft:full"}
+    before, after = paid(old / "world", land), paid(new / "world", land)
+    print(f"RESULT glowstone and slime in the {len(land)} finished chunks of the old world (layers, gas, worth together): {before} before, {after} after", flush=True)
     require(all(before[n][0] >= 272 and before[n][2] == after[n][2] for n in PAID), "glowstone or slime does not add up")
     trades = lambda v: re.match(r"dynamicterrain:layered_(glowstone|slime_block)(_side)?\{", v)
     moved = [(p, v, b.get(p)) for p, v in a.items() if trades(v) and b.get(p) != v] + [(p, None, v) for p, v in b.items() if trades(v) and p not in a]
