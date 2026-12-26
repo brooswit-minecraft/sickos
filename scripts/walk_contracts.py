@@ -1,0 +1,311 @@
+#!/usr/bin/env python3
+"""THROWAWAY (never merge): a real client takes contracts at a real village and goes all the way on foot.
+
+Keys and mouse only: W, S and Space to move, the mouse to look, real clicks to open, hit and hand over.
+The test's own client mod only looks: it says where the player is and which way over the land is open.
+From taking a job to its pay the server gets nothing but questions, and the client's own steps are counted:
+one step longer than running allows, a new body, or a lost life ends the test.
+"""
+import argparse, hashlib, json, math, os, re, shutil, sys, time
+from pathlib import Path
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import sickos_pack
+from active_suite import require
+from check_contracts import (BOUNTY, CANDIDATE, CIRCUIT, FIXTURE, LOCAL, OPTIONS, RULES, Client, active, ids, left, rows_of, rule, saved, say, tell, test)
+from prove_sickos_world import CHANGED, boot, check_install, install
+
+NEIGHBOR = "Neighbor delivery"
+RULES[NEIGHBOR] = (6, 100, 20, 0, 0, 2, 25)
+QUESTIONS = r"save-all$|data get |execute (positioned \S+ \S+ \S+ )?if |clear \w+ \S+ 0$|time query "
+
+
+class Quiet:
+    """The server, but while a job is walked it only takes questions."""
+    def __init__(self, server): self.server, self.walking = server, False
+    def __getattr__(self, name):
+        require(name != "process" or not self.walking, "a silent command during the journey")
+        return getattr(self.server, name)
+    def run(self, command, *more):
+        require(not self.walking or re.match(QUESTIONS, command), f"a command during the journey: {command}")
+        return self.server.run(command, *more)
+
+
+class Walker(Client):
+    held, turn = frozenset(), None
+
+    def join(self):
+        self.server.expect(rf"{self.name} joined the game", 900, f"{self.name} to join")
+        ask = lambda: int(self.server.run(f"data get entity {self.name} playerGameType", r"entity data: (\d)").group(1))
+        if ask() != 0:
+            self.server.run(f"gamemode survival {self.name}", r"game mode"); require(ask() == 0, "not in survival")
+        self.expect(rf"SICKOS DRAWN {self.name}", 300)
+        self.window = self.xdo("search", "--onlyvisible", "--name", "Minecraft").split()[-1]
+        self.xdo("windowfocus", "--sync", self.window); time.sleep(2)
+        if self.screen(lambda s: True, "")["screen"] != "none": self.close()
+        time.sleep(6)
+
+    def request(self, words):
+        self.ask(words); end = time.monotonic() + 15
+        while (self.game / "probe-request").exists():
+            require(time.monotonic() < end, "the client does not take requests"); time.sleep(.03)
+
+    def state(self, after=-1):
+        end = time.monotonic() + 20
+        while True:
+            try: seen = json.loads((self.game / "probe-state").read_text())
+            except (FileNotFoundError, ValueError): seen = {"tick": -1}
+            if seen["tick"] > after: return seen
+            require(time.monotonic() < end, "the client stands still"); time.sleep(.03)
+
+    def keys(self, *names):
+        """Hold exactly these keys."""
+        for key in self.held - set(names): self.xdo("keyup", key)
+        for key in set(names) - self.held: self.xdo("keydown", key)
+        self.held = frozenset(names)
+
+    def learn_mouse(self):
+        """How far does the view turn for a real mouse move?"""
+        self.keys(); self.xdo("mousemove_relative", "--", 5, 0); time.sleep(1); was = self.state(); self.xdo("mousemove_relative", "--", 100, 0); time.sleep(1.2)
+        now = self.state(was["tick"] + 6); self.turn = (now["yaw"] - was["yaw"]) / 100
+        say(f"100 dots of mouse turn the view by {self.turn * 100:.1f} degrees")
+        require(.03 < self.turn < 1, "the mouse does not turn the player")
+
+    def look(self, now, point, share=.85):
+        """One mouse move toward a point. Says how far off the view was."""
+        dx, dy, dz = point[0] - now["at"][0], point[1] - now["eye"], point[2] - now["at"][2]
+        yaw = (math.degrees(math.atan2(-dx, dz)) - now["yaw"] + 180) % 360 - 180
+        pitch = -math.degrees(math.atan2(dy, math.hypot(dx, dz))) - now["pitch"]
+        move = [max(-300, min(300, round(a * share / self.turn))) for a in (yaw, pitch)]
+        if any(move): self.xdo("mousemove_relative", "--", *move)
+        return yaw, pitch
+
+    def alive(self, now):
+        require(now["health"] > 0 and now["bodies"] == 0, f"{self.name} died on the way: {now}")
+        require(now["open"] == "none", f"a screen opened on the way: {now['open']}")
+
+    def way(self, x, y, z, near):
+        self.keys(); number = str(time.monotonic_ns()); self.request(f"way {number} {x} {y} {z} {near}")
+        end = time.monotonic() + 30
+        while True:
+            try: way = json.loads((self.game / "probe-way").read_text())
+            except (FileNotFoundError, ValueError): way = {"id": ""}
+            if way["id"] == number: return way
+            require(time.monotonic() < end, "no way planned"); time.sleep(.05)
+
+    def walk(self, where, near, what, minutes=6):
+        """Walk to a place, or after somebody: `where` gives the goal anew for each stretch."""
+        begun, stuck, plans, doors, ends = time.monotonic(), 0, 0, 0, []
+        while True:
+            goal = where(); now = self.state(); self.alive(now)
+            off = math.hypot(goal[0] - now["at"][0], goal[2] - now["at"][2])
+            if off <= near + .3 and (goal[1] < -900 or abs(goal[1] - now["at"][1]) <= 2.8):
+                self.keys(); return stuck
+            state = f"{what}: at {[round(v, 1) for v in now['at']]}, goal {[round(v, 1) for v in goal]}, stuck {stuck}, plans {plans}, last ends {ends[-8:]}"
+            if time.monotonic() - begun > minutes * 60 or stuck > 25 or plans > 150:
+                self.keys(); self.picture(f"lost-{plans}"); require(False, f"the player never got there on foot; {state}")
+            way = self.way(*goal, near); points = way["points"]; plans += 1; ends.append(f"{way['end']}:{len(points)}:{way['ms']}ms")
+            if plans % 10 == 0: say(state)
+            if len(points) < 2: stuck += 1; time.sleep(2); continue
+            # plan again after a stretch: more land is there by then, and people move
+            last = len(points) - 1 if way["end"] == "goal" and len(points) < 30 else min(len(points) - 1, max(12, len(points) * 2 // 3))
+            at, best, moved, tried, opened = 0, 0, time.monotonic(), 0, set()
+            while at < last:
+                now = self.state(now["tick"]); self.alive(now); x, y, z = now["at"]
+                at = min(range(at, min(at + 5, len(points))), key=lambda i: math.hypot(points[i][0] - x, points[i][2] - z))
+                if at > best: best, moved, tried = at, time.monotonic(), 0
+                aim = points[min(at + (1 if math.hypot(points[at][0] - x, points[at][2] - z) > .7 else 2), len(points) - 1)]
+                door = next((p for p in points[at:at + 3] if p[4] and tuple(p[:3]) not in opened), None)
+                if door:
+                    self.keys(); time.sleep(.3); block = f"{math.floor(door[0])} {math.floor(door[1] + .1)} {math.floor(door[2])}"
+                    if self.click_on(lambda _: (door[0], door[1] + .9, door[2]), lambda on: on.split()[::2] == block.split()[::2], 3, 5): doors += 1
+                    opened.add(tuple(door[:3])); time.sleep(.6); moved = time.monotonic(); continue
+                yaw, _ = self.look(now, (aim[0], now["eye"] - .4, aim[2]))
+                keys = {"w"} if abs(yaw) < 40 else set()
+                waiting = time.monotonic() - moved
+                if now["water"] or aim[1] - y > .6 or (waiting > 1.5 and int(waiting * 2) % 2): keys.add("space")
+                if waiting > 4:
+                    stuck += 1; self.keys("s"); time.sleep(.6); break
+                self.keys(*keys)
+
+    def click_on(self, point, wanted, button, seconds):
+        """Look at something until the crosshair is on it, then one real click."""
+        end = time.monotonic() + seconds; now = self.state()
+        while time.monotonic() < end:
+            spot = point(now)
+            if spot:
+                if wanted(now["on"]): self.xdo("click", button); return True
+                self.look(now, spot)
+            now = self.state(now["tick"] + 2)
+        return False
+
+    def step_out(self, title):
+        """The job is taken; from here on only keys and mouse."""
+        self.request("start"); self.server.walking = True; self.begun = time.monotonic(); self.title = title
+
+    def arrived(self):
+        now = self.state(); self.server.walking = False; self.keys()
+        require(now["bodies"] == 0, "a new body on the way"); require(now["longest"] < 1.2, f"one step of {now['longest']:.2f} blocks: that is no walking")
+        say(f"{self.title}: {now['walked']:.0f} blocks on foot in {time.monotonic() - self.begun:.0f}s, longest single step {now['longest']:.2f}, health {now['health']:.0f}, no command moved anybody")
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    for name in ("server", "work", "bootstrap", "installer"): parser.add_argument(f"--{name}", required=True, type=Path)
+    a = parser.parse_args()
+    root, work = a.server.resolve(), a.work.resolve(); logs = work / "logs"; logs.mkdir(parents=True)
+    roster = sickos_pack.load_roster(); neoforge = roster["pack"]["versions"]["neoforge"]
+    install(work / "client-Courier", a.bootstrap.resolve(), a.installer.resolve(), "client")
+    check_install(roster, work / "client-Courier", "client")
+    (work / "client-Courier/options.txt").write_text(OPTIONS + "autoJump:true\nrawMouseInput:false\nmouseSensitivity:0.5\n")
+    require(CANDIDATE, "this test is for the commit under review")
+    for mods in (root / "mods", work / "client-Courier/mods"):
+        pinned, = mods.glob("dynamiccontracts-*.jar"); pinned.unlink(); shutil.copy(CANDIDATE, mods / "dynamiccontracts-candidate.jar")
+    say(f"Dynamic Contracts under review instead of the pinned release: {os.environ['CONTRACTS_COMMIT']}, sha256 "
+        + hashlib.sha256(Path(CANDIDATE).read_bytes()).hexdigest())
+    shutil.copytree(FIXTURE, work / "probe-Courier")
+    settings = root / "server.properties"
+    settings.write_text(re.sub(r"(?m)^difficulty=.*$", "difficulty=easy", settings.read_text()))
+    (root / "user_jvm_args.txt").write_text("-Xmx5G\n")
+
+    def day(real):
+        server = Quiet(real)
+        found = server.run("locate structure #minecraft:village", r"nearest .*?\((\S+)\) is at \[(-?\d+), ~, (-?\d+)\] \((\d+) blocks|(Could not find.*)", 180)
+        require(not found.group(5), "no village near"); vx, vz = int(found.group(2)), int(found.group(3))
+        say(f"the nearest natural village: {found.group(1)}, {found.group(4)} blocks from the start")
+        server.run(f"forceload add {vx - 40} {vz - 40} {vx + 40} {vz + 40}", r"Marked ", 120)
+        end = time.monotonic() + 300
+        for cx in range(vx - 40, vx + 41, 16):
+            for cz in range(vz - 40, vz + 41, 16):
+                while not test(server, f"if loaded {cx} 0 {cz}"): require(time.monotonic() < end, "no land"); time.sleep(1)
+        # open, natural ground for the board, the one block a player would craft and bring; and for the player's first steps
+        over = lambda x, z: f"positioned {x + .5} 0 {z + .5} positioned over motion_blocking_no_leaves"
+        dirt = lambda x, z: any(test(server, f"{over(x, z)} if block ~ ~-1 ~ {b}") for b in ("#minecraft:dirt", "minecraft:dirt_path", "#minecraft:sand"))
+        spots = [(x, z) for r in range(4, 33, 4) for x, z in ((vx + r, vz), (vx, vz + r), (vx - r, vz), (vx, vz - r), (vx + r, vz + r), (vx - r, vz - r))]
+        board = next(((x, z) for x, z in spots if dirt(x, z) and dirt(x + 1, z) and dirt(x, z + 1) and dirt(x + 6, z)), None)
+        require(board, "no open ground in the village"); bx, bz = board
+        server.run(f"execute {over(bx, bz)} run setblock ~ ~ ~ dynamicvehicles:dispatch_board", CHANGED)
+        server.run("time set 1000", r"Set the time"); tell(server, "weather clear")
+        with Walker(server, work, "Courier", neoforge, logs / "client-1-Courier.log", 91) as one:
+            one.join()
+            server.run(f"execute {over(bx + 6, bz)} run tp Courier ~ ~ ~", r"Teleported"); time.sleep(12)
+            for part, item in (("head", "iron_helmet"), ("chest", "iron_chestplate"), ("legs", "iron_leggings"), ("feet", "iron_boots")):
+                server.run(f"item replace entity Courier armor.{part} with minecraft:{item}", r"Replaced")
+            server.run("give Courier minecraft:iron_sword", r"Gave")
+            server.run("forceload remove all", r"Unmarked|No force loaded|no longer")   # from here the player loads its own land
+            by = next(y for y in range(319, -64, -1) if real.block(f"{bx} {y} {bz}", "dynamicvehicles:dispatch_board"))
+            one.learn_mouse(); one.request("start"); one.picture("village")
+            say(f"Courier stands in the village in iron armor, with an iron sword and no effects; the board is at {bx} {by} {bz}")
+
+            def to_board():
+                one.walk(lambda: (bx + .5, by, bz + .5), 2.2, "to the board")
+                require(one.click_on(lambda _: (bx + .5, by + .5, bz + .5), lambda on: on == f"{bx} {by} {bz}", 3, 12), "never looked at the board")
+
+            def take(title):
+                server.run("time set 1000", r"Set the time")             # a new morning, before the job
+                one.request("start"); to_board()
+                seen = one.screen(lambda s: "rows" in s and s["title"] == "Dispatcher Contracts", "no contracts screen")
+                say(f"the board offers: {[(r['title'], round(r['distance']), r['reward']) for r in seen['rows']]}")
+                rows = rows_of(seen); require(title in rows, f"no {title} on the board")
+                require(len(rows) <= (seen["height"] - 56) // 40, "the offer list needs scrolling")
+                x, panel = left(seen); had = one.emeralds()
+                one.press(seen, x + panel / 2, 44 + 40 * rows.index(title) + 19)
+                one.expect(rf"\[CHAT\].*Accepted: {title}"); one.screen(lambda s: s["screen"] == "none", "the offers stayed open"); time.sleep(.5)
+                one.step_out(title); job = active(server, root, "Courier", flush=False)
+                require(job and job["title"] == title, "the job was not saved"); return job, had
+
+            def paid(job, had, seconds=15):
+                line = one.expect(rf"\[CHAT\].*Contract complete: {job['title']}.*score (\d+)", seconds)
+                one.expect(r"\[CHAT\].*Reward: (\d+) emeralds"); one.arrived(); time.sleep(1)
+                now = saved(server, root, flush=False); score, = [s for s in now["Scores"] if s["instance"] == job["id"]]
+                want, pay = rule(job, score); got = one.emeralds() - had
+                say(f"{job['title']} finished on foot at rank {job['acceptedRank']}: score {score['score']} (by the rule {want}), received {got} (by the rule {pay}), "
+                    f"{job['plannedDistance']:.0f} blocks planned, {score['elapsedTicks'] / 20:.0f}s of {(job['deadlineTick'] - job['acceptedTick']) // 20}s")
+                require(score["score"] == want == int(line.group(1)) and got == pay == job["reward"], "wrong score or pay")
+                require(not [i for i in now["Active"] if i["player"] == ids(server, "Courier")], "the finished job is still open")
+
+            def give(somebody, what):
+                """After a villager, as long as it takes to stand before it and hand the parcel over."""
+                one.request(f"watch {somebody}")
+                def where():
+                    seen = one.state()["watched"].get(somebody)
+                    if seen: return seen[0], seen[3], seen[2]
+                    pos = server.run(f"data get entity {somebody} Pos", r"entity data: \[(\S+)d, (\S+)d, (\S+)d\]|(No entity)")
+                    require(not pos.group(4), "the villager is gone"); return tuple(float(pos.group(n)) for n in (1, 2, 3))
+                for _ in range(12):
+                    one.walk(where, 1.9, what)
+                    seen = lambda now: (lambda w: w and (w[0], w[1] + .3, w[2]))(now["watched"].get(somebody))
+                    if one.click_on(seen, lambda on: on == somebody, 3, 4):
+                        for _ in range(8):
+                            time.sleep(.5)
+                            if re.search(r"Contract complete", one.text()[one.read:]): return
+                require(False, "the villager never took the parcel")
+
+            # ---- a parcel to somebody who lives here
+            job, had = take(LOCAL); to_board(); one.expect(r"\[CHAT\].*Deliver parcel to marked villager")
+            require(one.count("minecraft:paper") == 1, "not exactly one parcel")
+            give(job["steps"][1]["target"]["participant"], "to the villager"); paid(job, had); one.picture("villager")
+
+            # ---- three marked places and back
+            job, had = take(CIRCUIT)
+            for n, step in enumerate(job["steps"][:4]):
+                t = step["target"]; one.walk(lambda: (t["x"] + .5, -999, t["z"] + .5), 6, f"checkpoint {n + 1}")
+                if n < 3: one.expect(rf"\[CHAT\].*Local circuit . ({'Checkpoint ' + str(n + 2) if n < 2 else 'Return'})", 10)
+            paid(job, had); one.picture("circuit-done")
+
+            # ---- a marked group, fought where the land put it
+            job, had = take(BOUNTY); one.hold("iron_sword")
+            for _ in range(8):
+                t = job["steps"][1]["target"]; one.walk(lambda: (t["x"] + .5, -999, t["z"] + .5), 10, "to the marked site"); end = time.monotonic() + 20
+                while not job["spawned"] and (job["steps"][1]["target"]["x"], job["steps"][1]["target"]["z"]) == (t["x"], t["z"]) and time.monotonic() < end:
+                    time.sleep(1.5); job = active(server, root, "Courier", flush=False)
+                say(f"site {t['x']} {t['z']}: {len(job['spawned'])} targets came")
+                if job["spawned"]: break
+            require(len(job["spawned"]) == job["steps"][1]["step"]["count"], "the marked group never came"); one.picture("bounty-on-foot")
+            fight(one, server, root, job["spawned"])
+            time.sleep(1); proof = '@e[type=item,nbt={Item:{id:"minecraft:name_tag"}},limit=1]'
+            for _ in range(6):
+                if one.count("minecraft:name_tag"): break
+                pos = server.run(f"data get entity {proof} Pos", r"entity data: \[(\S+)d, (\S+)d, (\S+)d\]|(No entity)")
+                if pos.group(4): time.sleep(1); continue
+                spot = tuple(float(pos.group(n)) for n in (1, 2, 3)); one.walk(lambda: spot, .8, "to the proof"); time.sleep(1.5)
+            require(one.count("minecraft:name_tag") == 1, "no proof in the bag")
+            to_board(); paid(job, had); require(one.count("minecraft:name_tag") == 0, "the proof is still there")
+
+            # ---- a parcel to the next village, rank 2
+            job, had = take(NEIGHBOR); to_board(); one.expect(r"\[CHAT\].*Travel to the village location")
+            t = job["steps"][1]["target"]; one.walk(lambda: (t["x"] + .5, -999, t["z"] + .5), 40, "to the next village", 25)
+            one.expect(r"\[CHAT\].*Deliver parcel to a local villager", 15); somebody, end = None, time.monotonic() + 60
+            while not somebody and time.monotonic() < end:
+                time.sleep(2); somebody = active(server, root, "Courier", flush=False)["steps"][2]["target"].get("participant")
+            one.picture("next-village")
+            require(somebody, "nobody in the next village takes the parcel"); give(somebody, "to the villager there"); paid(job, had); one.picture("delivered")
+            now = saved(server, root, flush=False); require(len(now["Completed"]) == len(now["Scores"]) == 4, "not four jobs, one score each")
+            say("four jobs from the board to the pay, all on foot, one score and one pay each")
+            one.quit()
+
+    boot(root, "contracts-w", logs, day)
+    say("walked contracts: everything above held")
+
+
+def fight(one, server, root, group):
+    """Real sword hits, aimed by the mouse; the player walks up to whoever does not come."""
+    one.request("watch " + " ".join(group)); gone, hits, end, last = {}, 0, time.monotonic() + 240, 0
+    while True:
+        now = one.state(); one.alive(now); near = now["watched"]
+        if not near:
+            alive = [t for t in group if test(server, f"if entity {t}")]
+            if not alive: break
+            require(time.monotonic() < end, f"targets out of sight: {len(alive)}"); time.sleep(.5); continue
+        if time.monotonic() > end: one.picture("no-kill"); require(False, f"the fight never ended: {now}")
+        chosen, spot = min(near.items(), key=lambda e: math.dist(e[1][:3], now["at"])); off = math.dist(spot[:3], (now["at"][0], now["eye"], now["at"][2]))
+        if off > 7: one.walk(lambda: (lambda w: (w[0], w[3], w[2]))(one.state()["watched"].get(chosen, spot)), 4, "to a target", 2); continue
+        one.look(now, (spot[0], spot[1] + .3, spot[2])); one.keys(*(["w"] if off > 2.9 else []))
+        if now["on"] in group and time.monotonic() - last > .7: one.xdo("click", 1); hits += 1; last = time.monotonic()
+        one.state(now["tick"] + 2)
+    one.keys(); time.sleep(1); job = active(server, root, "Courier", flush=False)
+    say(f"the fight: {hits} sword strokes, {len(job['defeated'])} of {len(group)} counted, health {one.state()['health']:.0f}")
+    require(len(job["defeated"]) == len(group) and job["cursor"] == 3, "kills not counted")
+
+
+if __name__ == "__main__":
+    main()

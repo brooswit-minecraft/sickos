@@ -19,6 +19,7 @@ public final class ClientProbe {
     private static final Path REQUEST = Path.of("probe-request");
     private Object shown = this;
     private int drawn;
+    private final Walk walk = new Walk();
 
     public ClientProbe() {
         NeoForge.EVENT_BUS.addListener(this::tick);
@@ -33,6 +34,7 @@ public final class ClientProbe {
         if (game.level != null && game.player != null && game.levelRenderer.countRenderedSections() >= 5 && ++drawn == 100) {
             System.out.println("SICKOS DRAWN " + game.getUser().getName());
         }
+        walk.tick(game);
         if (!Files.exists(REQUEST)) return;
         try {
             String[] words = Files.readString(REQUEST).trim().split(" ");
@@ -43,7 +45,7 @@ public final class ClientProbe {
             } else if (words[0].equals("quit")) {
                 System.out.println("SICKOS QUIT");
                 game.stop();
-            }
+            } else walk.request(game, words);
         } catch (IOException error) {
             throw new IllegalStateException(error);
         }

@@ -35,6 +35,8 @@ jobs:
           jar=$(ls "$PWD"/build/libs/dynamiccontracts-*.jar); test "$(echo "$jar" | wc -l)" = 1
           echo "CONTRACTS_JAR=$jar" >> "$GITHUB_ENV"
           echo "CONTRACTS_COMMIT=$(git rev-parse HEAD)" >> "$GITHUB_ENV"
+      - name: Compile the test's own client mod first
+        run: gradle -p tests/fixtures/client-probe compileJava --no-daemon -q -PneoVersion=21.1.268 -PgameDir=/tmp/none -Pjoin=127.0.0.1:1 -Pplayer=None
       - name: Run
         run: bash scripts/contracts.sh
       - name: Keep the full logs
