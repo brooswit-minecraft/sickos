@@ -87,10 +87,12 @@ class Walker(Client):
 
     def rest(self):
         """Let go of the keys and wait until the player stands still."""
-        self.keys(); was = self.state(); end = time.monotonic() + 10; self.drift = []
+        self.keys(); was = now = self.state(); begun = time.monotonic(); self.drift = []
         while True:
-            now = self.state(was["tick"] + 6); self.alive(now); self.drift.append([round(v, 1) for v in now["at"]])
-            if time.monotonic() > end: return now                    # a stream may carry it on
+            now = self.state(max(was["tick"] + 6, now["tick"])); self.alive(now)
+            self.drift.append([*(round(v, 2) for v in now["at"]), now["frame"], round(time.monotonic() - begun, 1)])
+            # a stream may carry it on; but a client that draws nothing hasn't read the keys yet either
+            if time.monotonic() > begun + 10 and now["frame"] >= was["frame"] + 3 or time.monotonic() > begun + 60: return now
             if now["frame"] >= was["frame"] + 3 and math.dist(now["at"], was["at"]) < .02: return now
             if now["frame"] >= was["frame"] + 3: was = now
 
@@ -443,7 +445,9 @@ def main():
             require(after[y] == "board" and after[y + 1] == after[y + 2] == "air", "no room for the dispatcher")
             require(before.get(y, "air").split("[")[0] in ("air", "plant", "flower", "snow"), "the board replaced a real block")
             say(f"the board replaced {before.get(y, 'air')} and stands on {after[y - 1]}, unchanged; the release looked at {land[region(t['x'], t['z'])]} and {'would have founded' if old(land[region(t['x'], t['z'])]) else 'would have been stuck'}")
-            settled["owned"] = one.emeralds()
+            # The arrival counts from 16 blocks off, here down in a river. Nobody leaves the game under water: up to the new post first.
+            one.walk(lambda: (t["x"] + .5, y, t["z"] + .5), 2.5, "up to the new post", 5); now = one.state(); require(not now["water"], f"still in the water: {now['at']}")
+            one.picture("at-post"); settled["owned"] = one.emeralds()
             now = saved(server, root, flush=False); require(len(now["Completed"]) == len(now["Scores"]) == 4, "not four jobs, one score each")
             say("four jobs from the board to the pay, all on foot, one score and one pay each")
             one.quit()
@@ -454,7 +458,8 @@ def main():
         """After a restart the player comes back to the same one post, and nothing is open or paid twice."""
         x, y, z = settled["x"], settled["y"], settled["z"]
         with Walker(plain, work, "Courier", neoforge, logs / "client-2-Courier.log", 91) as one:
-            one.join(); time.sleep(20)
+            one.join(); time.sleep(20); now = one.state(); one.alive(now)
+            say(f"after a restart: the player stands at {[round(v, 1) for v in now['at']]}, health {now['health']:.0f}")
             now = saved(plain, root, flush=False); require(len(now["Completed"]) == len(now["Scores"]) == 4 and not now["Active"], "the restart changed the jobs")
             require(one.emeralds() == settled["owned"] and one.count("minecraft:oak_log") == 0, "the restart changed what the player owns")
             say(f"after a restart: four jobs, four scores, none open, {settled['owned']} emeralds as before, no logs"); require(standing(plain, plain, x, z) == y, "the post moved")
