@@ -24,6 +24,17 @@ jobs:
           a8fbb24dc604278e97f4688e82d3d91a318b98efc08d5dbfcbcbcab6443d116c  build/tools/bootstrap.jar
           c9f646908d340d84773948a9a7d98bc1dae250d35e1016dc6e2b8459760b5598  build/tools/installer.jar
           SUMS
+      - name: Get the Dynamic Contracts commit under review
+        uses: actions/checkout@v4
+        with: {repository: brooswit-minecraft/dynamic-contracts, ref: 58489c2812cc0d5c1e0f45f9d8181a0a3da5ade4, path: build/candidate, persist-credentials: false}
+      - name: Build it
+        working-directory: build/candidate
+        run: |
+          ./gradlew jar --no-daemon
+          ls -l build/libs
+          jar=$(ls "$PWD"/build/libs/dynamiccontracts-*.jar); test "$(echo "$jar" | wc -l)" = 1
+          echo "CONTRACTS_JAR=$jar" >> "$GITHUB_ENV"
+          echo "CONTRACTS_COMMIT=$(git rev-parse HEAD)" >> "$GITHUB_ENV"
       - name: Run
         run: bash scripts/contracts.sh
       - name: Keep the full logs

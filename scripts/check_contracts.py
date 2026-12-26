@@ -4,7 +4,7 @@
 Real mouse clicks and keys open the board, pick offers, hit the targets, hand things over.
 Commands move the players, give them a sword and keep them alive. They never touch a contract.
 """
-import argparse, gzip, json, math, os, re, shutil, signal, subprocess, sys, time
+import argparse, gzip, hashlib, json, math, os, re, shutil, signal, subprocess, sys, time
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import sickos_pack
@@ -12,6 +12,8 @@ from active_suite import SuiteError, require
 from prove_sickos_world import CHANGED, PORT, boot, check_install, install, read_nbt
 
 FIXTURE = sickos_pack.ROOT / "tests/fixtures/client-probe"
+# the jar of an unreleased Dynamic Contracts, built from the commit under review; it takes the pinned one's place
+CANDIDATE = os.environ.get("CONTRACTS_JAR")
 OPTIONS = ("onboardAccessibility:false\nrenderDistance:4\nsimulationDistance:5\nmaxFps:15\nguiScale:2\n"
            "pauseOnLostFocus:false\ntutorialStep:none\njoinedFirstServer:true\nskipMultiplayerWarning:true\n")
 BOARD, HOUSE = "44 300 50", "60 298 50"                       # board; villager in a pit
@@ -248,6 +250,7 @@ def site_of(job):
 
 def go_to_targets(client, server, root, job):
     """Stand on the natural ground of the site. If no target shows up, say what is in the way and clear only that."""
+    if CANDIDATE: return targets_come(client, server, root, job)
     x, z = site_of(job); ground(client, server, x, z, 16)
     n = job["steps"][1]["step"]["count"]
     columns = [(x + ((i % 4) - 2) * 3, z + (i // 4 - 2) * 3) for i in range(n)]
@@ -268,6 +271,52 @@ def go_to_targets(client, server, root, job):
         say(f"after emptying those {n} spots: {len(now['spawned'])} targets")
     require(len(now["spawned"]) == n and now["cursor"] == 2, "the marked group never came")
     return now
+
+
+def targets_come(client, server, root, job):
+    """The corrected mod: nothing is cleared. A site without dry ground may move; then the player follows the marker."""
+    n, start = job["steps"][1]["step"]["count"], site_of(job)
+    for move in range(8):
+        target = job["steps"][1]["target"]; x, z = target["x"], target["z"]; ground(client, server, x, z, 16)
+        spots = [f"positioned {x + ((i % 4) - 2) * 3 + .5} 0 {z + (i // 4 - 2) * 3 + .5} positioned over motion_blocking_no_leaves" for i in range(n)]
+        state = f"empty {[free(server, c) for c in spots]}, over water {[test(server, f'{c} if block ~ ~-1 ~ minecraft:water') for c in spots]}"
+        for _ in range(10):
+            time.sleep(2); job = active(server, root, client.name)
+            if job["spawned"] or (job["steps"][1]["target"]["x"], job["steps"][1]["target"]["z"]) != (x, z): break
+        say(f"natural site {x} {z} (accepted at {start}), nothing cleared: wanted spots {state}, targets {len(job['spawned'])}")
+        if job["spawned"]: break
+    require(len(job["spawned"]) == n and job["cursor"] == 2, "the marked group never came")
+    require(all(test(server, f"if entity {t}") for t in job["spawned"]), "a target is missing")
+    return job
+
+
+def sun_and_lost_proof(two, server, root):
+    """The corrected mod at noon: the group waits for the player. Then its proof is lost for real, by its own old age."""
+    server.run("time set 6000", r"Set the time"); job = targets_come(two, server, root, accept(two, server, root, BOUNTY))
+    time.sleep(100); now = active(server, root, "Rival"); alive = [test(server, f"if entity {t}") for t in job["spawned"]]
+    say(f"bounty at noon, nobody hits anything for 100 s: {len(now['defeated'])} counted as defeated, alive {alive}")
+    require(not now["defeated"] and all(alive), "the sun still does the player's job")
+    server.run('give Rival minecraft:netherite_sword[enchantments={levels:{"minecraft:sharpness":5}},unbreakable={}]', r"Gave")
+    for t in now["spawned"][:-1]: kill(two, server, root, t)
+    proof = '@e[type=item,nbt={Item:{id:"minecraft:name_tag"}},limit=1]'
+    last = now["spawned"][-1]
+    # from here the player's bag is full of stone but for the sword, so that nothing on the ground is picked up
+    had = two.emeralds(); server.run("give Rival minecraft:cobblestone 2304", r"Gave")
+    kill(two, server, root, last); time.sleep(2); now = active(server, root, "Rival")
+    require(len(now["defeated"]) == 3 and now["cursor"] == 3 and two.count("minecraft:name_tag") == 0, "kills not counted, or the proof is already taken")
+    require(test(server, f"if entity {proof}"), "no proof on the ground")
+    time.sleep(4); require(two.count("minecraft:name_tag") == 0, "a second proof beside the one on the ground")
+    server.run(f"data merge entity {proof} {{Age:5990}}", r"Modified"); time.sleep(3)
+    require(not test(server, f"if entity {proof}"), "the proof did not grow too old")
+    two.go(AT_BOARD); tell(server, 'kill @e[type=item,nbt={Item:{id:"minecraft:cobblestone"}}]')
+    server.run("clear Rival minecraft:cobblestone", r"Removed"); time.sleep(4); require(two.count("minecraft:name_tag") == 0, "a replacement away from the site")
+    two.use(); two.expect(r"\[CHAT\].*Bring the contract's proof.*one replacement there")
+    target = now["steps"][1]["target"]; ground(two, server, target["x"], target["z"], 16)
+    two.expect(r"\[CHAT\].*only replacement for this contract"); time.sleep(5)
+    require(two.count("minecraft:name_tag") == 1, "not exactly one replacement")
+    two.go(AT_BOARD); two.use(); finished(two, server, root, now, had)
+    require(two.count("minecraft:name_tag") == 0, "the replacement is still there")
+    say("a proof that grew too old was replaced once, at the site only, and the bounty was paid once")
 
 
 def kill(client, server, root, target):
@@ -332,6 +381,11 @@ def main():
     check_install(roster, work / "client-Courier", "client")
     (work / "client-Courier/options.txt").write_text(OPTIONS)
     shutil.copytree(work / "client-Courier", work / "client-Rival")
+    if CANDIDATE:
+        for mods in (root / "mods", work / "client-Courier/mods", work / "client-Rival/mods"):
+            pinned, = mods.glob("dynamiccontracts-*.jar"); pinned.unlink(); shutil.copy(CANDIDATE, mods / "dynamiccontracts-candidate.jar")
+        say(f"Dynamic Contracts under review instead of the pinned release: {os.environ['CONTRACTS_COMMIT']}, sha256 "
+            + hashlib.sha256(Path(CANDIDATE).read_bytes()).hexdigest())
     for name in ("Courier", "Rival"): shutil.copytree(FIXTURE, work / f"probe-{name}")
     settings = root / "server.properties"
     settings.write_text(re.sub(r"(?m)^difficulty=.*$", "difficulty=easy", settings.read_text()))
@@ -420,6 +474,7 @@ def main():
                 boards(one, LOCAL, order); one.park(); boards(two, LOCAL, order, "two-players"); two.park()
 
                 try:                                                       # ---- what the sun does to a bounty: only look
+                    if CANDIDATE: sun_and_lost_proof(two, server, root); raise StopIteration
                     server.run("time set 6000", r"Set the time"); job = accept(two, server, root, BOUNTY)
                     job = go_to_targets(two, server, root, job); end = time.monotonic() + 100
                     while time.monotonic() < end and any(test(server, f"if entity {t}") for t in job["spawned"]): time.sleep(3)
@@ -429,7 +484,10 @@ def main():
                     if now["cursor"] == 3:
                         two.pick_up("name_tag", 1); two.go(AT_BOARD); two.use()
                         finished(two, server, root, now, two.emeralds())
-                except SuiteError as error: say(f"NOON PART DID NOT FINISH: {error}")
+                except StopIteration: pass
+                except SuiteError as error:
+                    if CANDIDATE: raise
+                    say(f"NOON PART DID NOT FINISH: {error}")
                 server.run("time set 15000", r"Set the time"); two.park()
 
                 scores = [mine]                                            # ---- rank 3, then the race
