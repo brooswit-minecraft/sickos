@@ -26,15 +26,19 @@ jobs:
           SUMS
       - name: Get the Dynamic Contracts commit under review
         uses: actions/checkout@v4
-        with: {repository: brooswit-minecraft/dynamic-contracts, ref: 58489c2812cc0d5c1e0f45f9d8181a0a3da5ade4, path: build/candidate, persist-credentials: false}
+        with: {repository: brooswit-minecraft/dynamic-contracts, ref: 58489c2812cc0d5c1e0f45f9d8181a0a3da5ade4, path: build/candidate, persist-credentials: false, fetch-depth: 0}
       - name: Build it
         working-directory: build/candidate
         run: |
+          # #1 as reviewed, plus the founding fix from its own pull request; merged only here
+          fix=690a07faab8d619a45d2c51dac196e6a3a01b5b9
+          git -c user.name=test -c user.email=test@example.invalid merge -q --no-edit "$fix"
+          git log --format='%H %s' -3; git diff --stat 58489c2812cc0d5c1e0f45f9d8181a0a3da5ade4
           ./gradlew jar --no-daemon
           ls -l build/libs
           jar=$(ls "$PWD"/build/libs/dynamiccontracts-*.jar); test "$(echo "$jar" | wc -l)" = 1
           echo "CONTRACTS_JAR=$jar" >> "$GITHUB_ENV"
-          echo "CONTRACTS_COMMIT=$(git rev-parse HEAD)" >> "$GITHUB_ENV"
+          echo "CONTRACTS_COMMIT=58489c2812cc0d5c1e0f45f9d8181a0a3da5ade4 + $fix" >> "$GITHUB_ENV"
       - name: Compile the test's own client mod first
         run: gradle -p tests/fixtures/client-probe compileJava --no-daemon -q -PneoVersion=21.1.268 -PgameDir=/tmp/none -Pjoin=127.0.0.1:1 -Pplayer=None
       - name: Run

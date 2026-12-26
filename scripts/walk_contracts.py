@@ -6,7 +6,7 @@ The test's own client mod only looks: it says where the player is and which way 
 From taking a job to its pay the server gets nothing but questions, and the client's own steps are counted:
 one step longer than running allows, a new body, or a lost life ends the test.
 """
-import argparse, hashlib, json, math, os, re, shutil, sys, time
+import argparse, hashlib, json, math, os, re, shutil, sys, time, zipfile
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import sickos_pack
@@ -201,6 +201,14 @@ def main():
     settings.write_text(re.sub(r"(?m)^difficulty=.*$", "difficulty=easy", settings.read_text()))
     (root / "user_jvm_args.txt").write_text("-Xmx5G\n")
 
+    settled = {}
+    def standing(server, plain, x, z):
+        """The one board of the new post, and its one dispatcher."""
+        tops = [y for y in range(319, -64, -1) if plain.block(f"{x} {y} {z}", "dynamicvehicles:dispatch_board")]; require(len(tops) == 1, f"boards at the new post: {tops}")
+        who = f'@e[type=villager,x={x - 12},y=-64,z={z - 12},dx=24,dy=384,dz=24,nbt={{VillagerData:{{profession:"dynamicvehicles:dispatcher"}}}}'
+        require(test(server, f"if entity {who}]"), "no dispatcher at the new post")
+        require(not test(server, f"if entity {who},limit=1,sort=random,tag=never]"), "the selector does not select"); return tops[0]
+
     def day(plain):
         server = Quiet(plain)
         def village_at(one):
@@ -233,18 +241,33 @@ def main():
         spots = [(x, z) for r in range(4, 33, 4) for x, z in ((vx + r, vz), (vx, vz + r), (vx - r, vz), (vx, vz - r), (vx + r, vz + r), (vx - r, vz - r))]
         board = next(((x, z) for x, z in spots if dirt(x, z) and dirt(x + 1, z) and dirt(x, z + 1) and dirt(x + 6, z)), None)
         require(board, "no open ground in the village"); bx, bz = board
-        # the founding job puts its board on one fixed column; what stands there, on the places without a village, in this pack's own land?
-        free = {}
-        for one in (o for o in around if o not in real):
-            x, z = place(*one); x, z = x + 8, z + 8
+        # The founding job puts its board on one fixed column. What stands there, on the places without a village, in this pack's own land?
+        # The land is smoothed a while after it is made, so each column is read twice: at once, and when nothing changed for a minute.
+        with zipfile.ZipFile(next((root / "mods").glob("layeredslopes-*.jar"))) as jar:
+            layers = sorted({f"dynamicterrain:{Path(n).stem}" for n in jar.namelist() if re.fullmatch(r"assets/dynamicterrain/blockstates/layered_\w+\.json", n)},
+                key=lambda n: next((k for k, word in enumerate(("grass", "dirt", "sand", "terracotta", "stone", "snow", "podzol", "gravel")) if word in n), 99))
+        kinds = [("air", "minecraft:air"), ("water", "minecraft:water"), ("leaves", "#minecraft:leaves"), ("snow", "minecraft:snow"), ("flower", "#minecraft:flowers"), ("plant", "#minecraft:replaceable")]
+        def column(x, z):
+            """The four cells from the board's cell up, by name."""
+            cell = lambda up, block: test(server, f"positioned {x} 0 {z} positioned over motion_blocking_no_leaves if block ~ ~{up} ~ {block}")
+            return [next((n for n, b in kinds + [(n, n) for n in layers] if cell(up, b)), "other") for up in range(4)]
+        old = lambda what: what[0] in ("air", "water") and what[1:3] == ["air", "air"]     # the release: air or water, two of air above it
+        def new(what):                                                                    # the fix: from the top of a layer, plants give way
+            what = what[1:] if what[0].startswith("dynamicterrain:") else what
+            return what[0] in ("air", "water", "plant", "flower", "snow") and all(n in ("air", "plant", "flower", "snow") for n in what[1:3])
+        spot = {one: tuple(v + 8 for v in place(*one)) for one in around if one not in real}
+        for x, z in spot.values():
             server.run(f"forceload add {x} {z}", r"Marked ", 120); end = time.monotonic() + 120
             while not test(server, f"if loaded {x} 0 {z}"): require(time.monotonic() < end, f"no land at {x} {z}"); time.sleep(.3)
-            cell = lambda up, block: test(server, f"positioned {x} 0 {z} positioned over motion_blocking_no_leaves if block ~ ~{up} ~ {block}")
-            what = [next((n for n, b in (("air", "minecraft:air"), ("water", "minecraft:water"), ("snow", "minecraft:snow"), ("leaves", "#minecraft:leaves"), ("plant", "#minecraft:replaceable")) if cell(up, b)), "other") for up in (0, 1, 2)]
-            free[one] = what[0] in ("air", "water") and what[1:] == ["air", "air"]
-            say(f"founding place {x} {z}: board cell {what[0]}, above it {what[1]}, {what[2]}: {'free' if free[one] else 'BLOCKED'}")
-            server.run(f"forceload remove {x} {z}", r"Unmarked|No force|no longer")
-        say(f"of {len(free)} places without a village, {sum(free.values())} let the founding job put its board")
+            say(f"founding place {x} {z}, land just made: {column(x, z)}")
+        land, same = {}, time.monotonic(); end = same + 600
+        while time.monotonic() < min(same + 60, end):
+            now = {one: column(*spot[one]) for one in spot}
+            if now != land: land, same = now, time.monotonic()
+            time.sleep(5)
+        for one, (x, z) in spot.items(): say(f"founding place {x} {z}, land at rest: {land[one]}: release {'founds' if old(land[one]) else 'STUCK'}, fix {'founds' if new(land[one]) else 'STUCK'}")
+        say(f"of {len(land)} places without a village the release can found on {sum(map(old, land.values()))}, the fix on {sum(map(new, land.values()))}")
+        server.run("forceload remove all", r"Unmarked|No force loaded|no longer"); server.run(f"forceload add {vx - 40} {vz - 40} {vx + 40} {vz + 40}", r"Marked ", 120)
         put = lambda: server.run(f"execute {over(bx, bz)} run setblock ~ ~ ~ dynamicvehicles:dispatch_board", CHANGED); put()
         server.run("time set 1000", r"Set the time"); tell(server, "weather clear")
         with Walker(server, work, "Courier", neoforge, logs / "client-1-Courier.log", 91) as one:
@@ -333,18 +356,34 @@ def main():
                 give(job["steps"][1]["target"]["participant"], "to the villager"); paid(job, had); one.xdo("key", 9); one.picture("villager")
 
             # ---- a new trading post where no village stands, rank 2; the logs are given before the job is taken, a player would cut them
-            goals = new_board("supply_post", lambda g: free.get(g) and far(home, g) < 1100)
+            near_by = [g for g in land if far(home, g) < 1100 and new(land[g])]; hard = [g for g in near_by if not old(land[g])]
+            say(f"founding places within reach: {[place(*g) for g in near_by]}, of these stuck in the release: {[place(*g) for g in hard]}")
+            goals = new_board("supply_post", lambda g: g in (hard or near_by))
             server.run("give Courier minecraft:oak_log 64", r"Gave"); job, had = take(FOUND); one.xdo("key", 9)
             t = job["steps"][0]["target"]; require(region(t["x"], t["z"]) in goals, f"another goal than predicted: {t}")
             say(f"the new post: {t['x']} {t['z']}, wants {job['steps'][1]['step']['count']} logs"); one.walk(lambda: (t["x"] + .5, -999, t["z"] + .5), 6, "to the new post", 25)
-            paid(job, had, 30); one.picture("founded"); require(one.count("minecraft:oak_log") == 0, "logs left over")
-            require(test(server, f'if entity @e[type=villager,x={t["x"] - 12},y=-64,z={t["z"] - 12},dx=24,dy=384,dz=24,nbt={{VillagerData:{{profession:"dynamicvehicles:dispatcher"}}}}]'), "no dispatcher at the new post")
-            top = next(y for y in range(319, -64, -1) if plain.block(f"{t['x']} {y} {t['z']}", "dynamicvehicles:dispatch_board")); say(f"the new post stands at {t['x']} {top} {t['z']}, with its dispatcher")
+            try: paid(job, had, 30)
+            except SuiteError as error:
+                now = active(server, root, "Courier", flush=False); at = one.state()["at"]
+                raise SuiteError(f"{error}; step {now and now['cursor']}, player at {at}, logs left {one.count('minecraft:oak_log')}, the board's column {column(t['x'], t['z'])}") from None
+            one.picture("founded"); require(one.count("minecraft:oak_log") == 0, "logs left over")
+            settled.update(x=t["x"], z=t["z"], y=standing(server, plain, t["x"], t["z"])); below = next((n for n in layers if plain.block(f"{t['x']} {settled['y'] - 1} {t['z']}", n)), "no layer")
+            say(f"the new post stands at {t['x']} {settled['y']} {t['z']} with its dispatcher, on {below}; before it was built the column was {land[region(t['x'], t['z'])]}")
             now = saved(server, root, flush=False); require(len(now["Completed"]) == len(now["Scores"]) == 4, "not four jobs, one score each")
             say("four jobs from the board to the pay, all on foot, one score and one pay each")
             one.quit()
 
     boot(root, "contracts-w", logs, day)
+
+    def again(plain):
+        """After a restart the post still stands once, with one dispatcher, and nothing is open or paid twice."""
+        x, y, z = settled["x"], settled["y"], settled["z"]
+        plain.run(f"forceload add {x} {z}", r"Marked ", 120); end = time.monotonic() + 120
+        while not test(plain, f"if loaded {x} 0 {z}"): require(time.monotonic() < end, "the post's land does not load"); time.sleep(.5)
+        time.sleep(5); require(standing(plain, plain, x, z) == y, "the post moved")
+        now = saved(plain, root); require(len(now["Completed"]) == len(now["Scores"]) == 4 and not now["Active"], "the restart changed the jobs")
+        say(f"after a restart the post still stands at {x} {y} {z} with one dispatcher; four jobs, four scores, none open")
+    boot(root, "contracts-x", logs, again)
     say("walked contracts: everything above held")
 
 
