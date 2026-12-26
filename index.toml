@@ -107,7 +107,7 @@ metafile = true
 
 [[files]]
 file = "mods/layered-block-vanilla-immersion.pw.toml"
-hash = "b73cdd529b001dd3d67665e1cdc3babf455482f5a701584570730ef560ee70b8"
+hash = "945d98a394e4ad335c540e65350cb0a5286897208688d77fcebaaca6644a8f8f"
 metafile = true
 
 [[files]]
