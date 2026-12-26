@@ -212,6 +212,7 @@ def rule(job, score):
     rank, far = job["acceptedRank"], job["plannedDistance"]
     want = (base + math.floor(far * per100 / 100) + len(job["spawned"]) * kill
             + sum(s["step"]["action"] == "CHECKPOINT" for s in job["steps"]) * checkpoint
+            + sum(s["step"]["count"] for s in job["steps"] if s["step"]["action"] == "RESOURCE_TURN_IN") * 5
             + (rank - 1) * per_rank + (job["deadlineTick"] - score["completedTick"]) // 20 * second)
     return want, math.floor((pay + far * .025) * (1 + (rank - 1) * .15) + .5)
 

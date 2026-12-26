@@ -17,6 +17,8 @@ from prove_sickos_world import CHANGED, boot, check_install, install
 
 NEIGHBOR = "Neighbor delivery"
 RULES[NEIGHBOR] = (6, 100, 20, 0, 0, 2, 25)
+FOUND = "Found a trading post"
+RULES[FOUND] = (14, 100, 12, 0, 0, 1, 25)
 QUESTIONS = r"save-all$|data get |execute (positioned \S+ \S+ \S+ )?if |clear \w+ \S+ 0$|time query "
 
 
@@ -231,6 +233,18 @@ def main():
         spots = [(x, z) for r in range(4, 33, 4) for x, z in ((vx + r, vz), (vx, vz + r), (vx - r, vz), (vx, vz - r), (vx + r, vz + r), (vx - r, vz - r))]
         board = next(((x, z) for x, z in spots if dirt(x, z) and dirt(x + 1, z) and dirt(x, z + 1) and dirt(x + 6, z)), None)
         require(board, "no open ground in the village"); bx, bz = board
+        # the founding job puts its board on one fixed column; what stands there, on the places without a village, in this pack's own land?
+        free = {}
+        for one in (o for o in around if o not in real):
+            x, z = place(*one); x, z = x + 8, z + 8
+            server.run(f"forceload add {x} {z}", r"Marked ", 120); end = time.monotonic() + 120
+            while not test(server, f"if loaded {x} 0 {z}"): require(time.monotonic() < end, f"no land at {x} {z}"); time.sleep(.3)
+            cell = lambda up, block: test(server, f"positioned {x} 0 {z} positioned over motion_blocking_no_leaves if block ~ ~{up} ~ {block}")
+            what = [next((n for n, b in (("air", "minecraft:air"), ("water", "minecraft:water"), ("snow", "minecraft:snow"), ("leaves", "#minecraft:leaves"), ("plant", "#minecraft:replaceable")) if cell(up, b)), "other") for up in (0, 1, 2)]
+            free[one] = what[0] in ("air", "water") and what[1:] == ["air", "air"]
+            say(f"founding place {x} {z}: board cell {what[0]}, above it {what[1]}, {what[2]}: {'free' if free[one] else 'BLOCKED'}")
+            server.run(f"forceload remove {x} {z}", r"Unmarked|No force|no longer")
+        say(f"of {len(free)} places without a village, {sum(free.values())} let the founding job put its board")
         put = lambda: server.run(f"execute {over(bx, bz)} run setblock ~ ~ ~ dynamicvehicles:dispatch_board", CHANGED); put()
         server.run("time set 1000", r"Set the time"); tell(server, "weather clear")
         with Walker(server, work, "Courier", neoforge, logs / "client-1-Courier.log", 91) as one:
@@ -250,16 +264,19 @@ def main():
             one.request("start"); one.learn_mouse(); one.xdo("key", 9)   # count from here; an empty hand
             # A board draws its own random id when it is first opened, and with it its jobs. A job may name a place without a village;
             # that is counted above and cannot be finished by anybody. So before any job is taken, new boards are put here until one offers a real one.
-            boards, goals = 0, []
-            while True:
-                one.walk(lambda: (bx + .5, by, bz + .5), 2.2, "to the board"); require(one.click_on(lambda _: (bx + .5, by + .5, bz + .5), lambda on: on == f"{bx} {by} {bz}", 3, 12), "never looked at the board")
-                one.screen(lambda s: "rows" in s and s["title"] == "Dispatcher Contracts", "no contracts screen"); one.close(); boards += 1
-                ident = [int(v) for v in server.run(f"data get block {bx} {by} {bz} BoardId", r"block data: \[I; (.*?)\]").group(1).split(",")]
-                now = int(server.run("time query gametime", r"The time is (\d+)").group(1))   # offers change every 24000 ticks of the world
-                goals = [next_village(ident, bx, bz, d) for d in sorted({now // 24000, (now + 14000) // 24000})]
-                if all(g in reach(home) for g in goals): break
-                require(boards < 250, "no board offers a real next village"); server.run(f"setblock {bx} {by} {bz} air", CHANGED); put(); time.sleep(.5)
-            say(f"board {boards} offers a next-village job to a real village for as long as these journeys take: {[place(*g) for g in goals]}")
+            def new_board(job, good):
+                """New boards on the same spot, until one offers this job to a place where it can be done."""
+                boards = 0
+                while True:
+                    one.walk(lambda: (bx + .5, by, bz + .5), 2.2, "to the board"); require(one.click_on(lambda _: (bx + .5, by + .5, bz + .5), lambda on: on == f"{bx} {by} {bz}", 3, 12), "never looked at the board")
+                    one.screen(lambda s: "rows" in s and s["title"] == "Dispatcher Contracts", "no contracts screen"); one.close(); boards += 1
+                    ident = [int(v) for v in server.run(f"data get block {bx} {by} {bz} BoardId", r"block data: \[I; (.*?)\]").group(1).split(",")]
+                    now = int(server.run("time query gametime", r"The time is (\d+)").group(1))   # offers change every 24000 ticks of the world
+                    goals = [next_village(ident, bx, bz, d, job=job) for d in sorted({now // 24000, (now + 14000) // 24000})]
+                    if all(good(g) for g in goals): break
+                    require(boards < 250, f"no board offers a usable {job}"); server.run(f"setblock {bx} {by} {bz} air", CHANGED); put(); time.sleep(.5)
+                say(f"board {boards} offers {job} to a usable place for as long as these journeys take: {[place(*g) for g in goals]}"); return goals
+            new_board("local_courier", lambda g: True)
             one.request("start"); one.picture("village")
             say(f"Courier stands in the village in iron armor, with an iron sword and no effects; the board is at {bx} {by} {bz}")
 
@@ -308,46 +325,21 @@ def main():
                             if re.search(r"Contract complete", one.text()[one.read:]): return
                 require(False, "the villager never took the parcel")
 
-            # ---- a parcel to somebody who lives here
-            job, had = take(LOCAL); to_board(); one.expect(r"\[CHAT\].*Deliver parcel to marked villager")
-            require(one.count("minecraft:paper") == 1, "not exactly one parcel"); one.hold("paper")
-            give(job["steps"][1]["target"]["participant"], "to the villager"); paid(job, had); one.xdo("key", 9); one.picture("villager")
+            # The circuit, the bounty and the next-village delivery were walked in run 51884887098 (commit 2d3b6df); they are not repeated.
+            # The founding job needs rank 2: three finished jobs.
+            for _ in range(3):
+                job, had = take(LOCAL); to_board(); one.expect(r"\[CHAT\].*Deliver parcel to marked villager")
+                require(one.count("minecraft:paper") == 1, "not exactly one parcel"); one.hold("paper")
+                give(job["steps"][1]["target"]["participant"], "to the villager"); paid(job, had); one.xdo("key", 9); one.picture("villager")
 
-            # ---- three marked places and back
-            job, had = take(CIRCUIT)
-            for n, step in enumerate(job["steps"][:4]):
-                t = step["target"]; one.walk(lambda: (t["x"] + .5, -999, t["z"] + .5), 6, f"checkpoint {n + 1}")
-                if n < 3: one.expect(rf"\[CHAT\].*Local circuit . ({'Checkpoint ' + str(n + 2) if n < 2 else 'Return'})", 10)
-            paid(job, had); one.picture("circuit-done")
-
-            # ---- a marked group, fought where the land put it
-            job, had = take(BOUNTY); one.hold("iron_sword")
-            for _ in range(8):
-                t = job["steps"][1]["target"]; one.walk(lambda: (t["x"] + .5, -999, t["z"] + .5), 10, "to the marked site"); end = time.monotonic() + 20
-                while not job["spawned"] and (job["steps"][1]["target"]["x"], job["steps"][1]["target"]["z"]) == (t["x"], t["z"]) and time.monotonic() < end:
-                    time.sleep(1.5); job = active(server, root, "Courier", flush=False)
-                say(f"site {t['x']} {t['z']}: {len(job['spawned'])} targets came")
-                if job["spawned"]: break
-            require(len(job["spawned"]) == job["steps"][1]["step"]["count"], "the marked group never came"); one.picture("bounty-on-foot")
-            fight(one, server, root, job["spawned"])
-            time.sleep(1); proof = '@e[type=item,nbt={Item:{id:"minecraft:name_tag"}},limit=1]'
-            for _ in range(6):
-                if one.count("minecraft:name_tag"): break
-                pos = server.run(f"data get entity {proof} Pos", r"entity data: \[(\S+)d, (\S+)d, (\S+)d\]|(No entity)")
-                if pos.group(4): time.sleep(1); continue
-                spot = tuple(float(pos.group(n)) for n in (1, 2, 3)); one.walk(lambda: spot, .8, "to the proof"); time.sleep(1.5)
-            require(one.count("minecraft:name_tag") == 1, "no proof in the bag")
-            one.xdo("key", 9); to_board(); paid(job, had); require(one.count("minecraft:name_tag") == 0, "the proof is still there")
-
-            # ---- a parcel to the next village, rank 2
-            job, had = take(NEIGHBOR); to_board(); one.expect(r"\[CHAT\].*Travel to the village location"); one.hold("paper")
-            t = job["steps"][1]["target"]; require(region(t["x"], t["z"]) in goals, f"another goal than predicted: {t}")
-            say(f"the next village: {real[region(t['x'], t['z'])]} at {t['x']} {t['z']}"); one.walk(lambda: (t["x"] + .5, -999, t["z"] + .5), 40, "to the next village", 25)
-            one.expect(r"\[CHAT\].*Deliver parcel to a local villager", 15); somebody, end = None, time.monotonic() + 60
-            while not somebody and time.monotonic() < end:
-                time.sleep(2); somebody = active(server, root, "Courier", flush=False)["steps"][2]["target"].get("participant")
-            one.picture("next-village")
-            require(somebody, "nobody in the next village takes the parcel"); give(somebody, "to the villager there"); paid(job, had); one.picture("delivered")
+            # ---- a new trading post where no village stands, rank 2; the logs are given before the job is taken, a player would cut them
+            goals = new_board("supply_post", lambda g: free.get(g) and far(home, g) < 1100)
+            server.run("give Courier minecraft:oak_log 64", r"Gave"); job, had = take(FOUND); one.xdo("key", 9)
+            t = job["steps"][0]["target"]; require(region(t["x"], t["z"]) in goals, f"another goal than predicted: {t}")
+            say(f"the new post: {t['x']} {t['z']}, wants {job['steps'][1]['step']['count']} logs"); one.walk(lambda: (t["x"] + .5, -999, t["z"] + .5), 6, "to the new post", 25)
+            paid(job, had, 30); one.picture("founded"); require(one.count("minecraft:oak_log") == 0, "logs left over")
+            require(test(server, f'if entity @e[type=villager,x={t["x"] - 12},y=-64,z={t["z"] - 12},dx=24,dy=384,dz=24,nbt={{VillagerData:{{profession:"dynamicvehicles:dispatcher"}}}}]'), "no dispatcher at the new post")
+            top = next(y for y in range(319, -64, -1) if plain.block(f"{t['x']} {y} {t['z']}", "dynamicvehicles:dispatch_board")); say(f"the new post stands at {t['x']} {top} {t['z']}, with its dispatcher")
             now = saved(server, root, flush=False); require(len(now["Completed"]) == len(now["Scores"]) == 4, "not four jobs, one score each")
             say("four jobs from the board to the pay, all on foot, one score and one pay each")
             one.quit()

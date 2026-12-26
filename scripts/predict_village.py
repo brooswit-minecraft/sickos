@@ -30,10 +30,10 @@ def place(rx, rz):
     r = Random(s64(rx * 341873128712 + rz * 132897987541 + SEED + SALT)); return (rx * SPACING + r.int(SPACING - SEPARATION)) * 16, (rz * SPACING + r.int(SPACING - SEPARATION)) * 16
 
 
-def next_village(board, x, z, day, rank=2):
-    """The region a board offers its next-village job to. `board` is its saved id, four ints."""
+def next_village(board, x, z, day, rank=2, job="neighbor_courier", far=2048):
+    """The region a board offers its next-village job to; the founding job draws from the same nearest ring first. `board` is its saved id, four ints."""
     a, b, c, d = (v & 0xffffffff for v in board)
-    r = Random((SEED ^ (a << 32 | b) ^ (c << 32 | d) ^ day ^ text_hash("dynamiccontracts:neighbor_courier")) & W); order = r.long()
+    r = Random((SEED ^ (a << 32 | b) ^ (c << 32 | d) ^ day ^ text_hash("dynamiccontracts:" + job)) & W); order = r.long()
     m = (order + 0x9E3779B97F4A7C15) & W; m = ((m ^ m >> 30) * 0xBF58476D1CE4E5B9) & W; m = ((m ^ m >> 27) * 0x94D049BB133111EB) & W; m ^= m >> 31
     ox, oz = region(x, z); ring = [(ox + i, oz + j) for i in (-1, 0, 1) for j in (-1, 0, 1) if i or j]; r = Random(m)
     for i in range(7, 0, -1): j = r.int(i + 1); ring[i], ring[j] = ring[j], ring[i]
