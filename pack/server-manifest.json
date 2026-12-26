@@ -56,13 +56,13 @@
     {
       "id": "dynamic-atmosphere",
       "name": "Dynamic Atmosphere",
-      "version": "1.10.0-alpha.1",
+      "version": "1.13.0-alpha.1",
       "side": "both",
       "prerelease": true,
-      "file": "mods/dynamicatmosphere-1.10.0-alpha.1.jar",
-      "url": "https://github.com/brooswit-minecraft/dynamic-atmosphere/releases/download/v1.10.0-alpha.1/dynamicatmosphere-1.10.0-alpha.1.jar",
-      "sha256": "3ca08630ccb0727f8a130f24d4627f41cf7938a387d63d6d7a25f929706c05fb",
-      "source": "https://github.com/brooswit-minecraft/dynamic-atmosphere/releases/tag/v1.10.0-alpha.1"
+      "file": "mods/dynamicatmosphere-1.13.0-alpha.1.jar",
+      "url": "https://github.com/brooswit-minecraft/dynamic-atmosphere/releases/download/v1.13.0-alpha.1/dynamicatmosphere-1.13.0-alpha.1.jar",
+      "sha256": "015365a0f0b76d985c9546228a6d9a4c7b23ba44a407181d54af264039c9fdd3",
+      "source": "https://github.com/brooswit-minecraft/dynamic-atmosphere/releases/tag/v1.13.0-alpha.1"
     },
     {
       "id": "dynamic-backpacks",
@@ -89,13 +89,13 @@
     {
       "id": "dynamic-despawn",
       "name": "Dynamic Despawn",
-      "version": "0.3.3",
+      "version": "0.4.0",
       "side": "both",
       "prerelease": false,
-      "file": "mods/dynamicdespawn-0.3.3.jar",
-      "url": "https://github.com/brooswit-minecraft/dynamic-despawn/releases/download/v0.3.3/dynamicdespawn-0.3.3.jar",
-      "sha256": "7473968d9f4a512f590320b9aa00c98388e04feab93dd694a29f36fcf98baf33",
-      "source": "https://github.com/brooswit-minecraft/dynamic-despawn/releases/tag/v0.3.3"
+      "file": "mods/dynamicdespawn-0.4.0.jar",
+      "url": "https://github.com/brooswit-minecraft/dynamic-despawn/releases/download/v0.4.0/dynamicdespawn-0.4.0.jar",
+      "sha256": "ffc9b4fbc57d8e24c7f1456fe441a9a35ef09ca0c6f86e772c1b68d9ba948bc1",
+      "source": "https://github.com/brooswit-minecraft/dynamic-despawn/releases/tag/v0.4.0"
     },
     {
       "id": "dynamic-immersive-vehicles",
