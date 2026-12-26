@@ -274,7 +274,8 @@ def main():
         def new(what):                                                                    # the fix: from the top of a layer, plants give way
             what = what[1:] if what[0].startswith("dynamicterrain:") else what
             return what[0] in ("air", "water", "plant", "flower", "snow") and all(n in ("air", "plant", "flower", "snow") for n in what[1:3])
-        spot = {one: tuple(v + 8 for v in place(*one)) for one in around if one not in real}
+        # All 29 places were read in run 51890975458 (the release founds on 11, the fix on 29); here only those within a walk's reach.
+        spot = {one: tuple(v + 8 for v in place(*one)) for one in around if one not in real and far(home, one) < 1100}
         for x, z in spot.values():
             server.run(f"forceload add {x} {z}", r"Marked ", 120); end = time.monotonic() + 120
             while not test(server, f"if loaded {x} 0 {z}"): require(time.monotonic() < end, f"no land at {x} {z}"); time.sleep(.3)
@@ -304,13 +305,15 @@ def main():
             server.run("forceload remove all", r"Unmarked|No force loaded|no longer")   # from here the player loads its own land
             by = next(y for y in range(319, -64, -1) if plain.block(f"{bx} {y} {bz}", "dynamicvehicles:dispatch_board"))
             one.request("start"); one.learn_mouse(); one.xdo("key", 9)   # count from here; an empty hand
+            # A board can stand sunk beside a tall layer that hides its side: then a player looks at the top that shows, so both are tried in turn.
+            board_sight = lambda _: (bx + .5, by + (.5 if int(time.monotonic() / 3) % 2 else 1.), bz + .5)
             # A board draws its own random id when it is first opened, and with it its jobs. A job may name a place without a village;
             # that is counted above and cannot be finished by anybody. So before any job is taken, new boards are put here until one offers a real one.
             def new_board(job, good):
                 """New boards on the same spot, until one offers this job to a place where it can be done."""
                 boards = 0
                 while True:
-                    one.walk(lambda: (bx + .5, by, bz + .5), 2.2, "to the board"); require(one.click_on(lambda _: (bx + .5, by + .5, bz + .5), lambda on: on == f"{bx} {by} {bz}", 3, 12), "never looked at the board")
+                    one.walk(lambda: (bx + .5, by, bz + .5), 2.2, "to the board"); require(one.click_on(board_sight, lambda on: on == f"{bx} {by} {bz}", 3, 18), "never looked at the board")
                     one.screen(lambda s: "rows" in s and s["title"] == "Dispatcher Contracts", "no contracts screen"); one.close(); boards += 1
                     ident = [int(v) for v in server.run(f"data get block {bx} {by} {bz} BoardId", r"block data: \[I; (.*?)\]").group(1).split(",")]
                     now = int(server.run("time query gametime", r"The time is (\d+)").group(1))   # offers change every 24000 ticks of the world
@@ -324,7 +327,7 @@ def main():
 
             def to_board():
                 one.walk(lambda: (bx + .5, by, bz + .5), 2.2, "to the board")
-                require(one.click_on(lambda _: (bx + .5, by + .5, bz + .5), lambda on: on == f"{bx} {by} {bz}", 3, 12), "never looked at the board")
+                require(one.click_on(board_sight, lambda on: on == f"{bx} {by} {bz}", 3, 18), "never looked at the board")
 
             def take(title):
                 one.eat(); server.run("time set 1000", r"Set the time")  # a new morning, before the job
