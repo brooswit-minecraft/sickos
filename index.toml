@@ -52,7 +52,7 @@ metafile = true
 
 [[files]]
 file = "mods/dynamic-atmosphere.pw.toml"
-hash = "5f898cb5f12c900c07a41a8d4d07aea5ff0a528fa516a146d9d2e4984b5ebffb"
+hash = "a4b4bb28ae1ce6a011467d3511b0e97997604e7fa8e282b7cedd65dfd2d9fd9d"
 metafile = true
 
 [[files]]
@@ -67,7 +67,7 @@ metafile = true
 
 [[files]]
 file = "mods/dynamic-despawn.pw.toml"
-hash = "f4137a27b7174dcf050f0deb819d6a6781ffcc51759c07146297c21d08783383"
+hash = "f09c900db8e9530139558092a81c8ff74653f73d2df5cd0662a3b66b31317868"
 metafile = true
 
 [[files]]
