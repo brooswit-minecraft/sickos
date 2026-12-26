@@ -106,6 +106,12 @@ class Client:
         m = self.server.run(f"clear {self.name} {item} 0", r"Found (\d+) matching item|No items were found")
         return int(m.group(1) or 0)
 
+    def emeralds(self):
+        """All the player owns, in emeralds. The pack's Dynamic Backpacks packs what is over 64 into blocks, nine to one."""
+        loose, blocks = self.count("minecraft:emerald"), self.count("minecraft:emerald_block")
+        if blocks: say(f"{self.name} holds {loose} emeralds and {blocks} emerald blocks")
+        return loose + 9 * blocks
+
     def hold(self, item):
         """Press the item's own hotbar key and see that the server agrees; the pack's own first items fill the first slots."""
         slot = int(self.server.run(f'data get entity {self.name} Inventory[{{id:"minecraft:{item}"}}].Slot', r"entity data: (\d+)b").group(1))
@@ -210,7 +216,7 @@ def finished(client, server, root, job, before, paid_later=False):
     line = client.expect(rf"\[CHAT\].*Contract complete: {job['title']}.*score (\d+)", 40)
     if not paid_later: client.expect(r"\[CHAT\].*Reward: (\d+) emeralds"); time.sleep(3)
     now = saved(server, root); score, = [s for s in now["Scores"] if s["instance"] == job["id"]]
-    want, pay = rule(job, score); paid = client.count("minecraft:emerald") - before
+    want, pay = rule(job, score); paid = client.emeralds() - before
     say(f"{client.name} finished {job['title']} at rank {job['acceptedRank']}: score {score['score']} (by the rule {want}), "
         f"pay {job['reward']} (by the rule {pay}), received {paid}, {job['plannedDistance']:.0f} blocks, {score['elapsedTicks'] / 20:.0f}s")
     require(score["score"] == want == int(line.group(1)) and score["playerName"] == client.name, "wrong score")
@@ -228,7 +234,7 @@ def collect(client, server, root):
 
 
 def courier(client, server, root):
-    before = client.count("minecraft:emerald"); job = collect(client, server, root)
+    before = client.emeralds(); job = collect(client, server, root)
     client.go(AT_HOUSE); client.use()
     return finished(client, server, root, job, before)
 
@@ -365,7 +371,7 @@ def main():
             one.go(AT_BOARD); one.use(); best_bounty = finished(one, server, root, kept, 0)
             require(one.count("minecraft:name_tag") == 0, "the proof is still there")
             total = kept["reward"]; one.use(); one.screen(lambda s: "rows" in s, "no board after the bounty"); one.close()
-            require(one.count("minecraft:emerald") == total, "the bounty paid twice")
+            require(one.emeralds() == total, "the bounty paid twice")
             boards(one, BOUNTY, [("Courier", best_bounty)])
 
             job = accept(one, server, root, CIRCUIT)                       # ---- circuit, with a full bag at the finish
@@ -381,16 +387,16 @@ def main():
             tell(server, 'kill @e[type=item]')
             server.run("clear Courier minecraft:emerald", r"Removed"); server.run("give Courier minecraft:cobblestone 64", r"Gave")
             one.go(AT_BOARD); circuit = finished(one, server, root, job, 0, paid_later=True)
-            time.sleep(3); require(one.count("minecraft:emerald") == 0, "paid into a full bag")
+            time.sleep(3); require(one.emeralds() == 0, "paid into a full bag")
             server.run("clear Courier minecraft:cobblestone", r"Removed"); one.expect(r"\[CHAT\].*Reward: (\d+) emeralds"); time.sleep(3)
             say(f"with a full bag the circuit's pay waited, then {one.count('minecraft:emerald')} of {job['reward']} emeralds came")
-            require(one.count("minecraft:emerald") == job["reward"], "the waiting pay is wrong")
+            require(one.emeralds() == job["reward"], "the waiting pay is wrong")
             tell(server, 'kill @e[type=item]')
             one.park()
 
             with Client(server, work, "Rival", neoforge, logs / "client-2-Rival.log", 92) as two:
                 two.join()                                                 # ---- two players, one board, one villager
-                before = {c.name: c.count("minecraft:emerald") for c in (one, two)}
+                before = {c.name: c.emeralds() for c in (one, two)}
                 jobs = {}
                 for c in (one, two): jobs[c.name] = collect(c, server, root); c.park()
                 require(jobs["Courier"]["id"] != jobs["Rival"]["id"], "both players share one job")
@@ -401,7 +407,7 @@ def main():
                 require(two.count("minecraft:paper") == 1, "Rival's delivery took the wrong number of parcels")
                 two.go(AT_HOUSE); two.use(); time.sleep(3)
                 if two.screen(lambda s: True, "")["screen"] != "none": two.close()
-                require(two.count("minecraft:emerald") == before["Rival"] + jobs["Rival"]["reward"] and two.count("minecraft:paper") == 1,
+                require(two.emeralds() == before["Rival"] + jobs["Rival"]["reward"] and two.count("minecraft:paper") == 1,
                         "Rival got paid for Courier's parcel")
                 require(active(server, root, "Courier")["id"] == jobs["Courier"]["id"], "Courier's job is gone")
                 two.park(); two.drop("paper"); one.pick_up("paper", 1)
@@ -419,14 +425,14 @@ def main():
                         f"{100 - max(0, end - time.monotonic()):.0f}s, step {now['cursor']}")
                     if now["cursor"] == 3:
                         two.pick_up("name_tag", 1); two.go(AT_BOARD); two.use()
-                        finished(two, server, root, now, two.count("minecraft:emerald"))
+                        finished(two, server, root, now, two.emeralds())
                 except SuiteError as error: say(f"NOON PART DID NOT FINISH: {error}")
                 server.run("time set 15000", r"Set the time"); two.park()
 
                 scores = [mine]                                            # ---- rank 3, then the race
                 while len([i for i in saved(server, root)["Completed"] if i["player"] == ids(server, "Courier")]) < 6:
                     scores.append(courier(one, server, root))
-                before = one.count("minecraft:emerald"); job = accept(one, server, root, RACE)
+                before = one.emeralds(); job = accept(one, server, root, RACE)
                 require(job["acceptedRank"] == 3, "not rank 3 after six jobs")
                 for n, step in enumerate(job["steps"][:4]):
                     ground(one, server, step["target"]["x"], step["target"]["z"]); time.sleep(3)
@@ -436,11 +442,11 @@ def main():
                 boards(one, RACE, [("Courier", race)], "race-board"); one.park()
 
                 job = active(server, root, "Rival") or accept(two, server, root, CIRCUIT)   # ---- running out of time
-                two.park(); held, number = two.count("minecraft:emerald"), len(saved(server, root)["Scores"])
+                two.park(); held, number = two.emeralds(), len(saved(server, root)["Scores"])
                 clock = int(server.run("time query gametime", r"The time is (\d+)").group(1))
                 server.run(f"tick sprint {job['deadlineTick'] - clock + 100}t", r"[Ss]print")
                 two.expect(r"\[CHAT\].*Contract expired", 900); time.sleep(5)
-                require(not active(server, root, "Rival") and two.count("minecraft:emerald") == held
+                require(not active(server, root, "Rival") and two.emeralds() == held
                         and len(saved(server, root)["Scores"]) == number, "an expired job paid, scored or stayed")
                 accept(two, server, root, CIRCUIT)
                 say(f"an expired {job['title']} paid nothing, scored nothing, and the player could take the next job")
