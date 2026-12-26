@@ -1,6 +1,6 @@
 {
   "name": "Sickos",
-  "version": "0.75.0-beta.21",
+  "version": "0.75.0-beta.22",
   "side": "server",
   "minecraft": "1.21.1",
   "neoforge": "21.1.268",
@@ -78,13 +78,13 @@
     {
       "id": "dynamic-contracts",
       "name": "Dynamic Contracts",
-      "version": "0.1.0-beta.1",
+      "version": "0.1.0-beta.2",
       "side": "both",
       "prerelease": true,
-      "file": "mods/dynamiccontracts-0.1.0-beta.1.jar",
-      "url": "https://github.com/brooswit-minecraft/dynamic-contracts/releases/download/v0.1.0-beta.1/dynamiccontracts-0.1.0-beta.1.jar",
-      "sha256": "ae0d9ae542b101700d3dcce41b5d1383d690312e04aeb7c0b34cac1ea0cdb2b5",
-      "source": "https://github.com/brooswit-minecraft/dynamic-contracts/releases/tag/v0.1.0-beta.1"
+      "file": "mods/dynamiccontracts-0.1.0-beta.2.jar",
+      "url": "https://github.com/brooswit-minecraft/dynamic-contracts/releases/download/v0.1.0-beta.2/dynamiccontracts-0.1.0-beta.2.jar",
+      "sha256": "fbc188a96b9e2fc568ca539a0adea3da54e34a572871d7cceaadadb449415ffb",
+      "source": "https://github.com/brooswit-minecraft/dynamic-contracts/releases/tag/v0.1.0-beta.2"
     },
     {
       "id": "dynamic-despawn",
