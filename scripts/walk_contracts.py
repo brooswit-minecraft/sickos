@@ -198,8 +198,8 @@ def main():
     settings.write_text(re.sub(r"(?m)^difficulty=.*$", "difficulty=easy", settings.read_text()))
     (root / "user_jvm_args.txt").write_text("-Xmx5G\n")
 
-    def day(real):
-        server = Quiet(real)
+    def day(plain):
+        server = Quiet(plain)
         def village_at(one):
             """Does a village really stand on the one place of this region where it may? Only its start is worked out, no land is made."""
             x, z = place(*one)
@@ -245,7 +245,7 @@ def main():
                 server.run(f"item replace entity Courier armor.{part} with minecraft:{item}", r"Replaced")
             server.run("give Courier minecraft:iron_sword", r"Gave"); server.run("give Courier minecraft:cooked_beef 32", r"Gave")
             server.run("forceload remove all", r"Unmarked|No force loaded|no longer")   # from here the player loads its own land
-            by = next(y for y in range(319, -64, -1) if real.block(f"{bx} {y} {bz}", "dynamicvehicles:dispatch_board"))
+            by = next(y for y in range(319, -64, -1) if plain.block(f"{bx} {y} {bz}", "dynamicvehicles:dispatch_board"))
             one.learn_mouse(); one.xdo("key", 9)   # an empty hand
             # A board draws its own random id when it is first opened, and with it its jobs. A job may name a place without a village;
             # that is counted above and cannot be finished by anybody. So before any job is taken, new boards are put here until one offers a real one.
