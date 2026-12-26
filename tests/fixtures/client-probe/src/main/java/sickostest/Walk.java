@@ -190,6 +190,18 @@ final class Walk {
         Map<String, Object> out = new LinkedHashMap<>();
         out.put("id", id); out.put("end", goal != null ? "goal" : edge != null ? "edge" : "nearest"); out.put("looked", looked);
         out.put("ms", (System.nanoTime() - begun) / 1_000_000); out.put("points", points);
+        List<String> around = new ArrayList<>();
+        int by = (int) Math.floor(walker.getY());
+        for (int[] d : new int[][] {{0, 0}, {1, 0}, {0, 1}, {-1, 0}, {0, -1}}) {
+            StringBuilder column = new StringBuilder(d[0] + "," + d[1] + (d[0] == 0 && d[1] == 0 ? "" : step(start, sx + d[0], sz + d[1], tx, tz) == null ? " shut" : " open"));
+            for (int y = by + 2; y >= by - 1; y--) {
+                BlockPos p = new BlockPos(sx + d[0], y, sz + d[1]); BlockState state = level.getBlockState(p);
+                VoxelShape shape = state.getCollisionShape(level, p, CollisionContext.of(walker));
+                column.append(" | ").append(net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(state.getBlock())).append(shape.isEmpty() ? "" : " " + shape.bounds());
+            }
+            around.add(column.toString());
+        }
+        out.put("around", around);
         return out;
     }
 }

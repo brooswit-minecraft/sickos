@@ -103,9 +103,12 @@ class Walker(Client):
             state = f"{what}: at {[round(v, 1) for v in now['at']]}, goal {[round(v, 1) for v in goal]}, stuck {stuck}, plans {plans}, last ends {ends[-8:]}"
             if time.monotonic() - begun > minutes * 60 or stuck > 25 or plans > 150:
                 self.keys(); self.picture(f"lost-{plans}"); require(False, f"the player never got there on foot; {state}")
-            way = self.way(*goal, near); points = way["points"]; plans += 1; ends.append(f"{way['end']}:{len(points)}:{way['ms']}ms")
+            way = self.way(*goal, near); points = way["points"]; plans += 1; ends.append(f"{way['end']}:{len(points)} of {way['looked']}:{way['ms']}ms")
             if plans % 10 == 0: say(state)
-            if len(points) < 2: stuck += 1; time.sleep(2); continue
+            if len(points) < 2:
+                stuck += 1; time.sleep(2)
+                if stuck == 3: say(f"{state}; around the player: {way['around']}")
+                continue
             # plan again after a stretch: more land is there by then, and people move
             last = len(points) - 1 if way["end"] == "goal" and len(points) < 30 else min(len(points) - 1, max(12, len(points) * 2 // 3))
             at, best, moved, tried, opened = 0, 0, time.monotonic(), 0, set()
@@ -187,7 +190,13 @@ def main():
         server.run("time set 1000", r"Set the time"); tell(server, "weather clear")
         with Walker(server, work, "Courier", neoforge, logs / "client-1-Courier.log", 91) as one:
             one.join()
-            server.run(f"execute {over(bx + 6, bz)} run tp Courier ~ ~ ~", r"Teleported"); time.sleep(12)
+            # the first steps must start on open land, not in a pen or a walled yard: the player looks for itself
+            for n, (sx, sz) in enumerate((x, z) for r in (4, 6, 9, 12) for x, z in ((bx + r, bz), (bx, bz + r), (bx - r, bz), (bx, bz - r), (bx + r, bz + r), (bx - r, bz - r), (bx + r, bz - r), (bx - r, bz + r))):
+                server.run(f"execute {over(sx, sz)} run tp Courier ~ ~ ~", r"Teleported"); time.sleep(3 if n else 14)
+                there, away = one.way(bx + .5, -999, bz + .5, 2.2), one.way(bx + 5000, -999, bz, 1)
+                say(f"start {sx} {sz}: to the board {there['end']} in {len(there['points'])} steps, open land {away['end']}, {away['looked']} places seen; around: {there['around']}")
+                if there["end"] == "goal" and away["end"] == "edge": break
+            else: one.picture("no-start"); require(False, "no open start near the board")
             for part, item in (("head", "iron_helmet"), ("chest", "iron_chestplate"), ("legs", "iron_leggings"), ("feet", "iron_boots")):
                 server.run(f"item replace entity Courier armor.{part} with minecraft:{item}", r"Replaced")
             server.run("give Courier minecraft:iron_sword", r"Gave")
