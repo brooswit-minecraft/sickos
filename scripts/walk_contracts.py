@@ -225,6 +225,7 @@ def main():
         who = settled.get("id") or f"@e[type=villager,x={x},y={y},z={z},distance=..64,sort=nearest,limit=1]"
         now = dispatcher(server, who, "after the restart" if "id" in settled else "just founded")
         require(every == at_work == 1 and now["work"] == "dynamicvehicles:dispatcher", f"{every} villagers, {at_work} dispatchers at the new post")
+        require(str([x, y, z]).strip("[]") in now["board"], f"the dispatcher's workplace is not the new board: {now['board']}")
         settled["id"] = now["id"]; return y
 
     # every sloped block of the pack, with its properties, to name exactly what stands somewhere
@@ -434,12 +435,11 @@ def main():
             say(f"after a restart: four jobs, four scores, none open, {settled['owned']} emeralds as before, no logs"); require(standing(plain, plain, x, z) == y, "the post moved")
             say(f"after a restart: the post still at {x} {y} {z} with the same one dispatcher, on {cell(plain, x, y - 1, z)}")
             one.picture("restarted")
-            # A villager strolls in its free hours. In its working hours (from 2000) this one must come back to its board by itself.
+            # A villager strolls in its free hours. In its working hours (from 2000) this one must come back to its board by itself: within the 9 blocks the game itself calls near enough.
             off = lambda now: math.dist(now["at"], (x + .5, y + .5, z + .5)); was = dispatcher(plain, settled["id"], "before its working hours")
             plain.run("time set 2500", r"Set the time"); tell(plain, "weather clear"); begun = time.monotonic()
-            while off(now := dispatcher(plain, settled["id"], "at work")) > 4: require(time.monotonic() - begun < 240, f"the dispatcher never came back to its board: {now}"); time.sleep(10)
+            while off(now := dispatcher(plain, settled["id"], "at work")) > 9: require(time.monotonic() - begun < 240, f"the dispatcher never came back to its board: {now}"); time.sleep(10)
             say(f"the dispatcher came from {off(was):.0f} blocks away back to {off(now):.1f} blocks from its board within {time.monotonic() - begun:.0f}s")
-            require(str([x, y, z]).strip("[]") in now["board"], f"it remembers another board: {now['board']}")
             # And it must be of use: walk up to it and open its jobs with one real click. Then watch it for a while.
             one.request("start"); one.learn_mouse(); one.request(f"watch {settled['id']}")
             def where():
