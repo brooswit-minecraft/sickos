@@ -31,7 +31,7 @@ jobs:
         working-directory: build/candidate
         run: |
           # #1 as reviewed, plus the founding fix from its own pull request; merged only here
-          fix=690a07faab8d619a45d2c51dac196e6a3a01b5b9
+          fix=6fa66af200abb91bfb63034769c5db42876f429d
           git -c user.name=test -c user.email=test@example.invalid merge -q --no-edit "$fix"
           git log --format='%H %s' -3; git diff --stat 58489c2812cc0d5c1e0f45f9d8181a0a3da5ade4
           ./gradlew jar --no-daemon
@@ -42,7 +42,7 @@ jobs:
       - name: Compile the test's own client mod first
         run: gradle -p tests/fixtures/client-probe compileJava --no-daemon -q -PneoVersion=21.1.268 -PgameDir=/tmp/none -Pjoin=127.0.0.1:1 -Pplayer=None
       - name: Run
-        run: bash scripts/dispatchers.sh   # the walked check is scripts/contracts.sh
+        run: bash scripts/contracts.sh
       - name: Keep the full logs
         if: always()
         uses: actions/upload-artifact@v4

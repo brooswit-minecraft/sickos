@@ -7,7 +7,7 @@ From taking a job to its pay the server gets nothing but questions, and the clie
 one step longer than running allows, a new body, or a lost life ends the test. Only being put back by the server, onto the
 player's own trail and with a refusal in the server's log for each, is not counted as a step.
 """
-import argparse, hashlib, json, math, os, re, shutil, sys, time, zipfile
+import argparse, hashlib, json, math, os, re, shutil, sys, time, uuid, zipfile
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import sickos_pack
@@ -207,12 +207,25 @@ def main():
     (root / "user_jvm_args.txt").write_text("-Xmx5G\n")
 
     settled = {}
+    def dispatcher(server, who, words):
+        """What the server knows of one villager: its own id, where it is, its work, the board it remembers."""
+        def ask(path):
+            m = server.run(f"data get entity {who} {path}", r"has the following entity data: (.*)|(No entity was found|Found no elements matching.*)"); return m.group(1) or m.group(2)
+        raw = ask("UUID"); require(raw.startswith("[I;"), f"{words}: the villager is not there: {raw}")
+        ident = str(uuid.UUID(bytes=b"".join((int(v) & 0xffffffff).to_bytes(4, "big") for v in raw.strip("[]").removeprefix("I;").split(","))))
+        now = {"id": ident, "at": [round(float(v.strip("d ")), 1) for v in ask("Pos").strip("[]").split(",")], "work": ask("VillagerData.profession").strip('"'),
+               "board": ask('Brain.memories."minecraft:job_site".value.pos'), "xp": ask("Xp"), "health": ask("Health")}
+        say(f"{words}: the dispatcher is {now}"); return now
     def standing(server, plain, x, z):
-        """The one board of the new post, and its one dispatcher."""
-        tops = [y for y in range(319, -64, -1) if plain.block(f"{x} {y} {z}", "dynamicvehicles:dispatch_board")]; require(len(tops) == 1, f"boards at the new post: {tops}")
-        who = f'@e[type=villager,x={x - 12},y=-64,z={z - 12},dx=24,dy=384,dz=24,nbt={{VillagerData:{{profession:"dynamicvehicles:dispatcher"}}}}'
-        many = int(server.run(f"execute if entity {who}]", r"Test (?:passed, count: (\d+)|failed)").group(1) or 0)
-        say(f"at the new post: boards at {tops}, dispatchers counted: {many}"); require(many == 1, f"{many} dispatchers at the new post"); return tops[0]
+        """The one board of the new post, and its one dispatcher: nobody else lives there, so every villager within 64 blocks counts."""
+        tops = [y for y in range(319, -64, -1) if plain.block(f"{x} {y} {z}", "dynamicvehicles:dispatch_board")]; require(len(tops) == 1, f"boards at the new post: {tops}"); y = tops[0]
+        def many(more=""): return int(server.run(f"execute positioned {x} {y} {z} if entity @e[type=villager,distance=..64{more}]", r"Test (?:passed, count: (\d+)|failed)").group(1) or 0)
+        every, at_work = many(), many(',nbt={VillagerData:{profession:"dynamicvehicles:dispatcher"}}')
+        say(f"at the new post: boards at {tops}, villagers within 64 blocks: {every}, of these dispatchers: {at_work}")
+        who = settled.get("id") or f"@e[type=villager,x={x},y={y},z={z},distance=..64,sort=nearest,limit=1]"
+        now = dispatcher(server, who, "after the restart" if "id" in settled else "just founded")
+        require(every == at_work == 1 and now["work"] == "dynamicvehicles:dispatcher", f"{every} villagers, {at_work} dispatchers at the new post")
+        settled["id"] = now["id"]; return y
 
     # every sloped block of the pack, with its properties, to name exactly what stands somewhere
     with zipfile.ZipFile(next((root / "mods").glob("layeredslopes-0*.jar"))) as jar:
@@ -415,11 +428,31 @@ def main():
         """After a restart the player comes back to the same one post, and nothing is open or paid twice."""
         x, y, z = settled["x"], settled["y"], settled["z"]
         with Walker(plain, work, "Courier", neoforge, logs / "client-2-Courier.log", 91) as one:
-            one.join(); time.sleep(20); require(standing(plain, plain, x, z) == y, "the post moved")
+            one.join(); time.sleep(20)
             now = saved(plain, root, flush=False); require(len(now["Completed"]) == len(now["Scores"]) == 4 and not now["Active"], "the restart changed the jobs")
             require(one.emeralds() == settled["owned"] and one.count("minecraft:oak_log") == 0, "the restart changed what the player owns")
-            say(f"after a restart: the post still at {x} {y} {z} with one dispatcher, on {cell(plain, x, y - 1, z)}; four jobs, four scores, none open, {settled['owned']} emeralds as before")
-            one.picture("restarted"); one.quit()
+            say(f"after a restart: four jobs, four scores, none open, {settled['owned']} emeralds as before, no logs"); require(standing(plain, plain, x, z) == y, "the post moved")
+            say(f"after a restart: the post still at {x} {y} {z} with the same one dispatcher, on {cell(plain, x, y - 1, z)}")
+            one.picture("restarted")
+            # A villager strolls in its free hours. In its working hours (from 2000) this one must come back to its board by itself.
+            off = lambda now: math.dist(now["at"], (x + .5, y + .5, z + .5)); was = dispatcher(plain, settled["id"], "before its working hours")
+            plain.run("time set 2500", r"Set the time"); tell(plain, "weather clear"); begun = time.monotonic()
+            while off(now := dispatcher(plain, settled["id"], "at work")) > 4: require(time.monotonic() - begun < 240, f"the dispatcher never came back to its board: {now}"); time.sleep(10)
+            say(f"the dispatcher came from {off(was):.0f} blocks away back to {off(now):.1f} blocks from its board within {time.monotonic() - begun:.0f}s")
+            require(str([x, y, z]).strip("[]") in now["board"], f"it remembers another board: {now['board']}")
+            # And it must be of use: walk up to it and open its jobs with one real click. Then watch it for a while.
+            one.request("start"); one.learn_mouse(); one.request(f"watch {settled['id']}")
+            def where():
+                seen = one.state()["watched"].get(settled["id"])
+                if seen: return seen[0], seen[3], seen[2]
+                at = dispatcher(plain, settled["id"], "out of the player's sight")["at"]; return tuple(at)
+            for _ in range(8):
+                one.walk(where, 1.9, "to the dispatcher")
+                if one.click_on(lambda now: (lambda w: w and (w[0], w[1] + .3, w[2]))(now["watched"].get(settled["id"])), lambda on: on == settled["id"], 3, 5): break
+            else: one.picture("no-dispatcher"); require(False, "never got to click the dispatcher")
+            seen = one.screen(lambda s: "rows" in s and s["title"] == "Dispatcher Contracts", "the dispatcher shows no jobs")
+            say(f"the dispatcher offers after the restart: {[(r['title'], round(r['distance']), r['reward']) for r in seen['rows']]}"); require(seen["rows"], "no jobs at the dispatcher"); one.picture("dispatcher"); one.close()
+            time.sleep(60); require(standing(plain, plain, x, z) == y, "the post moved"); one.quit()
     boot(root, "contracts-x", logs, again)
     say("walked contracts: everything above held")
 
