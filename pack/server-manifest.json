@@ -1,6 +1,6 @@
 {
   "name": "Sickos",
-  "version": "0.75.0-beta.20",
+  "version": "0.75.0-beta.21",
   "side": "server",
   "minecraft": "1.21.1",
   "neoforge": "21.1.268",
@@ -180,13 +180,13 @@
     {
       "id": "layered-block-vanilla-immersion",
       "name": "Layered Block Vanilla Immersion",
-      "version": "0.7.0",
+      "version": "0.8.0",
       "side": "both",
       "prerelease": false,
-      "file": "mods/layeredslopegrading-0.7.0.jar",
-      "url": "https://github.com/brooswit-minecraft/layered-block-vanilla-immersion/releases/download/v0.7.0/layeredslopegrading-0.7.0.jar",
-      "sha256": "f6ea293728cbd44b864d0c25738fd251168c2a0e1017e1e62f026e5c2891b7ff",
-      "source": "https://github.com/brooswit-minecraft/layered-block-vanilla-immersion/releases/tag/v0.7.0"
+      "file": "mods/layeredslopegrading-0.8.0.jar",
+      "url": "https://github.com/brooswit-minecraft/layered-block-vanilla-immersion/releases/download/v0.8.0/layeredslopegrading-0.8.0.jar",
+      "sha256": "21c91894ba280f8c293d3f17a7f8cda25acfea69b358090fced769cb05c5e965",
+      "source": "https://github.com/brooswit-minecraft/layered-block-vanilla-immersion/releases/tag/v0.8.0"
     },
     {
       "id": "layered-blocks",

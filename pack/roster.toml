@@ -58,11 +58,11 @@ id = "layered-block-vanilla-immersion"
 name = "Layered Block Vanilla Immersion"
 side = "both"
 repository = "brooswit-minecraft/layered-block-vanilla-immersion"
-tag = "v0.7.0"
-commit = "e4301b94311d1c01413475e01904a4fe691a4412"
+tag = "v0.8.0"
+commit = "2a2d96cd2266f14e35c071746e2741490e29a3e0"
 prerelease = false
-filename = "layeredslopegrading-0.7.0.jar"
-sha256 = "f6ea293728cbd44b864d0c25738fd251168c2a0e1017e1e62f026e5c2891b7ff"
+filename = "layeredslopegrading-0.8.0.jar"
+sha256 = "21c91894ba280f8c293d3f17a7f8cda25acfea69b358090fced769cb05c5e965"
 mods = ["layeredslopedynamicpaths", "layeredslopegrading"]
 bundled = []
 
