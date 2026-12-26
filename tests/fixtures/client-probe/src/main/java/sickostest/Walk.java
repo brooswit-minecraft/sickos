@@ -67,7 +67,7 @@ final class Walk {
         seen.put("eye", player.getEyeY());
         seen.put("yaw", player.getYRot()); seen.put("pitch", player.getXRot());
         seen.put("ground", player.onGround()); seen.put("water", player.isInWater());
-        seen.put("health", player.getHealth());
+        seen.put("health", player.getHealth()); seen.put("food", player.getFoodData().getFoodLevel());
         seen.put("open", game.screen == null ? "none" : game.screen.getClass().getSimpleName());
         seen.put("walked", walked); seen.put("longest", longest); seen.put("bodies", bodies);
         if (game.hitResult instanceof EntityHitResult hit) seen.put("on", hit.getEntity().getUUID().toString());

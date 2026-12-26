@@ -12,6 +12,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import sickos_pack
 from active_suite import SuiteError, require
 from check_contracts import (BOUNTY, CANDIDATE, CIRCUIT, FIXTURE, LOCAL, OPTIONS, RULES, Client, active, ids, left, rows_of, rule, saved, say, tell, test)
+from predict_village import next_village, place, region
 from prove_sickos_world import CHANGED, boot, check_install, install
 
 NEIGHBOR = "Neighbor delivery"
@@ -88,6 +89,19 @@ class Walker(Client):
             if time.monotonic() > end: return now                    # a stream may carry it on
             if now["frame"] >= was["frame"] + 3 and math.dist(now["at"], was["at"]) < .02: return now
             if now["frame"] >= was["frame"] + 3: was = now
+
+    def eat(self):
+        """Eat like a player: food in the hand, eyes to the sky, the right button held; then wait until healed."""
+        end = time.monotonic() + 150
+        while (now := self.state())["food"] < 18 or now["health"] < 18:
+            require(time.monotonic() < end, f"the player does not recover: {now}"); self.alive(now)
+            if now["food"] >= 20: time.sleep(1); continue
+            self.hold("cooked_beef")
+            for _ in range(40):
+                now = self.state(now["tick"]); self.look(now, (now["at"][0] + .5, now["eye"] + 3, now["at"][2]))
+                if now["pitch"] < -60 and now["frame"] > self.looked + 3: break
+            self.xdo("mousedown", 3); time.sleep(2.2); self.xdo("mouseup", 3); time.sleep(.3)
+        self.xdo("key", 9); time.sleep(.3)
 
     def alive(self, now):
         require(now["health"] > 0 and now["bodies"] == 0, f"{self.name} died on the way: {now}")
@@ -186,9 +200,25 @@ def main():
 
     def day(real):
         server = Quiet(real)
+        def village_at(one):
+            """Does a village really stand on the one place of this region where it may? Only its start is worked out, no land is made."""
+            x, z = place(*one)
+            m = server.run(f"execute positioned {x} 64 {z} run locate structure #minecraft:village", r"nearest .*?\((\S+)\) is at \[(-?\d+), ~, (-?\d+)\] \((\d+) blocks|(Could not find.*)", 180)
+            return not m.group(5) and (int(m.group(2)), int(m.group(3))) == (x, z) and m.group(1)
         found = server.run("locate structure #minecraft:village", r"nearest .*?\((\S+)\) is at \[(-?\d+), ~, (-?\d+)\] \((\d+) blocks|(Could not find.*)", 180)
-        require(not found.group(5), "no village near"); vx, vz = int(found.group(2)), int(found.group(3))
+        require(not found.group(5), "no village near"); home = region(int(found.group(2)), int(found.group(3)))
+        require(place(*home) == (int(found.group(2)), int(found.group(3))), "the test's arithmetic does not fit this world")
         say(f"the nearest natural village: {found.group(1)}, {found.group(4)} blocks from the start")
+        around = [(home[0] + i, home[1] + j) for i in range(-3, 4) for j in range(-3, 4)]; real = {one: kind for one in around if (kind := village_at(one))}
+        say(f"of {len(around)} places where a village may stand, {len(real)} hold one: { {place(*k): v for k, v in real.items()} }")
+        near = lambda one: [o for o in around if max(abs(o[0] - one[0]), abs(o[1] - one[1])) == 1]
+        inner = [one for one in real if len(near(one)) == 8]
+        say(f"next-village jobs from the {len(inner)} villages in the middle: {sum(o in real for one in inner for o in near(one))} of {8 * len(inner)} possible goals hold a village")
+        far = lambda a, b: math.dist(place(*a), place(*b))
+        reach = lambda one: [o for o in near(one) if o in real and far(one, o) < 1100]
+        if not reach(home): home = min((one for one in inner if reach(one)), key=lambda one: min(far(one, o) for o in reach(one)), default=None)
+        require(home, "no two villages near each other"); vx, vz = place(*home)
+        say(f"the journeys start in the village at {vx} {vz}, {real[home]}; next villages within reach: {[(place(*o), round(far(home, o))) for o in reach(home)]}")
         server.run(f"forceload add {vx - 40} {vz - 40} {vx + 40} {vz + 40}", r"Marked ", 120)
         end = time.monotonic() + 300
         for cx in range(vx - 40, vx + 41, 16):
@@ -200,7 +230,7 @@ def main():
         spots = [(x, z) for r in range(4, 33, 4) for x, z in ((vx + r, vz), (vx, vz + r), (vx - r, vz), (vx, vz - r), (vx + r, vz + r), (vx - r, vz - r))]
         board = next(((x, z) for x, z in spots if dirt(x, z) and dirt(x + 1, z) and dirt(x, z + 1) and dirt(x + 6, z)), None)
         require(board, "no open ground in the village"); bx, bz = board
-        server.run(f"execute {over(bx, bz)} run setblock ~ ~ ~ dynamicvehicles:dispatch_board", CHANGED)
+        put = lambda: server.run(f"execute {over(bx, bz)} run setblock ~ ~ ~ dynamicvehicles:dispatch_board", CHANGED); put()
         server.run("time set 1000", r"Set the time"); tell(server, "weather clear")
         with Walker(server, work, "Courier", neoforge, logs / "client-1-Courier.log", 91) as one:
             one.join()
@@ -213,10 +243,22 @@ def main():
             else: one.picture("no-start"); require(False, "no open start near the board")
             for part, item in (("head", "iron_helmet"), ("chest", "iron_chestplate"), ("legs", "iron_leggings"), ("feet", "iron_boots")):
                 server.run(f"item replace entity Courier armor.{part} with minecraft:{item}", r"Replaced")
-            server.run("give Courier minecraft:iron_sword", r"Gave")
+            server.run("give Courier minecraft:iron_sword", r"Gave"); server.run("give Courier minecraft:cooked_beef 32", r"Gave")
             server.run("forceload remove all", r"Unmarked|No force loaded|no longer")   # from here the player loads its own land
             by = next(y for y in range(319, -64, -1) if real.block(f"{bx} {y} {bz}", "dynamicvehicles:dispatch_board"))
             one.learn_mouse(); one.xdo("key", 9)   # an empty hand
+            # A board draws its own random id when it is first opened, and with it its jobs. A job may name a place without a village;
+            # that is counted above and cannot be finished by anybody. So before any job is taken, new boards are put here until one offers a real one.
+            boards, goals = 0, []
+            while True:
+                one.walk(lambda: (bx + .5, by, bz + .5), 2.2, "to the board"); require(one.click_on(lambda _: (bx + .5, by + .5, bz + .5), lambda on: on == f"{bx} {by} {bz}", 3, 12), "never looked at the board")
+                one.screen(lambda s: "rows" in s and s["title"] == "Dispatcher Contracts", "no contracts screen"); one.close(); boards += 1
+                ident = [int(v) for v in server.run(f"data get block {bx} {by} {bz} BoardId", r"block data: \[I; (.*?)\]").group(1).split(",")]
+                today = int(server.run("time query gametime", r"The time is (\d+)").group(1)) // 24000
+                goals = [next_village(ident, bx, bz, d) for d in (today, today + 1)]
+                if all(g in reach(home) for g in goals): break
+                require(boards < 60, "no board offers a real next village"); server.run(f"setblock {bx} {by} {bz} air", CHANGED); put(); time.sleep(.5)
+            say(f"board {boards} offers a next-village job to a real village today and tomorrow: {[place(*g) for g in goals]}")
             one.request("start"); one.picture("village")
             say(f"Courier stands in the village in iron armor, with an iron sword and no effects; the board is at {bx} {by} {bz}")
 
@@ -225,7 +267,7 @@ def main():
                 require(one.click_on(lambda _: (bx + .5, by + .5, bz + .5), lambda on: on == f"{bx} {by} {bz}", 3, 12), "never looked at the board")
 
             def take(title):
-                server.run("time set 1000", r"Set the time")             # a new morning, before the job
+                one.eat(); server.run("time set 1000", r"Set the time")  # a new morning, before the job
                 one.request("start"); to_board()
                 try: seen = one.screen(lambda s: "rows" in s and s["title"] == "Dispatcher Contracts", "no contracts screen")
                 except SuiteError as error: raise SuiteError(f"{error}; the player: {one.state()}") from None
@@ -298,7 +340,8 @@ def main():
 
             # ---- a parcel to the next village, rank 2
             job, had = take(NEIGHBOR); to_board(); one.expect(r"\[CHAT\].*Travel to the village location"); one.hold("paper")
-            t = job["steps"][1]["target"]; one.walk(lambda: (t["x"] + .5, -999, t["z"] + .5), 40, "to the next village", 25)
+            t = job["steps"][1]["target"]; require(region(t["x"], t["z"]) in goals, f"another goal than predicted: {t}")
+            say(f"the next village: {real[region(t['x'], t['z'])]} at {t['x']} {t['z']}"); one.walk(lambda: (t["x"] + .5, -999, t["z"] + .5), 40, "to the next village", 25)
             one.expect(r"\[CHAT\].*Deliver parcel to a local villager", 15); somebody, end = None, time.monotonic() + 60
             while not somebody and time.monotonic() < end:
                 time.sleep(2); somebody = active(server, root, "Courier", flush=False)["steps"][2]["target"].get("participant")
