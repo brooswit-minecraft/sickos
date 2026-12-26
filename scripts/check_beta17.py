@@ -5,7 +5,7 @@
   same   BEFORE AFTER      compare two measurements column by column
   place  SERVER LOGS       every slime and blackstone brick layer, beside water, over a restart
 """
-import collections, json, struct, sys, time, zlib
+import collections, json, re, struct, sys, time, zlib
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from active_suite import require
@@ -210,8 +210,40 @@ def layered(world):
     return out, waiting, full
 
 
+PAID = {"glowstone": ("dynamicatmosphere:glowstone_gas", 64), "slime_block": ("dynamicatmosphere:slime_block_gas", 20)}
+
+
+def paid(world):
+    """Everything glowstone and slime are worth in the whole overworld: blocks, layers and gas, in gas units."""
+    layers, gas = collections.Counter(), collections.Counter()
+    for c in chunks(world, -8192, -8192, 8191, 8191):
+        for name, (material, _) in PAID.items():
+            cells = c.get("neoforge:attachments", {}).get("dynamicatmosphere:materials", {}).get(material, {}).get("cells", ())
+            gas[name] += sum(cells[3::4])
+        for s in c.get("sections", ()):
+            b = s.get("block_states")
+            if not b: continue
+            pal = b["palette"]; worth = []
+            for p in pal:
+                m = re.fullmatch(r"(?:minecraft:|dynamicterrain:layered_)(glowstone|slime_block)(?:_side)?", p["Name"])
+                worth.append(m and (m[1], int(p.get("Properties", {}).get("layers", 16))))
+            if not any(worth): continue
+            for v in unpack(b["data"], max(4, (len(pal) - 1).bit_length()), 4096) if "data" in b else [0] * 4096:
+                if worth[v]: layers[worth[v][0]] += worth[v][1]
+    return {n: (layers[n], gas[n], layers[n] * price + gas[n]) for n, (_, price) in PAID.items()}
+
+
 def keep(old, new):
     a, waiting, full = layered(old / "world"); b, _, now = layered(new / "world")
+    # Since Dynamic Atmosphere 1.11.0 glowstone and slime layers turn into gas and back on purpose. So for these two
+    # the world must still hold exactly as much as before, layers and gas together. Everything else must not change.
+    before, after = paid(old / "world"), paid(new / "world")
+    print(f"RESULT glowstone and slime (layers, gas, worth together): {before} before, {after} after", flush=True)
+    require(all(before[n][0] >= 272 and before[n][2] == after[n][2] for n in PAID), "glowstone or slime does not add up")
+    trades = lambda v: re.match(r"dynamicterrain:layered_(glowstone|slime_block)(_side)?\{", v)
+    moved = [(p, v, b.get(p)) for p, v in a.items() if trades(v) and b.get(p) != v] + [(p, None, v) for p, v in b.items() if trades(v) and p not in a]
+    print(f"RESULT places where glowstone or slime layers changed: {len(moved)}; {moved[:5]}", flush=True)
+    a, b = ({p: v for p, v in w.items() if not trades(v)} for w in (a, b))
     require(full <= now, f"{len(full - now)} finished chunks are gone")
     settled = {p: v for p, v in a.items() if (p[0] >> 4, p[2] >> 4) not in waiting}
     changed = [(p, v, b.get(p)) for p, v in settled.items() if b.get(p) != v]
@@ -226,8 +258,8 @@ def keep(old, new):
     # placed grid: every material, 1 to 16 layers, floor and ceiling, whether or not its chunk still waits.
     grid = {p: v for p, v in a.items() if 20 <= p[0] <= 35 and p[1] in (300, 302) and 40 <= p[2] < 40 + len(grid_kinds(old))}
     lost = [(p, v, b.get(p)) for p, v in grid.items() if b.get(p) != v]
-    print(f"RESULT placed grid: {len(grid)} of {32 * len(grid_kinds(old))} layer states in the old world, {len(lost)} changed; {lost[:5]}", flush=True)
-    require(len(grid) == 32 * len(grid_kinds(old)) and not lost, "the placed layers changed")
+    print(f"RESULT placed grid: {len(grid)} of {32 * (len(grid_kinds(old)) - len(PAID))} other layer states in the old world, {len(lost)} changed; {lost[:5]}", flush=True)
+    require(len(grid) == 32 * (len(grid_kinds(old)) - len(PAID)) and not lost, "the placed layers changed")
     require(settled and not changed and not fresh, "layers of the old world changed")
 
 
