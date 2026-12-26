@@ -20,6 +20,7 @@ NEIGHBOR = "Neighbor delivery"
 RULES[NEIGHBOR] = (6, 100, 20, 0, 0, 2, 25)
 FOUND = "Found a trading post"
 RULES[FOUND] = (14, 100, 12, 0, 0, 1, 25)
+FOCUS = os.environ.get("FOCUS") == "1"   # only the founding, close by, with the restart
 QUESTIONS = r"save-all$|data get |execute (positioned \S+ \S+ \S+ )?if |clear \w+ \S+ 0$|time query "
 
 
@@ -119,7 +120,7 @@ class Walker(Client):
             if way["id"] == number: return way
             require(time.monotonic() < end, "no way planned"); time.sleep(.05)
 
-    def walk(self, where, near, what, minutes=6):
+    def walk(self, where, near, what, minutes=6, settle=.8):
         """Walk to a place, or after somebody: `where` gives the goal anew for each stretch."""
         begun, stuck, plans, doors, ends = time.monotonic(), 0, 0, 0, []
         while True:
@@ -130,7 +131,7 @@ class Walker(Client):
                     if now["ground"] or now["water"]: break
                     now = self.state(now["tick"])
                 came = now["at"]; now = self.rest(); off = math.hypot(goal[0] - now["at"][0], goal[2] - now["at"][2])
-                if off <= near + .8: return stuck
+                if off <= near + settle: return stuck
                 stuck += 1; say(f"{what}: came to {[round(v, 2) for v in came]}, then moved without a key to {[round(v, 2) for v in now['at']]} by way of {self.drift}, against {str(now.get('against'))[:300]}"); continue
             state = f"{what}: at {[round(v, 1) for v in now['at']]}, goal {[round(v, 1) for v in goal]}, stuck {stuck}, plans {plans}, last ends {ends[-8:]}"
             if time.monotonic() - begun > minutes * 60 or stuck > 25 or plans > 150:
@@ -257,38 +258,8 @@ def main():
 
     def day(plain):
         server = Quiet(plain)
-        def village_at(one):
-            """Does a village really stand on the one place of this region where it may? Only its start is worked out, no land is made."""
-            x, z = place(*one)
-            m = server.run(f"execute positioned {x} 64 {z} run locate structure #minecraft:village", r"nearest .*?\((\S+)\) is at \[(-?\d+), ~, (-?\d+)\] \((\d+) blocks|(Could not find.*)", 180)
-            return not m.group(5) and (int(m.group(2)), int(m.group(3))) == (x, z) and m.group(1)
-        found = server.run("locate structure #minecraft:village", r"nearest .*?\((\S+)\) is at \[(-?\d+), ~, (-?\d+)\] \((\d+) blocks|(Could not find.*)", 180)
-        require(not found.group(5), "no village near"); home = region(int(found.group(2)), int(found.group(3)))
-        require(place(*home) == (int(found.group(2)), int(found.group(3))), "the test's arithmetic does not fit this world")
-        say(f"the nearest natural village: {found.group(1)}, {found.group(4)} blocks from the start")
-        around = [(home[0] + i, home[1] + j) for i in range(-3, 4) for j in range(-3, 4)]; real = {one: kind for one in around if (kind := village_at(one))}
-        say(f"of {len(around)} places where a village may stand, {len(real)} hold one: { {place(*k): v for k, v in real.items()} }")
-        near = lambda one: [o for o in around if max(abs(o[0] - one[0]), abs(o[1] - one[1])) == 1]
-        inner = [one for one in real if len(near(one)) == 8]
-        say(f"next-village jobs from the {len(inner)} villages in the middle: {sum(o in real for one in inner for o in near(one))} of {8 * len(inner)} possible goals hold a village")
-        far = lambda a, b: math.dist(place(*a), place(*b))
-        reach = lambda one: [o for o in near(one) if o in real and far(one, o) < 1100]
-        if not reach(home): home = min((one for one in inner if reach(one)), key=lambda one: min(far(one, o) for o in reach(one)), default=None)
-        require(home, "no two villages near each other"); vx, vz = place(*home)
-        say(f"the journeys start in the village at {vx} {vz}, {real[home]}; next villages within reach: {[(place(*o), round(far(home, o))) for o in reach(home)]}")
-        server.run(f"forceload add {vx - 40} {vz - 40} {vx + 40} {vz + 40}", r"Marked ", 120)
-        end = time.monotonic() + 300
-        for cx in range(vx - 40, vx + 41, 16):
-            for cz in range(vz - 40, vz + 41, 16):
-                while not test(server, f"if loaded {cx} 0 {cz}"): require(time.monotonic() < end, "no land"); time.sleep(1)
-        # open, natural ground for the board, the one block a player would craft and bring; and for the player's first steps
         over = lambda x, z: f"positioned {x + .5} 0 {z + .5} positioned over motion_blocking_no_leaves"
         dirt = lambda x, z: any(test(server, f"{over(x, z)} if block ~ ~-1 ~ {b}") for b in ("#minecraft:dirt", "minecraft:dirt_path", "#minecraft:sand"))
-        spots = [(x, z) for r in range(4, 33, 4) for x, z in ((vx + r, vz), (vx, vz + r), (vx - r, vz), (vx, vz - r), (vx + r, vz + r), (vx - r, vz - r))]
-        board = next(((x, z) for x, z in spots if dirt(x, z) and dirt(x + 1, z) and dirt(x, z + 1) and dirt(x + 6, z)), None)
-        require(board, "no open ground in the village"); bx, bz = board
-        # The founding job puts its board on one fixed column. What stands there, on the places without a village, in this pack's own land?
-        # The land is smoothed a while after it is made, so each column is read twice: at once, and when nothing changed for a minute.
         def column(x, z):
             """The four cells from the board's cell up, by name."""
             seen = lambda up, block: test(server, f"positioned {x} 0 {z} positioned over motion_blocking_no_leaves if block ~ ~{up} ~ {block}")
@@ -297,20 +268,68 @@ def main():
         def new(what):                                                                    # the fix: from the top of a layer, plants give way
             what = what[1:] if what[0].startswith("dynamicterrain:") else what
             return what[0] in ("air", "water", "plant", "flower", "snow") and all(n in ("air", "plant", "flower", "snow") for n in what[1:3])
-        # All 29 places were read in run 51890975458 (the release founds on 11, the fix on 29); here only those within a walk's reach.
-        spot = {one: tuple(v + 8 for v in place(*one)) for one in around if one not in real and far(home, one) < 1100}
-        for x, z in spot.values():
-            server.run(f"forceload add {x} {z}", r"Marked ", 120); end = time.monotonic() + 120
-            while not test(server, f"if loaded {x} 0 {z}"): require(time.monotonic() < end, f"no land at {x} {z}"); time.sleep(.3)
-            say(f"founding place {x} {z}, land just made: {column(x, z)}")
-        land, same = {}, time.monotonic(); end = same + 600
-        while time.monotonic() < min(same + 60, end):
-            now = {one: column(*spot[one]) for one in spot}
-            if now != land: land, same = now, time.monotonic()
-            time.sleep(5)
-        for one, (x, z) in spot.items(): say(f"founding place {x} {z}, land at rest: {land[one]}: release {'founds' if old(land[one]) else 'STUCK'}, fix {'founds' if new(land[one]) else 'STUCK'}")
-        say(f"of {len(land)} places without a village the release can found on {sum(map(old, land.values()))}, the fix on {sum(map(new, land.values()))}")
-        server.run("forceload remove all", r"Unmarked|No force loaded|no longer"); server.run(f"forceload add {vx - 40} {vz - 40} {vx + 40} {vz + 40}", r"Marked ", 120)
+        far = lambda a, b: math.dist(place(*a), place(*b))
+        if FOCUS:
+            # SETUP BY COMMAND, all of it before any job is taken: the board is put on open ground of the next region, close to the one founding
+            # place where run 51900056891 founded on a ten-layer slope, and one villager stands by for the three short jobs that rank 2 needs.
+            home, spot = (1, 0), tuple(v + 8 for v in place(0, 0)); require(spot == (408, 376), f"another world: {spot}")
+            server.run("forceload add 536 296 664 456", r"Marked ", 120); server.run(f"forceload add {spot[0] - 24} {spot[1] - 24} {spot[0] + 24} {spot[1] + 24}", r"Marked ", 120); end = time.monotonic() + 600
+            for x, z in [(x, z) for x in range(536, 665, 16) for z in range(296, 457, 16)] + [spot]:
+                while not test(server, f"if loaded {x} 0 {z}"): require(time.monotonic() < end, "no land"); time.sleep(.5)
+            land, same = {}, time.monotonic()
+            while time.monotonic() < min(same + 60, end):
+                now = {(0, 0): column(*spot)}
+                if now != land: land, same = now, time.monotonic()
+                time.sleep(5)
+            say(f"founding place {spot[0]} {spot[1]}, land at rest: {land[0, 0]}: release {'founds' if old(land[0, 0]) else 'STUCK'}, fix {'founds' if new(land[0, 0]) else 'STUCK'}")
+            spots = sorted(((x, z) for x in range(552, 649, 8) for z in range(312, 441, 8)), key=lambda s: math.dist(s, spot))
+            board = next(((x, z) for x, z in spots if all(dirt(x + i, z + j) for i, j in ((0, 0), (1, 0), (0, 1), (-1, 0), (0, -1), (6, 0), (20, 0)))), None)
+            require(board, "no open ground for the board"); bx, bz = board; say(f"SETUP: the board stands at {bx} {bz}, {math.dist(board, spot):.0f} blocks from the founding place")
+            server.run(f"execute {over(bx + 20, bz)} run summon minecraft:villager ~ ~ ~ {{NoAI:1b,PersistenceRequired:1b}}", r"Summoned")
+        else:
+            def village_at(one):
+                """Does a village really stand on the one place of this region where it may? Only its start is worked out, no land is made."""
+                x, z = place(*one)
+                m = server.run(f"execute positioned {x} 64 {z} run locate structure #minecraft:village", r"nearest .*?\((\S+)\) is at \[(-?\d+), ~, (-?\d+)\] \((\d+) blocks|(Could not find.*)", 180)
+                return not m.group(5) and (int(m.group(2)), int(m.group(3))) == (x, z) and m.group(1)
+            found = server.run("locate structure #minecraft:village", r"nearest .*?\((\S+)\) is at \[(-?\d+), ~, (-?\d+)\] \((\d+) blocks|(Could not find.*)", 180)
+            require(not found.group(5), "no village near"); home = region(int(found.group(2)), int(found.group(3)))
+            require(place(*home) == (int(found.group(2)), int(found.group(3))), "the test's arithmetic does not fit this world")
+            say(f"the nearest natural village: {found.group(1)}, {found.group(4)} blocks from the start")
+            around = [(home[0] + i, home[1] + j) for i in range(-3, 4) for j in range(-3, 4)]; real = {one: kind for one in around if (kind := village_at(one))}
+            say(f"of {len(around)} places where a village may stand, {len(real)} hold one: { {place(*k): v for k, v in real.items()} }")
+            near = lambda one: [o for o in around if max(abs(o[0] - one[0]), abs(o[1] - one[1])) == 1]
+            inner = [one for one in real if len(near(one)) == 8]
+            say(f"next-village jobs from the {len(inner)} villages in the middle: {sum(o in real for one in inner for o in near(one))} of {8 * len(inner)} possible goals hold a village")
+            reach = lambda one: [o for o in near(one) if o in real and far(one, o) < 1100]
+            if not reach(home): home = min((one for one in inner if reach(one)), key=lambda one: min(far(one, o) for o in reach(one)), default=None)
+            require(home, "no two villages near each other"); vx, vz = place(*home)
+            say(f"the journeys start in the village at {vx} {vz}, {real[home]}; next villages within reach: {[(place(*o), round(far(home, o))) for o in reach(home)]}")
+            server.run(f"forceload add {vx - 40} {vz - 40} {vx + 40} {vz + 40}", r"Marked ", 120)
+            end = time.monotonic() + 300
+            for cx in range(vx - 40, vx + 41, 16):
+                for cz in range(vz - 40, vz + 41, 16):
+                    while not test(server, f"if loaded {cx} 0 {cz}"): require(time.monotonic() < end, "no land"); time.sleep(1)
+            # open, natural ground for the board, the one block a player would craft and bring; and for the player's first steps
+            spots = [(x, z) for r in range(4, 33, 4) for x, z in ((vx + r, vz), (vx, vz + r), (vx - r, vz), (vx, vz - r), (vx + r, vz + r), (vx - r, vz - r))]
+            board = next(((x, z) for x, z in spots if dirt(x, z) and dirt(x + 1, z) and dirt(x, z + 1) and dirt(x + 6, z)), None)
+            require(board, "no open ground in the village"); bx, bz = board
+            # The founding job puts its board on one fixed column. What stands there, on the places without a village, in this pack's own land?
+            # The land is smoothed a while after it is made, so each column is read twice: at once, and when nothing changed for a minute.
+            # All 29 places were read in run 51890975458 (the release founds on 11, the fix on 29); here only those within a walk's reach.
+            spot = {one: tuple(v + 8 for v in place(*one)) for one in around if one not in real and far(home, one) < 1100}
+            for x, z in spot.values():
+                server.run(f"forceload add {x} {z}", r"Marked ", 120); end = time.monotonic() + 120
+                while not test(server, f"if loaded {x} 0 {z}"): require(time.monotonic() < end, f"no land at {x} {z}"); time.sleep(.3)
+                say(f"founding place {x} {z}, land just made: {column(x, z)}")
+            land, same = {}, time.monotonic(); end = same + 600
+            while time.monotonic() < min(same + 60, end):
+                now = {one: column(*spot[one]) for one in spot}
+                if now != land: land, same = now, time.monotonic()
+                time.sleep(5)
+            for one, (x, z) in spot.items(): say(f"founding place {x} {z}, land at rest: {land[one]}: release {'founds' if old(land[one]) else 'STUCK'}, fix {'founds' if new(land[one]) else 'STUCK'}")
+            say(f"of {len(land)} places without a village the release can found on {sum(map(old, land.values()))}, the fix on {sum(map(new, land.values()))}")
+            server.run("forceload remove all", r"Unmarked|No force loaded|no longer"); server.run(f"forceload add {vx - 40} {vz - 40} {vx + 40} {vz + 40}", r"Marked ", 120)
         put = lambda: server.run(f"execute {over(bx, bz)} run setblock ~ ~ ~ dynamicvehicles:dispatch_board", CHANGED); put()
         server.run("time set 1000", r"Set the time"); tell(server, "weather clear")
         with Walker(server, work, "Courier", neoforge, logs / "client-1-Courier.log", 91) as one:
@@ -330,13 +349,19 @@ def main():
             one.request("start"); one.learn_mouse(); one.xdo("key", 9)   # count from here; an empty hand
             # A board can stand sunk beside a tall layer that hides its side: then a player looks at the top that shows, so both are tried in turn.
             board_sight = lambda _: (bx + .5, by + (.5 if int(time.monotonic() / 3) % 2 else 1.), bz + .5)
+            def to_board():
+                """Up to the board, and one real click on it: whoever has it under the crosshair is close enough, as in the game."""
+                for n in range(6):
+                    one.walk(lambda: (bx + .5, by, bz + .5), 2.2, "to the board", settle=1.8)
+                    if one.click_on(board_sight, lambda on: on == f"{bx} {by} {bz}", 3, 18 if n == 5 else 7): return
+                one.picture("no-board"); require(False, f"never looked at the board: {one.state()}")
             # A board draws its own random id when it is first opened, and with it its jobs. A job may name a place without a village;
             # that is counted above and cannot be finished by anybody. So before any job is taken, new boards are put here until one offers a real one.
             def new_board(job, good):
                 """New boards on the same spot, until one offers this job to a place where it can be done."""
                 boards = 0
                 while True:
-                    one.walk(lambda: (bx + .5, by, bz + .5), 2.2, "to the board"); require(one.click_on(board_sight, lambda on: on == f"{bx} {by} {bz}", 3, 18), "never looked at the board")
+                    to_board()
                     one.screen(lambda s: "rows" in s and s["title"] == "Dispatcher Contracts", "no contracts screen"); one.close(); boards += 1
                     ident = [int(v) for v in server.run(f"data get block {bx} {by} {bz} BoardId", r"block data: \[I; (.*?)\]").group(1).split(",")]
                     now = int(server.run("time query gametime", r"The time is (\d+)").group(1))   # offers change every 24000 ticks of the world
@@ -346,11 +371,7 @@ def main():
                 say(f"board {boards} offers {job} to a usable place for as long as these journeys take: {[place(*g) for g in goals]}"); return goals
             new_board("local_courier", lambda g: True)
             one.request("start"); one.picture("village")
-            say(f"Courier stands in the village in iron armor, with an iron sword and no effects; the board is at {bx} {by} {bz}")
-
-            def to_board():
-                one.walk(lambda: (bx + .5, by, bz + .5), 2.2, "to the board")
-                require(one.click_on(board_sight, lambda on: on == f"{bx} {by} {bz}", 3, 18), "never looked at the board")
+            say(f"Courier stands {'at the board' if FOCUS else 'in the village'} in iron armor, with an iron sword and no effects; the board is at {bx} {by} {bz}")
 
             def take(title):
                 one.eat(); server.run("time set 1000", r"Set the time")  # a new morning, before the job
