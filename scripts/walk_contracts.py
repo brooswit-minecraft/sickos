@@ -10,7 +10,7 @@ import argparse, hashlib, json, math, os, re, shutil, sys, time
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import sickos_pack
-from active_suite import require
+from active_suite import SuiteError, require
 from check_contracts import (BOUNTY, CANDIDATE, CIRCUIT, FIXTURE, LOCAL, OPTIONS, RULES, Client, active, ids, left, rows_of, rule, saved, say, tell, test)
 from prove_sickos_world import CHANGED, boot, check_install, install
 
@@ -31,7 +31,7 @@ class Quiet:
 
 
 class Walker(Client):
-    held, turn = frozenset(), None
+    held, turn, looked = frozenset(), None, -9
 
     def join(self):
         self.server.expect(rf"{self.name} joined the game", 900, f"{self.name} to join")
@@ -64,20 +64,30 @@ class Walker(Client):
         self.held = frozenset(names)
 
     def learn_mouse(self):
-        """How far does the view turn for a real mouse move?"""
+        """How far does the view turn for a real mouse move? And how many pictures does this machine draw?"""
+        was = self.state(); time.sleep(5); now = self.state(was["tick"]); say(f"the client draws {(now['frame'] - was['frame']) / 5:.0f} pictures and runs {(now['tick'] - was['tick']) / 5:.0f} ticks a second")
         self.keys(); self.xdo("mousemove_relative", "--", 5, 0); time.sleep(1); was = self.state(); self.xdo("mousemove_relative", "--", 100, 0); time.sleep(1.2)
         now = self.state(was["tick"] + 6); self.turn = (now["yaw"] - was["yaw"]) / 100
         say(f"100 dots of mouse turn the view by {self.turn * 100:.1f} degrees")
         require(.03 < self.turn < 1, "the mouse does not turn the player")
 
     def look(self, now, point, share=.85):
-        """One mouse move toward a point. Says how far off the view was."""
+        """One mouse move toward a point, once the last one shows in the picture. Says how far off the view was."""
         dx, dy, dz = point[0] - now["at"][0], point[1] - now["eye"], point[2] - now["at"][2]
         yaw = (math.degrees(math.atan2(-dx, dz)) - now["yaw"] + 180) % 360 - 180
         pitch = -math.degrees(math.atan2(dy, math.hypot(dx, dz))) - now["pitch"]
         move = [max(-300, min(300, round(a * share / self.turn))) for a in (yaw, pitch)]
-        if any(move): self.xdo("mousemove_relative", "--", *move)
+        if any(move) and now["frame"] >= self.looked + 3: self.xdo("mousemove_relative", "--", *move); self.looked = now["frame"]
         return yaw, pitch
+
+    def rest(self):
+        """Let go of the keys and wait until the player stands still."""
+        self.keys(); was = self.state(); end = time.monotonic() + 10
+        while True:
+            now = self.state(was["tick"] + 6); self.alive(now)
+            if time.monotonic() > end: return now                    # a stream may carry it on
+            if now["frame"] >= was["frame"] + 3 and math.dist(now["at"], was["at"]) < .02: return now
+            if now["frame"] >= was["frame"] + 3: was = now
 
     def alive(self, now):
         require(now["health"] > 0 and now["bodies"] == 0, f"{self.name} died on the way: {now}")
@@ -99,7 +109,9 @@ class Walker(Client):
             goal = where(); now = self.state(); self.alive(now)
             off = math.hypot(goal[0] - now["at"][0], goal[2] - now["at"][2])
             if off <= near + .3 and (goal[1] < -900 or abs(goal[1] - now["at"][1]) <= 2.8):
-                self.keys(); return stuck
+                now = self.rest(); off = math.hypot(goal[0] - now["at"][0], goal[2] - now["at"][2])
+                if off <= near + .8: return stuck
+                stuck += 1; continue
             state = f"{what}: at {[round(v, 1) for v in now['at']]}, goal {[round(v, 1) for v in goal]}, stuck {stuck}, plans {plans}, last ends {ends[-8:]}"
             if time.monotonic() - begun > minutes * 60 or stuck > 25 or plans > 150:
                 self.keys(); self.picture(f"lost-{plans}"); require(False, f"the player never got there on foot; {state}")
@@ -123,7 +135,7 @@ class Walker(Client):
                     if self.click_on(lambda _: (door[0], door[1] + .9, door[2]), lambda on: on.split()[::2] == block.split()[::2], 3, 5): doors += 1
                     opened.add(tuple(door[:3])); time.sleep(.6); moved = time.monotonic(); continue
                 yaw, _ = self.look(now, (aim[0], now["eye"] - .4, aim[2]))
-                keys = {"w"} if abs(yaw) < 40 else set()
+                keys = {"w"} if abs(yaw) < 35 else set()
                 waiting = time.monotonic() - moved
                 if now["water"] or aim[1] - y > .6 or (waiting > 1.5 and int(waiting * 2) % 2): keys.add("space")
                 if waiting > 4:
@@ -136,7 +148,8 @@ class Walker(Client):
         while time.monotonic() < end:
             spot = point(now)
             if spot:
-                if wanted(now["on"]): self.xdo("click", button); return True
+                if wanted(now["on"]) and now["frame"] >= self.looked + 3: self.xdo("click", button); return True
+                if wanted(now["on"]): now = self.state(now["tick"]); continue
                 self.look(now, spot)
             now = self.state(now["tick"] + 2)
         return False
@@ -159,7 +172,8 @@ def main():
     roster = sickos_pack.load_roster(); neoforge = roster["pack"]["versions"]["neoforge"]
     install(work / "client-Courier", a.bootstrap.resolve(), a.installer.resolve(), "client")
     check_install(roster, work / "client-Courier", "client")
-    (work / "client-Courier/options.txt").write_text(OPTIONS + "autoJump:true\nrawMouseInput:false\nmouseSensitivity:0.5\n")
+    (work / "client-Courier/options.txt").write_text(OPTIONS.replace("maxFps:15", "maxFps:30").replace("guiScale:2", "guiScale:1")
+        + "graphicsMode:0\nparticles:2\nrenderClouds:\"false\"\nao:false\nentityShadows:false\nmipmapLevels:0\nautoJump:true\nrawMouseInput:false\nmouseSensitivity:0.5\n")
     require(CANDIDATE, "this test is for the commit under review")
     for mods in (root / "mods", work / "client-Courier/mods"):
         pinned, = mods.glob("dynamiccontracts-*.jar"); pinned.unlink(); shutil.copy(CANDIDATE, mods / "dynamiccontracts-candidate.jar")
@@ -213,7 +227,8 @@ def main():
             def take(title):
                 server.run("time set 1000", r"Set the time")             # a new morning, before the job
                 one.request("start"); to_board()
-                seen = one.screen(lambda s: "rows" in s and s["title"] == "Dispatcher Contracts", "no contracts screen")
+                try: seen = one.screen(lambda s: "rows" in s and s["title"] == "Dispatcher Contracts", "no contracts screen")
+                except SuiteError as error: raise SuiteError(f"{error}; the player: {one.state()}") from None
                 say(f"the board offers: {[(r['title'], round(r['distance']), r['reward']) for r in seen['rows']]}")
                 rows = rows_of(seen); require(title in rows, f"no {title} on the board")
                 require(len(rows) <= (seen["height"] - 56) // 40, "the offer list needs scrolling")

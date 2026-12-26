@@ -11,6 +11,7 @@ import net.minecraft.client.Screenshot;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.fml.common.Mod;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
+import net.neoforged.neoforge.client.event.RenderFrameEvent;
 import net.neoforged.neoforge.common.NeoForge;
 
 /** THROWAWAY: tells the test which screen the real client shows, takes pictures and quits on request. It never clicks. */
@@ -23,6 +24,7 @@ public final class ClientProbe {
 
     public ClientProbe() {
         NeoForge.EVENT_BUS.addListener(this::tick);
+        NeoForge.EVENT_BUS.addListener((RenderFrameEvent.Post event) -> walk.frames++);
     }
 
     private void tick(ClientTickEvent.Post event) {

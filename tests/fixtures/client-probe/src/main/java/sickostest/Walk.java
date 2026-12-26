@@ -37,6 +37,7 @@ final class Walk {
     private final Set<String> watched = new HashSet<>();
     private LocalPlayer same;
     private long ticks;
+    long frames;                                     // the game takes keys and mouse once per drawn frame
     private double lastX, lastZ, walked, longest;
     private int bodies;
 
@@ -61,7 +62,7 @@ final class Walk {
         lastX = player.getX(); lastZ = player.getZ();
         if (++ticks % 2 != 0) return;
         Map<String, Object> seen = new LinkedHashMap<>();
-        seen.put("tick", ticks);
+        seen.put("tick", ticks); seen.put("frame", frames);
         seen.put("at", new double[] {player.getX(), player.getY(), player.getZ()});
         seen.put("eye", player.getEyeY());
         seen.put("yaw", player.getYRot()); seen.put("pitch", player.getXRot());
