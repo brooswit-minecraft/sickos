@@ -206,8 +206,31 @@ def main():
         """The one board of the new post, and its one dispatcher."""
         tops = [y for y in range(319, -64, -1) if plain.block(f"{x} {y} {z}", "dynamicvehicles:dispatch_board")]; require(len(tops) == 1, f"boards at the new post: {tops}")
         who = f'@e[type=villager,x={x - 12},y=-64,z={z - 12},dx=24,dy=384,dz=24,nbt={{VillagerData:{{profession:"dynamicvehicles:dispatcher"}}}}'
-        require(test(server, f"if entity {who}]"), "no dispatcher at the new post")
-        require(not test(server, f"if entity {who},limit=1,sort=random,tag=never]"), "the selector does not select"); return tops[0]
+        many = int(server.run(f"execute if entity {who}]", r"Test (?:passed, count: (\d+)|failed)").group(1) or 0)
+        say(f"at the new post: boards at {tops}, dispatchers counted: {many}"); require(many == 1, f"{many} dispatchers at the new post"); return tops[0]
+
+    # every sloped block of the pack, with its properties, to name exactly what stands somewhere
+    with zipfile.ZipFile(next((root / "mods").glob("layeredslopes-0*.jar"))) as jar:
+        sloped = {}
+        for n in jar.namelist():
+            if re.fullmatch(r"assets/dynamicterrain/blockstates/layered_\w+\.json", n):
+                props = sloped.setdefault(f"dynamicterrain:{Path(n).stem}", {})
+                for key in json.loads(jar.read(n)).get("variants", {}):
+                    for pair in filter(None, key.split(",")): name, value = pair.split("="); props.setdefault(name, {})[value] = 1
+    words = ("grass", "dirt", "sand", "terracotta", "stone", "snow", "podzol", "gravel")
+    layers = sorted(sloped, key=lambda n: next((k for k, word in enumerate(words) if word in n), 99)); require(len(layers) > 20, "the sloped blocks are not known")
+    kinds = [("air", "minecraft:air"), ("water", "minecraft:water"), ("leaves", "#minecraft:leaves"), ("snow", "minecraft:snow"), ("flower", "#minecraft:flowers"), ("plant", "#minecraft:replaceable")]
+    ground = [(n, f"minecraft:{n}") for n in ("grass_block", "dirt", "coarse_dirt", "podzol", "stone", "sand", "red_sand", "gravel", "snow_block", "terracotta", "sandstone", "clay", "mycelium", "moss_block", "andesite", "diorite", "granite")]
+    ground += [("some terracotta", "#minecraft:terracotta"), ("some log", "#minecraft:logs"), ("board", "dynamicvehicles:dispatch_board")]
+    def cell(plain, x, y, z):
+        """One block by name; a sloped one with every property."""
+        at = f"{x} {y} {z}"; name, block = next(((n, b) for n, b in kinds + ground + [(n, n) for n in layers] if plain.block(at, b)), ("other", None))
+        props = {"layers": map(str, range(1, 9))} if name == "snow" else sloped.get(name, {})
+        found = {k: next((v for v in values if plain.block(at, f"{block}[{k}={v}]")), "?") for k, values in props.items()}
+        return name + (f"[{','.join(f'{k}={v}' for k, v in found.items())}]" if found else "")
+    def site(plain, x, z):
+        """The land at one column, from two above its highest block down to three below it."""
+        top = next(y for y in range(319, -64, -1) if not plain.block(f"{x} {y} {z}", "minecraft:air")); return {y: cell(plain, x, y, z) for y in range(top + 2, top - 4, -1)}
 
     def day(plain):
         server = Quiet(plain)
@@ -243,14 +266,10 @@ def main():
         require(board, "no open ground in the village"); bx, bz = board
         # The founding job puts its board on one fixed column. What stands there, on the places without a village, in this pack's own land?
         # The land is smoothed a while after it is made, so each column is read twice: at once, and when nothing changed for a minute.
-        with zipfile.ZipFile(next((root / "mods").glob("layeredslopes-*.jar"))) as jar:
-            layers = sorted({f"dynamicterrain:{Path(n).stem}" for n in jar.namelist() if re.fullmatch(r"assets/dynamicterrain/blockstates/layered_\w+\.json", n)},
-                key=lambda n: next((k for k, word in enumerate(("grass", "dirt", "sand", "terracotta", "stone", "snow", "podzol", "gravel")) if word in n), 99))
-        kinds = [("air", "minecraft:air"), ("water", "minecraft:water"), ("leaves", "#minecraft:leaves"), ("snow", "minecraft:snow"), ("flower", "#minecraft:flowers"), ("plant", "#minecraft:replaceable")]
         def column(x, z):
             """The four cells from the board's cell up, by name."""
-            cell = lambda up, block: test(server, f"positioned {x} 0 {z} positioned over motion_blocking_no_leaves if block ~ ~{up} ~ {block}")
-            return [next((n for n, b in kinds + [(n, n) for n in layers] if cell(up, b)), "other") for up in range(4)]
+            seen = lambda up, block: test(server, f"positioned {x} 0 {z} positioned over motion_blocking_no_leaves if block ~ ~{up} ~ {block}")
+            return [next((n for n, b in kinds + [(n, n) for n in layers] if seen(up, b)), "other") for up in range(4)]
         old = lambda what: what[0] in ("air", "water") and what[1:3] == ["air", "air"]     # the release: air or water, two of air above it
         def new(what):                                                                    # the fix: from the top of a layer, plants give way
             what = what[1:] if what[0].startswith("dynamicterrain:") else what
@@ -361,14 +380,23 @@ def main():
             goals = new_board("supply_post", lambda g: g in (hard or near_by))
             server.run("give Courier minecraft:oak_log 64", r"Gave"); job, had = take(FOUND); one.xdo("key", 9)
             t = job["steps"][0]["target"]; require(region(t["x"], t["z"]) in goals, f"another goal than predicted: {t}")
-            say(f"the new post: {t['x']} {t['z']}, wants {job['steps'][1]['step']['count']} logs"); one.walk(lambda: (t["x"] + .5, -999, t["z"] + .5), 6, "to the new post", 25)
+            say(f"the new post: {t['x']} {t['z']}, wants {job['steps'][1]['step']['count']} logs"); spot_at = lambda: (t["x"] + .5, -999, t["z"] + .5)
+            one.walk(spot_at, 22, "to the edge of the new post", 25); before = site(plain, t["x"], t["z"]); waits = active(server, root, "Courier", flush=False)
+            require(waits["cursor"] == 0 and one.count("minecraft:oak_log") == 64, "the job went on before the player arrived")
+            say(f"the site just before the arrival, player at {one.state()['at']}, 64 logs in hand, the first step still open: {before}"); one.walk(spot_at, 6, "to the new post", 5)
             try: paid(job, had, 30)
             except SuiteError as error:
                 now = active(server, root, "Courier", flush=False); at = one.state()["at"]
                 raise SuiteError(f"{error}; step {now and now['cursor']}, player at {at}, logs left {one.count('minecraft:oak_log')}, the board's column {column(t['x'], t['z'])}") from None
             one.picture("founded"); require(one.count("minecraft:oak_log") == 0, "logs left over")
-            settled.update(x=t["x"], z=t["z"], y=standing(server, plain, t["x"], t["z"])); below = next((n for n in layers if plain.block(f"{t['x']} {settled['y'] - 1} {t['z']}", n)), "no layer")
-            say(f"the new post stands at {t['x']} {settled['y']} {t['z']} with its dispatcher, on {below}; before it was built the column was {land[region(t['x'], t['z'])]}")
+            settled.update(x=t["x"], z=t["z"], y=standing(server, plain, t["x"], t["z"])); y = settled["y"]
+            after = {at: cell(plain, t["x"], at, t["z"]) for at in sorted({*before, *range(y - 2, y + 3)}, reverse=True)}
+            say(f"the site after the founding, board at {t['x']} {y} {t['z']}: {after}")
+            require(all(after[at] == was for at, was in before.items() if at < y), "the ground under the board changed")
+            require(after[y] == "board" and after[y + 1] == after[y + 2] == "air", "no room for the dispatcher")
+            require(before.get(y, "air").split("[")[0] in ("air", "plant", "flower", "snow"), "the board replaced a real block")
+            say(f"the board replaced {before.get(y, 'air')} and stands on {after[y - 1]}, unchanged; the release looked at {land[region(t['x'], t['z'])]} and {'would have founded' if old(land[region(t['x'], t['z'])]) else 'would have been stuck'}")
+            settled["owned"] = one.emeralds()
             now = saved(server, root, flush=False); require(len(now["Completed"]) == len(now["Scores"]) == 4, "not four jobs, one score each")
             say("four jobs from the board to the pay, all on foot, one score and one pay each")
             one.quit()
@@ -376,13 +404,14 @@ def main():
     boot(root, "contracts-w", logs, day)
 
     def again(plain):
-        """After a restart the post still stands once, with one dispatcher, and nothing is open or paid twice."""
+        """After a restart the player comes back to the same one post, and nothing is open or paid twice."""
         x, y, z = settled["x"], settled["y"], settled["z"]
-        plain.run(f"forceload add {x} {z}", r"Marked ", 120); end = time.monotonic() + 120
-        while not test(plain, f"if loaded {x} 0 {z}"): require(time.monotonic() < end, "the post's land does not load"); time.sleep(.5)
-        time.sleep(5); require(standing(plain, plain, x, z) == y, "the post moved")
-        now = saved(plain, root); require(len(now["Completed"]) == len(now["Scores"]) == 4 and not now["Active"], "the restart changed the jobs")
-        say(f"after a restart the post still stands at {x} {y} {z} with one dispatcher; four jobs, four scores, none open")
+        with Walker(plain, work, "Courier", neoforge, logs / "client-2-Courier.log", 91) as one:
+            one.join(); time.sleep(20); require(standing(plain, plain, x, z) == y, "the post moved")
+            now = saved(plain, root, flush=False); require(len(now["Completed"]) == len(now["Scores"]) == 4 and not now["Active"], "the restart changed the jobs")
+            require(one.emeralds() == settled["owned"] and one.count("minecraft:oak_log") == 0, "the restart changed what the player owns")
+            say(f"after a restart: the post still at {x} {y} {z} with one dispatcher, on {cell(plain, x, y - 1, z)}; four jobs, four scores, none open, {settled['owned']} emeralds as before")
+            one.picture("restarted"); one.quit()
     boot(root, "contracts-x", logs, again)
     say("walked contracts: everything above held")
 
