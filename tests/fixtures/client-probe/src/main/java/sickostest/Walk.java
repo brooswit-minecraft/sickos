@@ -80,7 +80,19 @@ final class Walk {
                 var c = e.getBoundingBox().getCenter(); found.put(e.getUUID().toString(), new double[] {c.x, c.y, c.z, e.getY()});
             }
         seen.put("watched", found);
+        if (player.horizontalCollision) seen.put("against", against(game.level, player));
         try { put(STATE, seen); } catch (IOException error) { throw new IllegalStateException(error); }
+    }
+
+    /** What a player who runs into something runs into: every block shape and body within a hand's breadth. */
+    private static List<String> against(Level level, LocalPlayer player) {
+        AABB body = player.getBoundingBox(), wide = body.inflate(.15, 0, .15).setMinY(body.minY + .02); List<String> out = new ArrayList<>();
+        for (BlockPos p : BlockPos.betweenClosed(BlockPos.containing(wide.minX, wide.minY - 1, wide.minZ), BlockPos.containing(wide.maxX, wide.maxY, wide.maxZ))) {
+            BlockState state = level.getBlockState(p); VoxelShape shape = state.getCollisionShape(level, p, CollisionContext.of(player));
+            for (AABB part : shape.toAabbs()) if (part.move(p).intersects(wide)) { out.add(state + " at " + p.toShortString() + " " + shape.bounds()); break; }
+        }
+        for (Entity e : level.getEntities(player, wide)) out.add(e.getType() + (e.canBeCollidedWith() ? " solid " : " soft ") + e.getBoundingBox());
+        return out;
     }
 
     private void put(Path file, Object what) throws IOException {

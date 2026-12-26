@@ -152,8 +152,9 @@ class Walker(Client):
                 keys = {"w"} if abs(yaw) < 35 else set()
                 waiting = time.monotonic() - moved
                 if now["water"] or aim[1] - y > .6 or (waiting > 1.5 and int(waiting * 2) % 2): keys.add("space")
-                if waiting > 4:
-                    stuck += 1; self.keys("s"); time.sleep(.6); break
+                if waiting > 4:       # like a player: a step back, then a step to one side, then look again
+                    stuck += 1; say(f"held up at {[round(v, 2) for v in now['at']]} facing {now['yaw']:.0f}, wants {aim}, holds {sorted(self.held)}, crosshair {now['on']}, against {now.get('against')}")
+                    self.keys("s"); time.sleep(.4); self.keys("a" if stuck % 4 < 2 else "d"); time.sleep(.5); break
                 self.keys(*keys)
 
     def click_on(self, point, wanted, button, seconds):
