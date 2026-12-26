@@ -179,6 +179,17 @@ class Walker(Client):
             now = self.state(now["tick"] + 2)
         return False
 
+    def click_villager(self, who, seconds):
+        """One real click on a villager. Tall grass can hide it from the crosshair: like a player, look at its head and its chest in turn, then cut that grass."""
+        begun = time.monotonic(); at = lambda now: now["watched"].get(who)
+        spot = lambda now: (lambda w: w and (w[0], w[1] + (.3, .75, 0.)[int((time.monotonic() - begun) / 2) % 3], w[2]))(at(now))
+        if self.click_on(spot, lambda on: on == who, 3, seconds): return True
+        now = self.state(); there, on = at(now), now["on"].split()
+        say(f"no clear sight of the villager at {there and [round(v, 1) for v in there]}: the crosshair is on {now['on'] or 'nothing'}, player at {[round(v, 1) for v in now['at']]}")
+        if there and len(on) == 3 and math.dist((int(on[0]) + .5, int(on[2]) + .5), (now["at"][0], now["at"][2])) < 3 and int(on[1]) >= math.floor(now["at"][1] + .1):
+            self.xdo("click", 1); time.sleep(.5)
+        return False
+
     def step_out(self, title):
         """The job is taken; from here on only keys and mouse."""
         self.request("start"); self.server.walking = True; self.logged = len(self.server.log); self.begun = time.monotonic(); self.title = title
@@ -409,8 +420,7 @@ def main():
                     require(not pos.group(4), "the villager is gone"); return tuple(float(pos.group(n)) for n in (1, 2, 3))
                 for _ in range(12):
                     one.walk(where, 1.9, what)
-                    seen = lambda now: (lambda w: w and (w[0], w[1] + .3, w[2]))(now["watched"].get(somebody))
-                    if one.click_on(seen, lambda on: on == somebody, 3, 4):
+                    if one.click_villager(somebody, 6):
                         for _ in range(8):
                             time.sleep(.5)
                             if re.search(r"Contract complete", one.text()[one.read:]): return
@@ -478,7 +488,7 @@ def main():
                 at = dispatcher(plain, settled["id"], "out of the player's sight")["at"]; return tuple(at)
             for _ in range(8):
                 one.walk(where, 1.9, "to the dispatcher")
-                if one.click_on(lambda now: (lambda w: w and (w[0], w[1] + .3, w[2]))(now["watched"].get(settled["id"])), lambda on: on == settled["id"], 3, 5): break
+                if one.click_villager(settled["id"], 6): break
             else: one.picture("no-dispatcher"); require(False, "never got to click the dispatcher")
             seen = one.screen(lambda s: "rows" in s and s["title"] == "Dispatcher Contracts", "the dispatcher shows no jobs")
             say(f"the dispatcher offers after the restart: {[(r['title'], round(r['distance']), r['reward']) for r in seen['rows']]}"); require(seen["rows"], "no jobs at the dispatcher"); one.picture("dispatcher"); one.close()
