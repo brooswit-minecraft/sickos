@@ -150,11 +150,11 @@ id = "dynamic-contracts"
 name = "Dynamic Contracts"
 side = "both"
 repository = "brooswit-minecraft/dynamic-contracts"
-tag = "v0.1.0-beta.1"
-commit = "a9e27f53e50e9f65c5426aae6f13e6a7d023cc27"
+tag = "v0.1.0-beta.2"
+commit = "6033ef28acc3925bca099e461744f67de4d2ef79"
 prerelease = true
-filename = "dynamiccontracts-0.1.0-beta.1.jar"
-sha256 = "ae0d9ae542b101700d3dcce41b5d1383d690312e04aeb7c0b34cac1ea0cdb2b5"
+filename = "dynamiccontracts-0.1.0-beta.2.jar"
+sha256 = "fbc188a96b9e2fc568ca539a0adea3da54e34a572871d7cceaadadb449415ffb"
 mods = ["dynamiccontracts"]
 bundled = []
 

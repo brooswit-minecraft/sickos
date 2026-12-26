@@ -62,7 +62,7 @@ metafile = true
 
 [[files]]
 file = "mods/dynamic-contracts.pw.toml"
-hash = "28bf0143fe14683d7a7508d3ba9a51c16c088c5c6bc5aa2973a14b3f88751981"
+hash = "336fdcaaae524715204585da89fe0efa51d479e99f74c5594886a8184569109a"
 metafile = true
 
 [[files]]
