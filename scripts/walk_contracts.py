@@ -246,7 +246,7 @@ def main():
             server.run("give Courier minecraft:iron_sword", r"Gave"); server.run("give Courier minecraft:cooked_beef 32", r"Gave")
             server.run("forceload remove all", r"Unmarked|No force loaded|no longer")   # from here the player loads its own land
             by = next(y for y in range(319, -64, -1) if plain.block(f"{bx} {y} {bz}", "dynamicvehicles:dispatch_board"))
-            one.learn_mouse(); one.xdo("key", 9)   # an empty hand
+            one.request("start"); one.learn_mouse(); one.xdo("key", 9)   # count from here; an empty hand
             # A board draws its own random id when it is first opened, and with it its jobs. A job may name a place without a village;
             # that is counted above and cannot be finished by anybody. So before any job is taken, new boards are put here until one offers a real one.
             boards, goals = 0, []
@@ -254,11 +254,11 @@ def main():
                 one.walk(lambda: (bx + .5, by, bz + .5), 2.2, "to the board"); require(one.click_on(lambda _: (bx + .5, by + .5, bz + .5), lambda on: on == f"{bx} {by} {bz}", 3, 12), "never looked at the board")
                 one.screen(lambda s: "rows" in s and s["title"] == "Dispatcher Contracts", "no contracts screen"); one.close(); boards += 1
                 ident = [int(v) for v in server.run(f"data get block {bx} {by} {bz} BoardId", r"block data: \[I; (.*?)\]").group(1).split(",")]
-                today = int(server.run("time query gametime", r"The time is (\d+)").group(1)) // 24000
-                goals = [next_village(ident, bx, bz, d) for d in (today, today + 1)]
+                now = int(server.run("time query gametime", r"The time is (\d+)").group(1))   # offers change every 24000 ticks of the world
+                goals = [next_village(ident, bx, bz, d) for d in sorted({now // 24000, (now + 14000) // 24000})]
                 if all(g in reach(home) for g in goals): break
-                require(boards < 60, "no board offers a real next village"); server.run(f"setblock {bx} {by} {bz} air", CHANGED); put(); time.sleep(.5)
-            say(f"board {boards} offers a next-village job to a real village today and tomorrow: {[place(*g) for g in goals]}")
+                require(boards < 250, "no board offers a real next village"); server.run(f"setblock {bx} {by} {bz} air", CHANGED); put(); time.sleep(.5)
+            say(f"board {boards} offers a next-village job to a real village for as long as these journeys take: {[place(*g) for g in goals]}")
             one.request("start"); one.picture("village")
             say(f"Courier stands in the village in iron armor, with an iron sword and no effects; the board is at {bx} {by} {bz}")
 
