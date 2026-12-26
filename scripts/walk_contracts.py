@@ -86,9 +86,9 @@ class Walker(Client):
 
     def rest(self):
         """Let go of the keys and wait until the player stands still."""
-        self.keys(); was = self.state(); end = time.monotonic() + 10
+        self.keys(); was = self.state(); end = time.monotonic() + 10; self.drift = []
         while True:
-            now = self.state(was["tick"] + 6); self.alive(now)
+            now = self.state(was["tick"] + 6); self.alive(now); self.drift.append([round(v, 1) for v in now["at"]])
             if time.monotonic() > end: return now                    # a stream may carry it on
             if now["frame"] >= was["frame"] + 3 and math.dist(now["at"], was["at"]) < .02: return now
             if now["frame"] >= was["frame"] + 3: was = now
@@ -126,13 +126,17 @@ class Walker(Client):
             goal = where(); now = self.state(); self.alive(now)
             off = math.hypot(goal[0] - now["at"][0], goal[2] - now["at"][2])
             if off <= near + .3 and (goal[1] < -900 or abs(goal[1] - now["at"][1]) <= 2.8):
-                now = self.rest(); off = math.hypot(goal[0] - now["at"][0], goal[2] - now["at"][2])
+                for _ in range(10):                                  # a jump is finished first, not let go of in the air
+                    if now["ground"] or now["water"]: break
+                    now = self.state(now["tick"])
+                came = now["at"]; now = self.rest(); off = math.hypot(goal[0] - now["at"][0], goal[2] - now["at"][2])
                 if off <= near + .8: return stuck
-                stuck += 1; continue
+                stuck += 1; say(f"{what}: came to {[round(v, 2) for v in came]}, then moved without a key to {[round(v, 2) for v in now['at']]} by way of {self.drift}, against {str(now.get('against'))[:300]}"); continue
             state = f"{what}: at {[round(v, 1) for v in now['at']]}, goal {[round(v, 1) for v in goal]}, stuck {stuck}, plans {plans}, last ends {ends[-8:]}"
             if time.monotonic() - begun > minutes * 60 or stuck > 25 or plans > 150:
                 self.keys(); self.picture(f"lost-{plans}"); require(False, f"the player never got there on foot; {state}")
-            way = self.way(*goal, near); points = way["points"]; plans += 1; ends.append(f"{way['end']}:{len(points)} of {way['looked']}:{way['ms']}ms")
+            # like a player: moved off that spot again, it takes a place closer by
+            way = self.way(*goal, max(1.3, near - .3 * min(stuck, 3)) if near > 1.3 else near); points = way["points"]; plans += 1; ends.append(f"{way['end']}:{len(points)} of {way['looked']}:{way['ms']}ms")
             if plans % 10 == 0: say(state)
             if len(points) < 2:
                 stuck += 1; time.sleep(2)
