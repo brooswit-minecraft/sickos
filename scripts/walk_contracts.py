@@ -502,6 +502,8 @@ def main():
             say(f"SETUP: the board's id is number {tries} of random ones: {ident}, it offers {goals}"); return goals
         server.run("gamerule doDaylightCycle false", r"is now set to"); server.run("gamerule doWeatherCycle false", r"is now set to")
         say("SETUP: the sun and the weather stand still, so that both long ways are walked by day; the jobs' own clock is the world's and runs on")
+        # The last run ended here: a spider in a dark gorge killed the player while it ate. It has no way to fight on the road, and a fight says nothing about the job.
+        server.run("difficulty peaceful", r"The difficulty has been set to"); say("SETUP: no monsters on the two long ways; falls, water and the land stay as they are")
 
         # ---- the race: four checkpoints of the day, the last one is the finish
         def dry(spots):
