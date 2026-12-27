@@ -1,6 +1,7 @@
 """The root pack is exactly John's list, and the checks notice when it isn't."""
 
 import contextlib
+import hashlib
 import json
 import re
 import shutil
@@ -8,6 +9,7 @@ import sys
 import tempfile
 import tomllib
 import unittest
+import unittest.mock
 import zipfile
 from pathlib import Path
 
@@ -130,6 +132,110 @@ class CommittedPackTest(unittest.TestCase):
             self.assertFalse((ROOT / name).exists())
 
 
+class ReleaseSnapshotTest(unittest.TestCase):
+    def setUp(self):
+        self.roster = sickos_pack.load_roster()
+        self.entry = next(e for e in self.roster["github"] if e["id"] == "dynamic-contracts")
+        self.snapshot = self.entry[sickos_pack.SNAPSHOT_FIELD]
+        self.url = sickos_pack.file_url(self.entry)
+        self.jar_bytes = b"test jar bytes"
+        self.entry["sha256"] = hashlib.sha256(self.jar_bytes).hexdigest()
+        self.commit = {"sha": self.entry["commit"], "commit": {"tree": {"sha": self.snapshot["source-tree"]}}}
+        self.receipt = {"schema": 1, "filename": self.entry["filename"], "prerelease": True,
+                        "public_release_tag": self.entry["tag"], "public_snapshot_commit": self.entry["commit"],
+                        "sha256": self.entry["sha256"], "size": len(self.jar_bytes),
+                        "original_source_repository_id": self.snapshot["source-repository-id"],
+                        "source_commit": self.snapshot["source-commit"], "source_tree": self.snapshot["source-tree"],
+                        "source_release_id": self.snapshot["source-release-id"],
+                        "source_asset_id": self.snapshot["source-asset-id"], "source_tag": self.entry["tag"]}
+        self.jar = {"name": self.entry["filename"], "browser_download_url": self.url,
+                    "digest": "sha256:" + self.entry["sha256"], "size": len(self.jar_bytes)}
+        self.sidecar = {"name": self.entry["filename"] + ".provenance.json",
+                        "browser_download_url": self.url + ".provenance.json"}
+        self.release = {"tag_name": self.entry["tag"], "draft": False, "prerelease": True,
+                        "assets": [self.jar, self.sidecar]}
+        self.pin_receipt()
+
+    def pin_receipt(self):
+        self.raw = json.dumps(self.receipt).encode()
+        digest = hashlib.sha256(self.raw).hexdigest()
+        self.snapshot["provenance-sha256"] = digest
+        self.sidecar["digest"] = "sha256:" + digest
+
+    def verify(self):
+        with unittest.mock.patch.object(sickos_pack.suite_tool, "fetch", return_value=self.raw) as fetch:
+            sickos_pack.check_release_snapshot(self.entry, self.release, self.commit)
+            fetch.assert_called_once_with(self.url + ".provenance.json")
+
+    def test_exact_snapshot_works_through_existing_fetch_entry(self):
+        with (unittest.mock.patch.object(sickos_pack.suite_tool, "github_api", side_effect=[self.release, self.commit]) as api,
+              unittest.mock.patch.object(sickos_pack.github_release_identity, "resolve_tag_source_sha", return_value=self.entry["commit"]) as ref,
+              unittest.mock.patch.object(sickos_pack.suite_tool, "fetch", side_effect=[self.raw, self.jar_bytes]) as fetch):
+            self.assertEqual(sickos_pack.fetch_entry(self.entry, "1.21.1"), self.jar_bytes)
+            self.assertEqual([call.args[0] for call in api.call_args_list], [
+                "repos/" + self.entry["repository"] + "/releases/tags/" + self.entry["tag"],
+                "repos/" + self.entry["repository"] + "/commits/" + self.entry["commit"]])
+            self.assertEqual(ref.call_args.args, (self.entry["repository"], self.entry["tag"]))
+            self.assertEqual([call.args[0] for call in fetch.call_args_list], [self.url + ".provenance.json", self.url])
+
+    def test_moved_public_tag_rejected_before_download(self):
+        with (unittest.mock.patch.object(sickos_pack.suite_tool, "github_api", return_value=self.release) as api,
+              unittest.mock.patch.object(sickos_pack.github_release_identity, "resolve_tag_source_sha", return_value="0" * 40),
+              unittest.mock.patch.object(sickos_pack.suite_tool, "fetch") as fetch):
+            with self.assertRaisesRegex(sickos_pack.SuiteError, "public snapshot tag points at"):
+                sickos_pack.fetch_entry(self.entry, "1.21.1")
+            api.assert_called_once()
+            fetch.assert_not_called()
+
+    def test_public_tree_must_match_original_tree(self):
+        self.commit["commit"]["tree"]["sha"] = "0" * 40
+        with self.assertRaisesRegex(sickos_pack.SuiteError, "snapshot tree differs"):
+            self.verify()
+
+    def test_sidecar_must_be_pinned_on_canonical_release_and_download_match(self):
+        self.release["assets"] = [self.jar]
+        with self.assertRaisesRegex(sickos_pack.SuiteError, "expected one provenance sidecar"):
+            self.verify()
+        self.release["assets"].append(self.sidecar)
+        self.sidecar["browser_download_url"] = "https://example.com/provenance.json"
+        with self.assertRaisesRegex(sickos_pack.SuiteError, "not on the canonical release"):
+            self.verify()
+        self.sidecar["browser_download_url"] = self.url + ".provenance.json"
+        self.sidecar["digest"] = "sha256:" + "0" * 64
+        with self.assertRaisesRegex(sickos_pack.SuiteError, "metadata digest differs"):
+            self.verify()
+        self.sidecar["digest"] = "sha256:" + self.snapshot["provenance-sha256"]
+        self.raw += b"tampered bytes"
+        with self.assertRaisesRegex(sickos_pack.SuiteError, "downloaded provenance digest differs"):
+            self.verify()
+
+    def test_even_pinned_sidecar_must_match_source_and_public_identity(self):
+        for key, wrong in (("source_commit", "0" * 40), ("source_tree", "0" * 40),
+                           ("source_asset_id", 1), ("public_snapshot_commit", "0" * 40),
+                           ("sha256", "0" * 64), ("size", 0), ("prerelease", 1)):
+            with self.subTest(key=key):
+                saved = self.receipt[key]
+                self.receipt[key] = wrong
+                self.pin_receipt()
+                with self.assertRaisesRegex(sickos_pack.SuiteError, f"provenance {key} differs"):
+                    self.verify()
+                self.receipt[key] = saved
+
+    def test_no_unpinned_sidecar_bypass_and_ordinary_release_unchanged(self):
+        del self.entry[sickos_pack.SNAPSHOT_FIELD]
+        with self.assertRaisesRegex(sickos_pack.SuiteError, "release-snapshot is not pinned"):
+            sickos_pack.check_release_snapshot(self.entry, self.release, self.commit)
+        self.release["assets"] = [self.jar]
+        with unittest.mock.patch.object(sickos_pack.suite_tool, "fetch") as fetch:
+            sickos_pack.check_release_snapshot(self.entry, self.release, self.commit)
+            fetch.assert_not_called()
+
+    def test_malformed_source_identity_rejected_offline(self):
+        self.snapshot["source-repository-id"] = True
+        with self.assertRaisesRegex(sickos_pack.SuiteError, "positive id"):
+            sickos_pack.validate(self.roster)
+
+
 class ChecksNoticeTest(unittest.TestCase):
     def setUp(self):
         temporary = tempfile.TemporaryDirectory()
@@ -204,6 +310,27 @@ class ChecksNoticeTest(unittest.TestCase):
         with self.refused("config/defaultoptions/servers.dat is not one of the pack's settings"):
             (self.root / "config/defaultoptions").mkdir(exist_ok=True)
             (self.root / "config/defaultoptions/servers.dat").write_bytes(b"old")
+
+    def test_a_trial_pack_leaving_before_the_world_was_looked_at(self):
+        tool = sickos_pack.find_pack_references
+        clean = {"format": tool.FORMAT, "packs": sorted(tool.LEAVING), "installed": sorted(tool.LEAVING),
+                 "world": "0" * 64, "read": {"chunks": 1}, "unread": [], "found": []}
+        record = self.root / sickos_pack.WORLD_INVENTORY
+        record.unlink(missing_ok=True)
+        # One more trial pack than the roster has: the same as one that was taken out.
+        with unittest.mock.patch.object(sickos_pack, "TRIAL_PACKS", sickos_pack.TRIAL_PACKS | {"a-pack-that-left"}):
+            with self.assertRaisesRegex(sickos_pack.SuiteError, "can't leave the pack yet.*is missing"):
+                sickos_pack.check(self.root)
+            for result, reason in (({**clean, "found": [{"kind": "vehicle"}]}, "still holds something"),
+                                   ({**clean, "unread": ["region/r.0.0.mca"]}, "could not be read")):
+                record.write_text(json.dumps(result), encoding="utf-8")
+                with self.assertRaisesRegex(sickos_pack.SuiteError, reason):
+                    sickos_pack.check(self.root)
+            record.write_text("{", encoding="utf-8")
+            with self.assertRaisesRegex(sickos_pack.SuiteError, "world-inventory.json"):
+                sickos_pack.check(self.root)
+            record.write_text(json.dumps(clean), encoding="utf-8")
+            sickos_pack.check(self.root)
 
     def test_a_stale_index(self):
         with self.refused("pack.toml has an old hash"):

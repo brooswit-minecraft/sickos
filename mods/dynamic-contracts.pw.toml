@@ -1,8 +1,8 @@
 name = "Dynamic Contracts"
-filename = "dynamiccontracts-0.1.0-beta.1.jar"
+filename = "dynamiccontracts-0.1.0-beta.3.jar"
 side = "both"
 
 [download]
-url = "https://github.com/brooswit-minecraft/dynamic-contracts/releases/download/v0.1.0-beta.1/dynamiccontracts-0.1.0-beta.1.jar"
+url = "https://github.com/brooswit-minecraft/dynamic-contracts/releases/download/v0.1.0-beta.3/dynamiccontracts-0.1.0-beta.3.jar"
 hash-format = "sha256"
-hash = "ae0d9ae542b101700d3dcce41b5d1383d690312e04aeb7c0b34cac1ea0cdb2b5"
+hash = "bc7980ec9d813babb21dd08ad918d4b7d8a05dd33c31e884a04e642f6ea3d5a7"

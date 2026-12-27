@@ -1,6 +1,6 @@
 {
   "name": "Sickos",
-  "version": "0.75.0-beta.17",
+  "version": "0.75.0-beta.24",
   "side": "server",
   "minecraft": "1.21.1",
   "neoforge": "21.1.268",
@@ -56,13 +56,13 @@
     {
       "id": "dynamic-atmosphere",
       "name": "Dynamic Atmosphere",
-      "version": "1.7.0-alpha.1",
+      "version": "1.13.0-alpha.1",
       "side": "both",
       "prerelease": true,
-      "file": "mods/dynamicatmosphere-1.7.0-alpha.1.jar",
-      "url": "https://github.com/brooswit-minecraft/dynamic-atmosphere/releases/download/v1.7.0-alpha.1/dynamicatmosphere-1.7.0-alpha.1.jar",
-      "sha256": "129ca21e36e6950bdb54bc11954e0facae07647d09cca62f2a27d28b98657af9",
-      "source": "https://github.com/brooswit-minecraft/dynamic-atmosphere/releases/tag/v1.7.0-alpha.1"
+      "file": "mods/dynamicatmosphere-1.13.0-alpha.1.jar",
+      "url": "https://github.com/brooswit-minecraft/dynamic-atmosphere/releases/download/v1.13.0-alpha.1/dynamicatmosphere-1.13.0-alpha.1.jar",
+      "sha256": "015365a0f0b76d985c9546228a6d9a4c7b23ba44a407181d54af264039c9fdd3",
+      "source": "https://github.com/brooswit-minecraft/dynamic-atmosphere/releases/tag/v1.13.0-alpha.1"
     },
     {
       "id": "dynamic-backpacks",
@@ -78,24 +78,24 @@
     {
       "id": "dynamic-contracts",
       "name": "Dynamic Contracts",
-      "version": "0.1.0-beta.1",
+      "version": "0.1.0-beta.3",
       "side": "both",
       "prerelease": true,
-      "file": "mods/dynamiccontracts-0.1.0-beta.1.jar",
-      "url": "https://github.com/brooswit-minecraft/dynamic-contracts/releases/download/v0.1.0-beta.1/dynamiccontracts-0.1.0-beta.1.jar",
-      "sha256": "ae0d9ae542b101700d3dcce41b5d1383d690312e04aeb7c0b34cac1ea0cdb2b5",
-      "source": "https://github.com/brooswit-minecraft/dynamic-contracts/releases/tag/v0.1.0-beta.1"
+      "file": "mods/dynamiccontracts-0.1.0-beta.3.jar",
+      "url": "https://github.com/brooswit-minecraft/dynamic-contracts/releases/download/v0.1.0-beta.3/dynamiccontracts-0.1.0-beta.3.jar",
+      "sha256": "bc7980ec9d813babb21dd08ad918d4b7d8a05dd33c31e884a04e642f6ea3d5a7",
+      "source": "https://github.com/brooswit-minecraft/dynamic-contracts/releases/tag/v0.1.0-beta.3"
     },
     {
       "id": "dynamic-despawn",
       "name": "Dynamic Despawn",
-      "version": "0.3.3",
+      "version": "0.4.0",
       "side": "both",
       "prerelease": false,
-      "file": "mods/dynamicdespawn-0.3.3.jar",
-      "url": "https://github.com/brooswit-minecraft/dynamic-despawn/releases/download/v0.3.3/dynamicdespawn-0.3.3.jar",
-      "sha256": "7473968d9f4a512f590320b9aa00c98388e04feab93dd694a29f36fcf98baf33",
-      "source": "https://github.com/brooswit-minecraft/dynamic-despawn/releases/tag/v0.3.3"
+      "file": "mods/dynamicdespawn-0.4.0.jar",
+      "url": "https://github.com/brooswit-minecraft/dynamic-despawn/releases/download/v0.4.0/dynamicdespawn-0.4.0.jar",
+      "sha256": "ffc9b4fbc57d8e24c7f1456fe441a9a35ef09ca0c6f86e772c1b68d9ba948bc1",
+      "source": "https://github.com/brooswit-minecraft/dynamic-despawn/releases/tag/v0.4.0"
     },
     {
       "id": "dynamic-immersive-vehicles",
@@ -158,13 +158,13 @@
     {
       "id": "layered-block-generation",
       "name": "Layered Block Generation",
-      "version": "0.9.0",
+      "version": "0.10.0",
       "side": "both",
       "prerelease": false,
-      "file": "mods/smoothslopes-0.9.0.jar",
-      "url": "https://github.com/brooswit-minecraft/layered-block-generation/releases/download/v0.9.0/smoothslopes-0.9.0.jar",
-      "sha256": "4649337c1fe2996ec6132d13df9ff24f6155c09d572851e70140d099ae0ae217",
-      "source": "https://github.com/brooswit-minecraft/layered-block-generation/releases/tag/v0.9.0"
+      "file": "mods/smoothslopes-0.10.0.jar",
+      "url": "https://github.com/brooswit-minecraft/layered-block-generation/releases/download/v0.10.0/smoothslopes-0.10.0.jar",
+      "sha256": "d7cf616d5d130fa3a1d02e2fc05ef356efce82d85f6f2d170b7146215b05ee5e",
+      "source": "https://github.com/brooswit-minecraft/layered-block-generation/releases/tag/v0.10.0"
     },
     {
       "id": "layered-block-slopes",
@@ -180,13 +180,13 @@
     {
       "id": "layered-block-vanilla-immersion",
       "name": "Layered Block Vanilla Immersion",
-      "version": "0.7.0",
+      "version": "0.8.0",
       "side": "both",
       "prerelease": false,
-      "file": "mods/layeredslopegrading-0.7.0.jar",
-      "url": "https://github.com/brooswit-minecraft/layered-block-vanilla-immersion/releases/download/v0.7.0/layeredslopegrading-0.7.0.jar",
-      "sha256": "f6ea293728cbd44b864d0c25738fd251168c2a0e1017e1e62f026e5c2891b7ff",
-      "source": "https://github.com/brooswit-minecraft/layered-block-vanilla-immersion/releases/tag/v0.7.0"
+      "file": "mods/layeredslopegrading-0.8.0.jar",
+      "url": "https://github.com/brooswit-minecraft/layered-block-vanilla-immersion/releases/download/v0.8.0/layeredslopegrading-0.8.0.jar",
+      "sha256": "21c91894ba280f8c293d3f17a7f8cda25acfea69b358090fced769cb05c5e965",
+      "source": "https://github.com/brooswit-minecraft/layered-block-vanilla-immersion/releases/tag/v0.8.0"
     },
     {
       "id": "layered-blocks",

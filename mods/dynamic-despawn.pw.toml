@@ -1,8 +1,8 @@
 name = "Dynamic Despawn"
-filename = "dynamicdespawn-0.3.3.jar"
+filename = "dynamicdespawn-0.4.0.jar"
 side = "both"
 
 [download]
-url = "https://github.com/brooswit-minecraft/dynamic-despawn/releases/download/v0.3.3/dynamicdespawn-0.3.3.jar"
+url = "https://github.com/brooswit-minecraft/dynamic-despawn/releases/download/v0.4.0/dynamicdespawn-0.4.0.jar"
 hash-format = "sha256"
-hash = "7473968d9f4a512f590320b9aa00c98388e04feab93dd694a29f36fcf98baf33"
+hash = "ffc9b4fbc57d8e24c7f1456fe441a9a35ef09ca0c6f86e772c1b68d9ba948bc1"

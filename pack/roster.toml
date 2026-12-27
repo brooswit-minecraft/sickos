@@ -33,7 +33,8 @@ name = "Layered Block Slopes"
 side = "both"
 repository = "brooswit-minecraft/layered-block-slopes"
 tag = "v0.1.0"
-commit = "387c4ee4e4b8a4414bc1b63a5a457237512a8a0f"
+commit = "09dd52d797216c75557feb0b253b3de444db8d8a"
+release-snapshot = {source-repository-id = 1504653913, source-commit = "387c4ee4e4b8a4414bc1b63a5a457237512a8a0f", source-tree = "791491954e7e022983f5627387d98959e7c109ac", source-release-id = 493840687, source-asset-id = 924966357, provenance-sha256 = "39a960c1f1358c458c1f04edc5d6c6b063856bfa471e047b80096b8e9e2f5338"}
 prerelease = false
 filename = "layeredblockslopes-0.1.0.jar"
 sha256 = "a24f6d85f9f6e9de0c1a7fc69d195813a40bcb40074608ffc0d34dbebfee5ccc"
@@ -45,11 +46,12 @@ id = "layered-block-generation"
 name = "Layered Block Generation"
 side = "both"
 repository = "brooswit-minecraft/layered-block-generation"
-tag = "v0.9.0"
-commit = "e750a50704c16a9a5134f5cd3f47291056f7377f"
+tag = "v0.10.0"
+commit = "37a0e8a60a2fcddc416beece32ea71a794fefd54"
+release-snapshot = {source-repository-id = 1452049533, source-commit = "2f48ff065604616007df3fff46ef85e1660d107c", source-tree = "f8fb7b928444a67f3ac5ee131c05edd18e9cb1d2", source-release-id = 497780576, source-asset-id = 943057131, provenance-sha256 = "061b9e238c418a6dbf419d9311d2eb426101f9afb06c16be8500f9b90be51052"}
 prerelease = false
-filename = "smoothslopes-0.9.0.jar"
-sha256 = "4649337c1fe2996ec6132d13df9ff24f6155c09d572851e70140d099ae0ae217"
+filename = "smoothslopes-0.10.0.jar"
+sha256 = "d7cf616d5d130fa3a1d02e2fc05ef356efce82d85f6f2d170b7146215b05ee5e"
 mods = ["smoothslopes"]
 bundled = []
 
@@ -58,11 +60,11 @@ id = "layered-block-vanilla-immersion"
 name = "Layered Block Vanilla Immersion"
 side = "both"
 repository = "brooswit-minecraft/layered-block-vanilla-immersion"
-tag = "v0.7.0"
-commit = "e4301b94311d1c01413475e01904a4fe691a4412"
+tag = "v0.8.0"
+commit = "2a2d96cd2266f14e35c071746e2741490e29a3e0"
 prerelease = false
-filename = "layeredslopegrading-0.7.0.jar"
-sha256 = "f6ea293728cbd44b864d0c25738fd251168c2a0e1017e1e62f026e5c2891b7ff"
+filename = "layeredslopegrading-0.8.0.jar"
+sha256 = "21c91894ba280f8c293d3f17a7f8cda25acfea69b358090fced769cb05c5e965"
 mods = ["layeredslopedynamicpaths", "layeredslopegrading"]
 bundled = []
 
@@ -84,11 +86,11 @@ id = "dynamic-atmosphere"
 name = "Dynamic Atmosphere"
 side = "both"
 repository = "brooswit-minecraft/dynamic-atmosphere"
-tag = "v1.7.0-alpha.1"
-commit = "0b29130e4bc2d06249f187969a0da42fc46ebab2"
+tag = "v1.13.0-alpha.1"
+commit = "0d1c49f8549bb1cd30ff2c623fe44682bd175bff"
 prerelease = true
-filename = "dynamicatmosphere-1.7.0-alpha.1.jar"
-sha256 = "129ca21e36e6950bdb54bc11954e0facae07647d09cca62f2a27d28b98657af9"
+filename = "dynamicatmosphere-1.13.0-alpha.1.jar"
+sha256 = "015365a0f0b76d985c9546228a6d9a4c7b23ba44a407181d54af264039c9fdd3"
 mods = ["dynamicatmosphere"]
 bundled = []
 
@@ -124,7 +126,8 @@ name = "Dynamic Backpacks"
 side = "both"
 repository = "brooswit-minecraft/dynamic-backpacks"
 tag = "v0.3.0"
-commit = "90464c99f5ac181bd014db4c9490ca880a1700e7"
+commit = "329be62a614bf833a9f476a10495520d2873dbfd"
+release-snapshot = {source-repository-id = 1409539640, source-commit = "90464c99f5ac181bd014db4c9490ca880a1700e7", source-tree = "d4e342f75f34026fee2a241f2ff7da4f5410d8df", source-release-id = 416622651, source-asset-id = 654163519, provenance-sha256 = "5bfa28c5e7bf16614a619f015afbaa82a1418923f795b7091090a7dea9367112"}
 prerelease = false
 filename = "dynamicbackpacks-0.3.0.jar"
 sha256 = "9dfb5e050769a490626e706098e14cae7de83dac42dc2bcd328a0a42e8c58858"
@@ -136,25 +139,28 @@ id = "dynamic-despawn"
 name = "Dynamic Despawn"
 side = "both"
 repository = "brooswit-minecraft/dynamic-despawn"
-tag = "v0.3.3"
-commit = "35c4e76ec10ac3558f3a5aba327505c59529f404"
+tag = "v0.4.0"
+commit = "80e3648f248b8b546eeabb9498ed1518bf021be7"
+release-snapshot = {source-repository-id = 1412324483, source-commit = "453b58739f22cd426ecb13ee533038b071ba0907", source-tree = "5983ebe35b79d0cbe3b328247a5f09521577f19f", source-release-id = 497749826, source-asset-id = 942898475, provenance-sha256 = "0b75d0ac6b9bdc5d5d58893904287971abeaf03b9388a23e2936390e409449db"}
 prerelease = false
-filename = "dynamicdespawn-0.3.3.jar"
-sha256 = "7473968d9f4a512f590320b9aa00c98388e04feab93dd694a29f36fcf98baf33"
+filename = "dynamicdespawn-0.4.0.jar"
+sha256 = "ffc9b4fbc57d8e24c7f1456fe441a9a35ef09ca0c6f86e772c1b68d9ba948bc1"
 mods = ["dynamicdespawn"]
 bundled = []
 
-# Canonical public GitHub beta; exact tag commit and downloaded bytes verified.
+# Canonical per-mod public release snapshot; validated private build beta.3.
 [[github]]
 id = "dynamic-contracts"
 name = "Dynamic Contracts"
 side = "both"
 repository = "brooswit-minecraft/dynamic-contracts"
-tag = "v0.1.0-beta.1"
-commit = "a9e27f53e50e9f65c5426aae6f13e6a7d023cc27"
+tag = "v0.1.0-beta.3"
+commit = "9e3729550ff3d4c37b65d377e700fc1c8a037bdc"
+# The public release sidecar binds this snapshot to the original build.
+release-snapshot = {source-repository-id = 1510580643, source-commit = "ec01cec3e5c601cf8fd835f6ba4839d9605f4fdc", source-tree = "043f07fce603f29f486b0a105c2ede288a5dacb6", source-release-id = 499744629, source-asset-id = 953213588, provenance-sha256 = "61efd47d6ee4412fbbd06347f2ef8b9f43b83c63a395549f5b59ccd12c403bac"}
 prerelease = true
-filename = "dynamiccontracts-0.1.0-beta.1.jar"
-sha256 = "ae0d9ae542b101700d3dcce41b5d1383d690312e04aeb7c0b34cac1ea0cdb2b5"
+filename = "dynamiccontracts-0.1.0-beta.3.jar"
+sha256 = "bc7980ec9d813babb21dd08ad918d4b7d8a05dd33c31e884a04e642f6ea3d5a7"
 mods = ["dynamiccontracts"]
 bundled = []
 

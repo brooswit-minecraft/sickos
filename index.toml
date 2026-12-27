@@ -52,7 +52,7 @@ metafile = true
 
 [[files]]
 file = "mods/dynamic-atmosphere.pw.toml"
-hash = "5f898cb5f12c900c07a41a8d4d07aea5ff0a528fa516a146d9d2e4984b5ebffb"
+hash = "a4b4bb28ae1ce6a011467d3511b0e97997604e7fa8e282b7cedd65dfd2d9fd9d"
 metafile = true
 
 [[files]]
@@ -62,12 +62,12 @@ metafile = true
 
 [[files]]
 file = "mods/dynamic-contracts.pw.toml"
-hash = "28bf0143fe14683d7a7508d3ba9a51c16c088c5c6bc5aa2973a14b3f88751981"
+hash = "2bf37dba6359867409b1cca898157e631640f820521f4ed201bf17d56e633c84"
 metafile = true
 
 [[files]]
 file = "mods/dynamic-despawn.pw.toml"
-hash = "f4137a27b7174dcf050f0deb819d6a6781ffcc51759c07146297c21d08783383"
+hash = "f09c900db8e9530139558092a81c8ff74653f73d2df5cd0662a3b66b31317868"
 metafile = true
 
 [[files]]
@@ -97,7 +97,7 @@ metafile = true
 
 [[files]]
 file = "mods/layered-block-generation.pw.toml"
-hash = "0dbf320225da672e7e71b419f485d2475c463023a0f944a5c346f959e8d15b21"
+hash = "dceea334fcae2d5211706511d2d785cbcf8574decc4c3fbf3421a0cbe78f5dfa"
 metafile = true
 
 [[files]]
@@ -107,7 +107,7 @@ metafile = true
 
 [[files]]
 file = "mods/layered-block-vanilla-immersion.pw.toml"
-hash = "b73cdd529b001dd3d67665e1cdc3babf455482f5a701584570730ef560ee70b8"
+hash = "945d98a394e4ad335c540e65350cb0a5286897208688d77fcebaaca6644a8f8f"
 metafile = true
 
 [[files]]
