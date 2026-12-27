@@ -36,7 +36,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import active_suite as suite_tool  # noqa: E402
 import find_pack_references  # noqa: E402
-from active_suite import SuiteError, file_url, is_ours, pinned_hash, require  # noqa: E402
+from active_suite import SuiteError, file_url as canonical_file_url, is_ours, pinned_hash, require  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[1]
 ROSTER = "pack/roster.toml"
@@ -77,6 +77,9 @@ CONFIG_FILES = ("config/netherdepths-overlay-server.toml",
 
 COMMON = {"id", "name", "side", "filename", "mods", "bundled"}
 GITHUB_FIELDS = COMMON | {"repository", "tag", "commit", "prerelease", "sha256"}
+# Public binary-only distribution is explicitly pinned, separate from source coordinates.
+MIRROR_REPOSITORY = "brooswit-minecraft/sickos-artifacts"
+MIRROR_FIELDS = {"mirror_release_id", "mirror_asset_id", "mirror_provenance_asset_id", "mirror_provenance_sha256"}
 MODRINTH_FIELDS = COMMON | {"project", "version", "release", "url", "sha512"}
 CURSEFORGE_FIELDS = COMMON | {"project", "slug", "file", "release", "url", "sha512"}
 FIELDS = {"github": GITHUB_FIELDS, "modrinth": MODRINTH_FIELDS, "curseforge": CURSEFORGE_FIELDS,
@@ -128,8 +131,9 @@ def validate(roster):
     for kind, fields in FIELDS.items():
         for entry in roster.get(kind, []):
             label = f"{kind} entry {entry.get('id', '?')!r}"
-            require(set(entry) == fields, f"{label}: missing {sorted(fields - set(entry))}, "
-                    f"unknown {sorted(set(entry) - fields)}")
+            allowed = fields | MIRROR_FIELDS if kind == "github" and set(entry) & MIRROR_FIELDS else fields
+            require(set(entry) == allowed, f"{label}: missing {sorted(allowed - set(entry))}, "
+                    f"unknown {sorted(set(entry) - allowed)}")
             require(re.fullmatch(r"[a-z0-9]+(-[a-z0-9]+)*", entry["id"]), f"{label}: bad id")
             require(re.fullmatch(r"[A-Za-z0-9 ']+", entry["name"]), f"{label}: bad name")
             require(re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9 ._+\[\]-]*\.jar", entry["filename"]),
@@ -145,6 +149,9 @@ def validate(roster):
                 require(re.fullmatch(r"v\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?", entry["tag"]), f"{label}: bad tag")
                 require(re.fullmatch(r"[0-9a-f]{40}", entry["commit"]), f"{label}: commit must be a full SHA")
                 require(re.fullmatch(r"[0-9a-f]{64}", entry["sha256"]), f"{label}: bad sha256")
+                if mirrored(entry):
+                    require(all(type(entry[k]) is int and entry[k] > 0 for k in MIRROR_FIELDS - {"mirror_provenance_sha256"}), f"{label}: bad mirror identities")
+                    require(re.fullmatch(r"[0-9a-f]{64}", entry["mirror_provenance_sha256"]), f"{label}: bad mirror provenance hash")
                 # The explicitly experimental split v0.1.0 has a plain tag but GitHub
                 # labels its release a prerelease. Keep the original convention elsewhere;
                 # check_github_record verifies the actual flag and immutable tag on download.
@@ -206,6 +213,22 @@ def validate(roster):
 
 # ---------------------------------------------------------------- generation
 
+def mirrored(entry):
+    return "mirror_release_id" in entry
+
+
+def mirror_tag(entry):
+    return entry["id"] + "-" + entry["tag"]
+
+
+def mirror_url(entry, filename):
+    return f"https://github.com/{MIRROR_REPOSITORY}/releases/download/{mirror_tag(entry)}/{urllib.parse.quote(filename)}"
+
+
+def file_url(entry):
+    return mirror_url(entry, entry["filename"]) if mirrored(entry) else canonical_file_url(entry)
+
+
 def render_pin(entry):
     # No [update] table on purpose: the automatic mod updaters only follow pins
     # that have one, so they can't move these.
@@ -220,6 +243,8 @@ def render_pin(entry):
 
 
 def source_page(entry):
+    if mirrored(entry):
+        return f"https://github.com/{MIRROR_REPOSITORY}/releases/tag/{mirror_tag(entry)}"
     if is_ours(entry):
         return f"https://github.com/{entry['repository']}/releases/tag/{entry['tag']}"
     if is_curseforge(entry):
@@ -342,7 +367,63 @@ def curseforge_file(entry):
         time.sleep(2 * (attempt + 1))
 
 
+def check_mirror_record(entry, release):
+    """Pin the public release and assets without requiring private source credentials.
+
+    The publishing controller verifies canonical private source/CI first. The roster
+    retains those source coordinates and pins the immutable provenance bytes.
+    """
+    require(release.get("tag_name") == mirror_tag(entry) and type(release.get("id")) is int and release.get("id") == entry["mirror_release_id"] and
+            release.get("draft") is False and release.get("prerelease") is entry["prerelease"] and
+            isinstance(release.get("published_at"), str) and bool(release["published_at"]),
+            f"{entry['id']}: mirror release identity/status mismatch")
+    sizes = {}
+    for name, identity, digest in ((entry["filename"], entry["mirror_asset_id"], entry["sha256"]),
+            (entry["filename"] + ".provenance.json", entry["mirror_provenance_asset_id"], entry["mirror_provenance_sha256"])):
+        assets = [a for a in release.get("assets", []) if a.get("name") == name]
+        require(len(assets) == 1 and type(assets[0].get("id")) is int and assets[0].get("id") == identity and assets[0].get("digest") == "sha256:" + digest and
+                assets[0].get("state") == "uploaded" and type(assets[0].get("size")) is int and assets[0]["size"] > 0 and
+                assets[0].get("browser_download_url") == mirror_url(entry, name), f"{entry['id']}: mirror asset identity/hash mismatch: {name}")
+        sizes[name] = assets[0]["size"]
+    require(sizes[entry["filename"] + ".provenance.json"] <= 4096, f"{entry['id']}: oversized mirror provenance")
+    return sizes
+
+
+def check_mirror_provenance(entry, data):
+    require(hashlib.sha256(data).hexdigest() == entry["mirror_provenance_sha256"], f"{entry['id']}: mirror provenance hash mismatch")
+    require(len(data) <= 4096, f"{entry['id']}: oversized mirror provenance")
+    def unique_object(pairs):
+        values = {}
+        for key, value in pairs:
+            require(key not in values, f"{entry['id']}: duplicate mirror provenance field")
+            values[key] = value
+        return values
+    try:
+        proof = json.loads(data, object_pairs_hook=unique_object)
+    except (ValueError, UnicodeDecodeError) as ex:
+        raise SuiteError(f"{entry['id']}: invalid mirror provenance") from ex
+    wanted = {"schema": 1, "source_repository": entry["repository"], "source_tag": entry["tag"],
+              "source_commit": entry["commit"], "filename": entry["filename"], "sha256": entry["sha256"],
+              "prerelease": entry["prerelease"]}
+    require(type(proof) is dict and set(proof) == set(wanted) | {"source_release_id", "source_asset_id", "size"} and
+            all(type(proof[k]) is type(v) and proof[k] == v for k, v in wanted.items()) and
+            all(type(proof[k]) is int and proof[k] > 0 for k in ("source_release_id", "source_asset_id", "size")),
+            f"{entry['id']}: mirror source provenance mismatch")
+    return proof
+
+
 def fetch_entry(entry, minecraft):
+    if mirrored(entry):
+        release = suite_tool.github_api(f"repos/{MIRROR_REPOSITORY}/releases/tags/{mirror_tag(entry)}")
+        sizes = check_mirror_record(entry, release)
+        provenance = entry["filename"] + ".provenance.json"
+        proof_bytes = suite_tool.fetch(mirror_url(entry, provenance))
+        require(len(proof_bytes) == sizes[provenance], f"{entry['id']}: mirror provenance size mismatch")
+        proof = check_mirror_provenance(entry, proof_bytes)
+        data = suite_tool.fetch(file_url(entry))
+        suite_tool.check_file(entry, data)
+        require(len(data) == proof["size"] == sizes[entry["filename"]], f"{entry['id']}: mirror binary size mismatch")
+        return data
     if is_ours(entry):
         repository, tag = entry["repository"], entry["tag"]
         release = suite_tool.github_api(f"repos/{repository}/releases/tags/{tag}")

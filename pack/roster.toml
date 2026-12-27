@@ -155,6 +155,10 @@ commit = "6033ef28acc3925bca099e461744f67de4d2ef79"
 prerelease = true
 filename = "dynamiccontracts-0.1.0-beta.2.jar"
 sha256 = "fbc188a96b9e2fc568ca539a0adea3da54e34a572871d7cceaadadb449415ffb"
+mirror_release_id = 499600018
+mirror_asset_id = 952480215
+mirror_provenance_asset_id = 952480220
+mirror_provenance_sha256 = "0f97d75a3a55b93e99a1ac009569af26352d4debb61a43d7d77157a7f2a40f00"
 mods = ["dynamiccontracts"]
 bundled = []
 
