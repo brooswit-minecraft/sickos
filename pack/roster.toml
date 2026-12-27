@@ -144,14 +144,16 @@ sha256 = "ffc9b4fbc57d8e24c7f1456fe441a9a35ef09ca0c6f86e772c1b68d9ba948bc1"
 mods = ["dynamicdespawn"]
 bundled = []
 
-# Canonical public GitHub beta; exact tag commit and downloaded bytes verified.
+# Canonical per-mod public release snapshot; same original beta.2 artifact.
 [[github]]
 id = "dynamic-contracts"
 name = "Dynamic Contracts"
 side = "both"
 repository = "brooswit-minecraft/dynamic-contracts"
 tag = "v0.1.0-beta.2"
-commit = "6033ef28acc3925bca099e461744f67de4d2ef79"
+commit = "9452c62bd77b041cdd577e329abbf17261009a00"
+# The public release sidecar binds this snapshot to the original build.
+release-snapshot = {source-repository-id = 1510580643, source-commit = "6033ef28acc3925bca099e461744f67de4d2ef79", source-tree = "dada0779b1842276e1cada301857fdcd04cc50e4", source-release-id = 498723549, source-asset-id = 947953942, provenance-sha256 = "f1a3d19dff7d97e715322aaabf84b3d8a6e89f4302c6939edd18c1550bee331b"}
 prerelease = true
 filename = "dynamiccontracts-0.1.0-beta.2.jar"
 sha256 = "fbc188a96b9e2fc568ca539a0adea3da54e34a572871d7cceaadadb449415ffb"
