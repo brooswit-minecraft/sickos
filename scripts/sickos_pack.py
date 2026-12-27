@@ -22,6 +22,7 @@ import hashlib
 import http.cookiejar
 import io
 import json
+import os
 import re
 import shutil
 import subprocess
@@ -36,6 +37,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import active_suite as suite_tool  # noqa: E402
 import find_pack_references  # noqa: E402
+import github_release_identity  # noqa: E402
 from active_suite import SuiteError, file_url, is_ours, pinned_hash, require  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -77,6 +79,11 @@ CONFIG_FILES = ("config/netherdepths-overlay-server.toml",
 
 COMMON = {"id", "name", "side", "filename", "mods", "bundled"}
 GITHUB_FIELDS = COMMON | {"repository", "tag", "commit", "prerelease", "sha256"}
+# Public release snapshots retain the original build identity without requiring
+# access to the private source repository during a pack verification.
+SNAPSHOT_FIELD = "release-snapshot"
+SNAPSHOT_FIELDS = {"source-repository-id", "source-commit", "source-tree",
+                   "source-release-id", "source-asset-id", "provenance-sha256"}
 MODRINTH_FIELDS = COMMON | {"project", "version", "release", "url", "sha512"}
 CURSEFORGE_FIELDS = COMMON | {"project", "slug", "file", "release", "url", "sha512"}
 FIELDS = {"github": GITHUB_FIELDS, "modrinth": MODRINTH_FIELDS, "curseforge": CURSEFORGE_FIELDS,
@@ -128,8 +135,9 @@ def validate(roster):
     for kind, fields in FIELDS.items():
         for entry in roster.get(kind, []):
             label = f"{kind} entry {entry.get('id', '?')!r}"
-            require(set(entry) == fields, f"{label}: missing {sorted(fields - set(entry))}, "
-                    f"unknown {sorted(set(entry) - fields)}")
+            allowed = fields | ({SNAPSHOT_FIELD} if kind == "github" else set())
+            require(fields <= set(entry) <= allowed, f"{label}: missing {sorted(fields - set(entry))}, "
+                    f"unknown {sorted(set(entry) - allowed)}")
             require(re.fullmatch(r"[a-z0-9]+(-[a-z0-9]+)*", entry["id"]), f"{label}: bad id")
             require(re.fullmatch(r"[A-Za-z0-9 ']+", entry["name"]), f"{label}: bad name")
             require(re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9 ._+\[\]-]*\.jar", entry["filename"]),
@@ -145,6 +153,8 @@ def validate(roster):
                 require(re.fullmatch(r"v\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?", entry["tag"]), f"{label}: bad tag")
                 require(re.fullmatch(r"[0-9a-f]{40}", entry["commit"]), f"{label}: commit must be a full SHA")
                 require(re.fullmatch(r"[0-9a-f]{64}", entry["sha256"]), f"{label}: bad sha256")
+                if SNAPSHOT_FIELD in entry:
+                    validate_snapshot(entry[SNAPSHOT_FIELD], label)
                 # The explicitly experimental split v0.1.0 has a plain tag but GitHub
                 # labels its release a prerelease. Keep the original convention elsewhere;
                 # check_github_record verifies the actual flag and immutable tag on download.
@@ -202,6 +212,17 @@ def validate(roster):
         want_sides = set().union(*(sides[name] for name in needed))
         want = "both" if want_sides == set(SIDES) else next(iter(want_sides))
         require(entry["side"] == want, f"library {entry['id']!r}: side must be {want}, like the mods that need it")
+
+
+def validate_snapshot(snapshot, label):
+    require(isinstance(snapshot, dict) and set(snapshot) == SNAPSHOT_FIELDS,
+            f"{label}: release-snapshot must contain exactly {sorted(SNAPSHOT_FIELDS)}")
+    for key in ("source-repository-id", "source-release-id", "source-asset-id"):
+        require(type(snapshot[key]) is int and snapshot[key] > 0,
+                f"{label}: release-snapshot {key} must be a positive id")
+    for key, length in (("source-commit", 40), ("source-tree", 40), ("provenance-sha256", 64)):
+        require(isinstance(snapshot[key], str) and re.fullmatch(rf"[0-9a-f]{{{length}}}", snapshot[key]),
+                f"{label}: release-snapshot {key} must be a full SHA")
 
 
 # ---------------------------------------------------------------- generation
@@ -342,12 +363,77 @@ def curseforge_file(entry):
         time.sleep(2 * (attempt + 1))
 
 
+
+def check_release_snapshot(entry, release, commit):
+    """Verify the public release snapshot and pinned original-build receipt.
+
+    The public tag remains independently checked by check_github_record. The
+    sidecar is read only from the canonical release URL; its digest, source tree
+    and identity are pinned, never resolved from private history or a mirror.
+    Ordinary releases without a sidecar keep their existing verification path.
+    """
+    label = f"{entry['id']} {entry['tag']}"
+    name = entry["filename"] + ".provenance.json"
+    assets = release.get("assets", [])
+    records = [asset for asset in assets if asset.get("name") == name]
+    snapshot = entry.get(SNAPSHOT_FIELD)
+    if snapshot is None:
+        require(not records, f"{label}: public provenance exists but release-snapshot is not pinned")
+        return
+    validate_snapshot(snapshot, label)
+    require(len(records) == 1, f"{label}: expected one provenance sidecar {name}, found {len(records)}")
+    require((commit.get("commit") or {}).get("tree", {}).get("sha") == snapshot["source-tree"],
+            f"{label}: public snapshot tree differs from the original pinned source tree")
+    record = records[0]
+    url = file_url(entry) + ".provenance.json"
+    require(record.get("browser_download_url") == url,
+            f"{label}: provenance download is not on the canonical release")
+    digest = snapshot["provenance-sha256"]
+    require(record.get("digest") == "sha256:" + digest,
+            f"{label}: provenance metadata digest differs from the pin")
+    raw = suite_tool.fetch(url)
+    require(hashlib.sha256(raw).hexdigest() == digest,
+            f"{label}: downloaded provenance digest differs from the pin")
+    try:
+        receipt = json.loads(raw)
+    except (ValueError, UnicodeError) as error:
+        raise SuiteError(f"{label}: malformed provenance JSON") from error
+    require(isinstance(receipt, dict), f"{label}: provenance must be a JSON object")
+    jar = next(asset for asset in assets if asset.get("name") == entry["filename"])
+    expected = {
+        "schema": 1, "filename": entry["filename"], "prerelease": entry["prerelease"],
+        "public_release_tag": entry["tag"], "public_snapshot_commit": entry["commit"],
+        "sha256": entry["sha256"], "size": jar.get("size"),
+        "original_source_repository_id": snapshot["source-repository-id"],
+        "source_commit": snapshot["source-commit"], "source_tree": snapshot["source-tree"],
+        "source_release_id": snapshot["source-release-id"], "source_asset_id": snapshot["source-asset-id"],
+        "source_tag": entry["tag"],
+    }
+    require(type(expected["size"]) is int and expected["size"] > 0,
+            f"{label}: GitHub did not report a valid jar size")
+    for key, value in expected.items():
+        found = receipt.get(key)
+        require(type(found) is type(value) and found == value,
+                f"{label}: provenance {key} differs from the pinned release identity")
+
 def fetch_entry(entry, minecraft):
     if is_ours(entry):
         repository, tag = entry["repository"], entry["tag"]
         release = suite_tool.github_api(f"repos/{repository}/releases/tags/{tag}")
-        suite_tool.check_github_record(
-            entry, release, suite_tool.github_api(f"repos/{repository}/commits/{tag}")["sha"])
+        commit_ref = tag
+        if SNAPSHOT_FIELD in entry:
+            # Resolve the explicit tag ref (including annotated tags), not a
+            # similarly named branch or the release's mutable target_commitish.
+            try:
+                commit_ref = github_release_identity.resolve_tag_source_sha(
+                    repository, tag, token=os.environ.get("GITHUB_TOKEN"))
+            except github_release_identity.GithubIdentityError as error:
+                raise SuiteError(str(error)) from error
+            require(commit_ref == entry["commit"],
+                    f"{entry['id']} {tag}: public snapshot tag points at {commit_ref}, not {entry['commit']}")
+        commit = suite_tool.github_api(f"repos/{repository}/commits/{commit_ref}")
+        suite_tool.check_github_record(entry, release, commit["sha"])
+        check_release_snapshot(entry, release, commit)
     elif is_curseforge(entry):
         check_curseforge_record(entry, curseforge_file(entry))
     else:
