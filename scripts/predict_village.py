@@ -40,3 +40,41 @@ def next_village(board, x, z, day, rank=2, job="neighbor_courier", far=2048):
     for one in ring:
         px, pz = place(*one)
         if 128 <= math.hypot(px + 8 - x, pz + 8 - z) <= 2048 * rank: return one
+
+
+# ---- rank 3: the regional delivery and the long-distance race, by the same arithmetic
+def _offer(board, day, job):
+    a, b, c, d = (v & 0xffffffff for v in board)
+    return Random((SEED ^ (a << 32 | b) ^ (c << 32 | d) ^ day ^ text_hash("dynamiccontracts:" + job)) & W)
+def _ring(order, ox, oz, ring):
+    m = (order + ring * 0x9E3779B97F4A7C15) & W; m = ((m ^ m >> 30) * 0xBF58476D1CE4E5B9) & W; m = ((m ^ m >> 27) * 0x94D049BB133111EB) & W; m ^= m >> 31
+    all_ = [(ox + i, oz + j) for i in range(-ring, ring + 1) for j in range(-ring, ring + 1) if max(abs(i), abs(j)) == ring]; r = Random(m)
+    for i in range(len(all_) - 1, 0, -1): j = r.int(i + 1); all_[i], all_[j] = all_[j], all_[i]
+    return all_
+def _village(order, x, z, rings, lo, hi, used=()):
+    for ring in rings:
+        for one in _ring(order, *region(x, z), ring):
+            px, pz = place(*one)
+            if one not in used and lo <= math.hypot(px + 8 - x, pz + 8 - z) <= hi: return one
+def regional(board, x, z, day, rank=3):
+    """The two regions of a regional delivery: where the parcel waits, and who gets it."""
+    r = _offer(board, day, "regional_courier"); pickup = _village(r.long(), x, z, [1], 128, 2048 * rank)
+    return pickup, _village(r.long(), x, z, range(2, min(5, rank + 1) + 1), 512, 5000 * rank, (pickup,))
+def race(board, x, z, day, rank=3):
+    """The four checkpoints of a long-distance race."""
+    r = _offer(board, day, "regional_race"); spots = []
+    while len(spots) < 4:
+        angle = ((r.bits(26) << 27) + r.bits(27)) * 2. ** -53 * math.pi * 2; far = 256 + r.int(1400 * rank - 255)
+        q = x + math.floor(math.cos(angle) * far + .5), z + math.floor(math.sin(angle) * far + .5)
+        if all(math.dist(q, s) >= 12 for s in spots): spots.append(q)
+    return spots
+def tour(points): return sum(math.dist(a, b) for a, b in zip(points, points[1:]))
+
+
+if __name__ == "__main__":     # how far does a race really go, and how fast must a player be?
+    import random
+    dice = random.Random(1)
+    for rank in (3, 4, 5):
+        far = sorted(tour([(0, 0)] + race([dice.getrandbits(32) for _ in range(4)], 0, 0, 5, rank)) for _ in range(20000))
+        print(f"rank {rank}: a race is {far[2000]:.0f} / {far[10000]:.0f} / {far[18000]:.0f} blocks long (10% / half / 90%), "
+              f"{far[10000] / 1800:.1f} blocks a second for the half; within 30 minutes walking straight (4.3/s) {sum(f <= 7770 for f in far) / 200:.1f}%, sprinting (5.6/s) {sum(f <= 10100 for f in far) / 200:.1f}%")

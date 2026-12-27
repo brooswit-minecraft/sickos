@@ -7,19 +7,22 @@ From taking a job to its pay the server gets nothing but questions, and the clie
 one step longer than running allows, a new body, or a lost life ends the test. Only being put back by the server, onto the
 player's own trail and with a refusal in the server's log for each, is not counted as a step.
 """
-import argparse, hashlib, json, math, os, re, shutil, sys, time, uuid, zipfile
+import argparse, hashlib, json, math, os, random, re, shutil, sys, time, uuid, zipfile
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import sickos_pack
 from active_suite import SuiteError, require
-from check_contracts import (BOUNTY, CANDIDATE, CIRCUIT, FIXTURE, LOCAL, OPTIONS, RULES, Client, active, ids, left, rows_of, rule, saved, say, tell, test)
-from predict_village import next_village, place, region
+from check_contracts import (BOUNTY, CANDIDATE, CIRCUIT, FIXTURE, LOCAL, OPTIONS, RACE, RULES, Client, active, ids, left, rows_of, rule, saved, say, tell, test)
+from predict_village import next_village, place, race, region, regional, tour
 from prove_sickos_world import CHANGED, boot, check_install, install
 
 NEIGHBOR = "Neighbor delivery"
 RULES[NEIGHBOR] = (6, 100, 20, 0, 0, 2, 25)
 FOUND = "Found a trading post"
 RULES[FOUND] = (14, 100, 12, 0, 0, 1, 25)
+REGIONAL = "Regional delivery"
+RULES[REGIONAL] = (12, 100, 20, 0, 0, 2, 25)
+LONG = os.environ.get("LONG") == "1"     # rank 3: six short jobs, a long-distance race and a regional delivery, on the released pack as it is
 FOCUS = os.environ.get("FOCUS") == "1"   # only the founding, close by, with the restart
 QUESTIONS = r"save-all$|data get |execute (positioned \S+ \S+ \S+ )?if |clear \w+ \S+ 0$|time query "
 
@@ -36,7 +39,7 @@ class Quiet:
 
 
 class Walker(Client):
-    held, turn, looked = frozenset(), None, -9
+    held, turn, looked, fed = frozenset(), None, -9, -999
 
     def join(self):
         self.server.expect(rf"{self.name} joined the game", 900, f"{self.name} to join")
@@ -109,6 +112,18 @@ class Walker(Client):
             self.xdo("mousedown", 3); time.sleep(2.2); self.xdo("mouseup", 3); time.sleep(.3)
         self.xdo("key", 9); time.sleep(.3)
 
+    def snack(self):
+        """On a long way: hurt or hungry, the player stops, eats and rests a moment, then goes on. Nobody waits for it to be well again."""
+        self.rest(); begun = time.monotonic()
+        while (now := self.state())["food"] < 20 and time.monotonic() - begun < 25:
+            self.alive(now); self.hold("cooked_beef")
+            for _ in range(40):
+                now = self.state(now["tick"]); self.look(now, (now["at"][0] + .5, now["eye"] + 3, now["at"][2]))
+                if now["pitch"] < -60 and now["frame"] > self.looked + 3: break
+            self.xdo("mousedown", 3); time.sleep(2.2); self.xdo("mouseup", 3); time.sleep(.3)
+        while (now := self.state())["health"] < 12 and now["food"] >= 18 and time.monotonic() - begun < 60: self.alive(now); time.sleep(1)
+        self.xdo("key", 9); time.sleep(.3); self.fed = time.monotonic()
+
     def alive(self, now):
         require(now["health"] > 0 and now["bodies"] == 0, f"{self.name} died on the way: {now}")
         require(now["open"] == "none", f"a screen opened on the way: {now['open']}")
@@ -127,6 +142,8 @@ class Walker(Client):
         begun, stuck, plans, doors, ends = time.monotonic(), 0, 0, 0, []
         while True:
             goal = where(); now = self.state(); self.alive(now)
+            if LONG and (now["health"] < 11 or now["food"] < 9) and now["food"] < 20 and now["ground"] and not now["water"] and time.monotonic() - self.fed > 20:
+                say(f"{what}: health {now['health']:.0f}, food {now['food']} at {[round(v) for v in now['at']]}: stops to eat"); self.snack(); continue
             off = math.hypot(goal[0] - now["at"][0], goal[2] - now["at"][2])
             if off <= near + .3 and (goal[1] < -900 or abs(goal[1] - now["at"][1]) <= 2.8):
                 for _ in range(10):                                  # a jump is finished first, not let go of in the air
@@ -136,7 +153,7 @@ class Walker(Client):
                 if off <= near + settle: return stuck
                 stuck += 1; say(f"{what}: came to {[round(v, 2) for v in came]}, then moved without a key to {[round(v, 2) for v in now['at']]} by way of {self.drift}, against {str(now.get('against'))[:300]}"); continue
             state = f"{what}: at {[round(v, 1) for v in now['at']]}, goal {[round(v, 1) for v in goal]}, stuck {stuck}, plans {plans}, last ends {ends[-8:]}"
-            if time.monotonic() - begun > minutes * 60 or stuck > 25 or plans > 150:
+            if time.monotonic() - begun > minutes * 60 or stuck > 25 * (1 + LONG) or plans > 150 * (1 + 2 * LONG):
                 self.keys(); self.picture(f"lost-{plans}"); require(False, f"the player never got there on foot; {state}")
             # like a player: moved off that spot again, it takes a place closer by
             way = self.way(*goal, max(1.3, near - .3 * min(stuck, 3)) if near > 1.3 else near); points = way["points"]; plans += 1; ends.append(f"{way['end']}:{len(points)} of {way['looked']}:{way['ms']}ms")
@@ -214,11 +231,15 @@ def main():
     check_install(roster, work / "client-Courier", "client")
     (work / "client-Courier/options.txt").write_text(OPTIONS.replace("maxFps:15", "maxFps:30").replace("guiScale:2", "guiScale:1")
         + "graphicsMode:0\nparticles:2\nrenderClouds:\"false\"\nao:false\nentityShadows:false\nmipmapLevels:0\nautoJump:true\nrawMouseInput:false\nmouseSensitivity:0.5\n")
-    require(CANDIDATE, "this test is for the commit under review")
-    for mods in (root / "mods", work / "client-Courier/mods"):
-        pinned, = mods.glob("dynamiccontracts-*.jar"); pinned.unlink(); shutil.copy(CANDIDATE, mods / "dynamiccontracts-candidate.jar")
-    say(f"Dynamic Contracts under review instead of the pinned release: {os.environ['CONTRACTS_COMMIT']}, sha256 "
-        + hashlib.sha256(Path(CANDIDATE).read_bytes()).hexdigest())
+    require(bool(CANDIDATE) != LONG, "a commit under review, or the released pack as it is")
+    if CANDIDATE:
+        for mods in (root / "mods", work / "client-Courier/mods"):
+            pinned, = mods.glob("dynamiccontracts-*.jar"); pinned.unlink(); shutil.copy(CANDIDATE, mods / "dynamiccontracts-candidate.jar")
+        say(f"Dynamic Contracts under review instead of the pinned release: {os.environ['CONTRACTS_COMMIT']}, sha256 "
+            + hashlib.sha256(Path(CANDIDATE).read_bytes()).hexdigest())
+    else:
+        pinned = {hashlib.sha256(jar.read_bytes()).hexdigest(): jar.name for mods in (root / "mods", work / "client-Courier/mods") for jar in mods.glob("dynamiccontracts-*.jar")}
+        require(len(pinned) == 1, f"not one and the same contracts file: {pinned}"); say(f"Sickos {roster['pack']['version']} as released, with its own pinned Dynamic Contracts: {pinned}")
     shutil.copytree(FIXTURE, work / "probe-Courier")
     settings = root / "server.properties"
     settings.write_text(re.sub(r"(?m)^difficulty=.*$", "difficulty=easy", settings.read_text()))
@@ -330,13 +351,13 @@ def main():
             # The founding job puts its board on one fixed column. What stands there, on the places without a village, in this pack's own land?
             # The land is smoothed a while after it is made, so each column is read twice: at once, and when nothing changed for a minute.
             # All 29 places were read in run 51890975458 (the release founds on 11, the fix on 29); here only those within a walk's reach.
-            spot = {one: tuple(v + 8 for v in place(*one)) for one in around if one not in real and far(home, one) < 1100}
+            spot = {one: tuple(v + 8 for v in place(*one)) for one in around if one not in real and far(home, one) < 1100 and not LONG}
             for x, z in spot.values():
                 server.run(f"forceload add {x} {z}", r"Marked ", 120); end = time.monotonic() + 120
                 while not test(server, f"if loaded {x} 0 {z}"): require(time.monotonic() < end, f"no land at {x} {z}"); time.sleep(.3)
                 say(f"founding place {x} {z}, land just made: {column(x, z)}")
             land, same = {}, time.monotonic(); end = same + 600
-            while time.monotonic() < min(same + 60, end):
+            while spot and time.monotonic() < min(same + 60, end):
                 now = {one: column(*spot[one]) for one in spot}
                 if now != land: land, same = now, time.monotonic()
                 time.sleep(5)
@@ -362,10 +383,10 @@ def main():
             one.request("start"); one.learn_mouse(); one.xdo("key", 9)   # count from here; an empty hand
             # A board can stand sunk beside a tall layer that hides its side: then a player looks at the top that shows, so both are tried in turn.
             board_sight = lambda _: (bx + .5, by + (.5 if int(time.monotonic() / 3) % 2 else 1.), bz + .5)
-            def to_board():
+            def to_board(minutes=6):
                 """Up to the board, and one real click on it: whoever has it under the crosshair is close enough, as in the game."""
                 for n in range(6):
-                    one.walk(lambda: (bx + .5, by, bz + .5), 2.2, "to the board", settle=1.8)
+                    one.walk(lambda: (bx + .5, by, bz + .5), 2.2, "to the board", minutes, settle=1.8)
                     if one.click_on(board_sight, lambda on: on == f"{bx} {by} {bz}", 3, 18 if n == 5 else 7): return
                 one.picture("no-board"); require(False, f"never looked at the board: {one.state()}")
             # A board draws its own random id when it is first opened, and with it its jobs. A job may name a place without a village;
@@ -410,7 +431,7 @@ def main():
                 require(score["score"] == want == int(line.group(1)) and got == pay == job["reward"], "wrong score or pay")
                 require(not [i for i in now["Active"] if i["player"] == ids(server, "Courier")], "the finished job is still open")
 
-            def give(somebody, what):
+            def give(somebody, what, done=r"Contract complete"):
                 """After a villager, as long as it takes to stand before it and hand the parcel over."""
                 one.request(f"watch {somebody}")
                 def where():
@@ -423,15 +444,17 @@ def main():
                     if one.click_villager(somebody, 6):
                         for _ in range(8):
                             time.sleep(.5)
-                            if re.search(r"Contract complete", one.text()[one.read:]): return
-                require(False, "the villager never took the parcel")
+                            if re.search(done, one.text()[one.read:]): return
+                require(False, "the villager never answered")
 
             # The circuit, the bounty and the next-village delivery were walked in run 51884887098 (commit 2d3b6df); they are not repeated.
             # The founding job needs rank 2: three finished jobs.
-            for _ in range(3):
+            for _ in range(6 if LONG else 3):
                 job, had = take(LOCAL); to_board(); one.expect(r"\[CHAT\].*Deliver parcel to marked villager")
                 require(one.count("minecraft:paper") == 1, "not exactly one parcel"); one.hold("paper")
                 give(job["steps"][1]["target"]["participant"], "to the villager"); paid(job, had); one.xdo("key", 9); one.picture("villager")
+
+            if LONG: return far_jobs(server, one, board=(bx, by, bz), home=home, real=real, to_board=to_board, take=take, paid=paid, give=give)
 
             # ---- a new trading post where no village stands, rank 2; the logs are given before the job is taken, a player would cut them
             near_by = [g for g in land if far(home, g) < 1100 and new(land[g])]; hard = [g for g in near_by if not old(land[g])]
@@ -462,7 +485,71 @@ def main():
             say("four jobs from the board to the pay, all on foot, one score and one pay each")
             one.quit()
 
+    def far_jobs(server, one, board, home, real, to_board, take, paid, give):
+        """Rank 3. SETUP BY COMMAND, before each job is taken and never during one: the board gets an id whose jobs of the day are a race short enough
+        for a walk, and a regional delivery between two villages that stand. Ids are random in the game; here one is looked for among random ones."""
+        bx, by, bz = board; start = (bx, bz); dice = random.Random(3)
+        def draw(what, good):
+            while True:
+                now = int(server.run("time query gametime", r"The time is (\d+)").group(1)); left_ = 24000 - now % 24000
+                if left_ > 5000: break
+                say(f"the offers change in {left_ // 20}s: waits for the new day"); time.sleep(left_ / 20 + 5)
+            for tries in range(1, 5_000_000):
+                ident = [dice.getrandbits(32) - (1 << 31) for _ in range(4)]; goals = what(ident, bx, bz, now // 24000)
+                if good(goals): break
+            else: require(False, "no such board")
+            server.run(f"data merge block {bx} {by} {bz} {{BoardId:[I;{','.join(map(str, ident))}]}}", r"Modified block data")
+            say(f"SETUP: the board's id is number {tries} of random ones: {ident}, it offers {goals}"); return goals
+        server.run("gamerule doDaylightCycle false", r"is now set to"); server.run("gamerule doWeatherCycle false", r"is now set to")
+        say("SETUP: the sun and the weather stand still, so that both long ways are walked by day; the jobs' own clock is the world's and runs on")
+
+        # ---- the race: four checkpoints of the day, the last one is the finish
+        def dry(spots):
+            """No checkpoint in the sea or beside it."""
+            for x, z in spots:
+                m = server.run(f"execute positioned {x} 63 {z} run locate biome #minecraft:is_ocean", r"nearest .*?\((\d+) blocks away|(Could not find.*)", 180)
+                if m.group(1) and int(m.group(1)) < 96: say(f"checkpoint {x} {z} is {m.group(1)} blocks from the sea: another board"); return False
+            return True
+        fits = lambda p: 1700 <= tour([start, *p]) <= 2500 and math.dist(p[3], start) < 700 and dry(p)
+        spots = draw(race, fits); job, had = take(RACE); steps = [s["target"] for s in job["steps"][:4]]
+        require([(t["x"], t["z"]) for t in steps] == spots, f"other checkpoints than predicted: {steps}")
+        say(f"the race: {job['plannedDistance']:.0f} blocks over four checkpoints, 30 minutes: {spots}")
+        for n, t in enumerate(steps):
+            begun = time.monotonic(); one.walk(lambda: (t["x"] + .5, -999, t["z"] + .5), 9, f"checkpoint {n + 1}", 28)
+            if n < 3: one.expect(rf"\[CHAT\].*Long-distance race . Checkpoint {n + 2}", 10); now = one.state(); say(f"checkpoint {n + 1} counted after {time.monotonic() - begun:.0f}s, health {now['health']:.0f}, food {now['food']}")
+            if n == 1: one.picture("race-half")
+        paid(job, had); one.picture("race-done"); say("back to the board, no job open"); one.snack(); to_board(20)
+
+        # ---- a parcel from the next village to one farther on
+        reach = lambda a, b: math.dist(place(*a), place(*b))
+        rings = lambda one_: max(abs(one_[0] - home[0]), abs(one_[1] - home[1]))
+        pairs = sorted((reach(home, a) + reach(a, b), a, b) for a in real for b in real if rings(a) == 1 and rings(b) == 2); require(pairs, "no such pair of villages")
+        say(f"regional ways between villages that stand: {[(round(d), place(*a), place(*b)) for d, a, b in pairs[:5]]}"); far, first, second = pairs[0]
+        draw(regional, lambda g: g == (first, second)); job, had = take(REGIONAL)
+        a, b = job["steps"][0]["target"], job["steps"][2]["target"]; require((region(a["x"], a["z"]), region(b["x"], b["z"])) == (first, second), f"other villages than predicted: {a} {b}")
+        require(one.count("minecraft:paper") == 0, "a parcel before the pickup"); say(f"the delivery: {job['plannedDistance']:.0f} blocks, from {real[first]} at {a['x']} {a['z']} to {real[second]} at {b['x']} {b['z']}")
+        def somebody(step):
+            who, end = None, time.monotonic() + 90
+            while not who and time.monotonic() < end: time.sleep(2); now = active(server, root, "Courier", flush=False); who = now["cursor"] == step and now["steps"][step]["target"].get("participant")
+            require(who, f"nobody in this village for step {step + 1}"); return who
+        one.walk(lambda: (a["x"] + .5, -999, a["z"] + .5), 40, "to the pickup village", 28); one.expect(r"\[CHAT\].*Collect parcel locally", 20); one.picture("pickup-village")
+        give(somebody(1), "to the villager with the parcel", r"Travel to destination village"); time.sleep(1)
+        require(one.count("minecraft:paper") == 1, "not exactly one parcel"); say("the parcel is in the bag"); one.snack()
+        one.walk(lambda: (b["x"] + .5, -999, b["z"] + .5), 40, "to the destination village", 40); one.expect(r"\[CHAT\].*Deliver parcel locally", 20); one.picture("destination-village")
+        require(one.count("minecraft:paper") == 1, "the parcel was lost on the way"); who = somebody(3); one.hold("paper"); give(who, "to the villager who waits for it"); paid(job, had)
+        require(one.count("minecraft:paper") == 0, "the parcel is still in the bag"); one.picture("regional-done"); settled["owned"] = one.emeralds()
+        now = saved(server, root, flush=False); require(len(now["Completed"]) == len(now["Scores"]) == 8 and not now["Active"], "not eight jobs, one score each")
+        say("eight jobs from the board to the pay, all on foot, one score and one pay each"); one.quit()
+
     boot(root, "contracts-w", logs, day)
+
+    def still(plain):
+        """After a restart nothing is open, and nothing is paid twice."""
+        with Walker(plain, work, "Courier", neoforge, logs / "client-2-Courier.log", 91) as one:
+            one.join(); time.sleep(20); now = saved(plain, root, flush=False)
+            require(len(now["Completed"]) == len(now["Scores"]) == 8 and not now["Active"], "the restart changed the jobs"); require(one.emeralds() == settled["owned"], "the restart changed the pay")
+            say(f"after a restart: eight jobs, eight scores, none open, {settled['owned']} emeralds as before"); one.quit()
+    if LONG: boot(root, "contracts-x", logs, still); say("walked contracts: everything above held"); return
 
     def again(plain):
         """After a restart the player comes back to the same one post, and nothing is open or paid twice."""
