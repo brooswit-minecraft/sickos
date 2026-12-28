@@ -477,6 +477,8 @@ def main():
             say(f"Courier stands {'at the board' if FOCUS else 'in the village'} in iron armor, with an iron sword and no effects; the board is at {bx} {by} {bz}")
 
             def take(title):
+                # Back to the board first. In run 52358331082 the last villager had stood in the village's stream, and the player drowned while it stood there to eat.
+                one.walk(lambda: (bx + .5, by, bz + .5), 2.2, "back to the board", settle=1.8); require(not one.state()["water"], "the board's place is under water")
                 one.eat(); server.run("time set 1000", r"Set the time")  # a new morning, before the job
                 for look in range(3):      # a place whose land isn't told yet comes with a later opening
                     one.request("start")
