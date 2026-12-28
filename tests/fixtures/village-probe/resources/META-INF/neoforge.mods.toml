@@ -1,0 +1,15 @@
+modLoader = "javafml"
+loaderVersion = "[1,)"
+license = "MIT"
+
+[[mods]]
+modId = "sickostestvillages"
+version = "1.0.0"
+displayName = "Sickos test village probe"
+
+[[dependencies.sickostestvillages]]
+modId = "freeterraforged"
+type = "required"
+versionRange = "*"
+ordering = "AFTER"
+side = "BOTH"

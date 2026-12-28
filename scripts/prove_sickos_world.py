@@ -182,7 +182,7 @@ def build_preset_writer(root):
                        key=lambda path: (not path.name.startswith("neoforge-"), "slim" in path.name, str(path)))
     classpath = os.pathsep.join(str(path) for path in
                                 [*libraries, *sorted((root / "mods").glob("freeterraforged-*.jar"))])
-    source = FIXTURE / "src/sickostest/PresetWriter.java"
+    source = next((FIXTURE / "src/sickostest").glob("*.java"))
     result = subprocess.run(["javac", "-proc:none", "-nowarn", "--release", "21", "-cp", classpath,
                              "-d", str(build / "classes"), str(source)],
                             stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, timeout=120)
