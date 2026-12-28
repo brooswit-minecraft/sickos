@@ -11,8 +11,8 @@ release process.
 
 ## The mods
 
-34 logical mods, picked by John, and the 3 libraries they require. The new experimental
-observability mod uses separate matching client and server artifacts (37 client files, 32 server). Exact versions, hashes and
+34 logical mods, picked by John, and the 2 libraries they require. The new experimental
+observability mod uses separate matching client and server artifacts (36 client files, 31 server). Exact versions, hashes and
 sources are in [pack/roster.toml](pack/roster.toml); the generated
 [client](pack/client-manifest.json) and [server](pack/server-manifest.json) manifests list
 what each side gets.
@@ -24,10 +24,10 @@ what each side gets.
 | Vehicles | Immersive Vehicles, MTS Official Content Pack (its vehicles), Dynamic Immersive Vehicles (experimental), Sable, UNU Civilian, UNU Parts, Trin Civil, Trin Parts, Belroft Transport Empire (staging-only trial) |
 | Create | Create, Create Diesel Generators, Create Power Grid |
 | Food | Pam's HarvestCraft 2 Food Core, Crops, Trees, Food Extended |
-| Play | Dynamic Backpacks, Dynamic Despawn, Dynamic Contracts (beta), Passable Foliage |
+| Play | Dynamic Backpacks, Dynamic Despawn, Dynamic Contracts (beta), Dynamic Foliage |
 | Optional diagnostics | Sickos Observability (experimental; disabled by default) |
 | Client only | Distant Horizons, Xaero's Minimap, Xaero's World Map, Default Options |
-| Libraries | Architectury API (for Power Grid), Kiwi (for Passable Foliage), Balm (client only, for Default Options) |
+| Libraries | Architectury API (for Power Grid), Balm (client only, for Default Options) |
 
 New client profiles start with both vanilla and Distant Horizons clouds disabled, so Dynamic Atmosphere's clouds can be seen without overlapping layers. Default Options only seeds missing settings files, leaving existing profiles' chosen graphics settings intact. On an existing profile, turn vanilla Clouds off in Video Settings and disable cloud rendering in Distant Horizons' graphics settings.
 

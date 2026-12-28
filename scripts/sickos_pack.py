@@ -54,7 +54,7 @@ ALLOWED = frozenset("""
     dynamic-backpacks dynamic-despawn dynamic-contracts
     pams-harvestcraft-2-food-core pams-harvestcraft-2-crops
     pams-harvestcraft-2-trees pams-harvestcraft-2-food-extended
-    passable-foliage distant-horizons xaeros-minimap xaeros-world-map
+    dynamic-foliage distant-horizons xaeros-minimap xaeros-world-map
     default-options
     unu-civilian-pack unu-parts-pack trin-civil-pack trin-part-pack belroft-transport-empire
 """.split())
