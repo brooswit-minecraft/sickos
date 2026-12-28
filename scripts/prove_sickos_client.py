@@ -24,11 +24,18 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import sickos_pack  # noqa: E402
 from active_suite import SuiteError, require  # noqa: E402
-from prove_sickos_world import PORT, boot, check_install, expected_mods, install  # noqa: E402
+from prove_sickos_world import PORT, boot, check_install, install  # noqa: E402
 
 FIXTURE = sickos_pack.ROOT / "tests" / "fixtures" / "client-probe"
 OPTIONS = ("onboardAccessibility:false\nrenderDistance:7\nsimulationDistance:5\nmaxFps:20\n"
            "pauseOnLostFocus:false\ntutorialStep:none\njoinedFirstServer:true\nskipMultiplayerWarning:true\n")
+
+
+def client_mods(roster):
+    ids = {"minecraft", "neoforge"}
+    for entry in sickos_pack.entries(roster, "client"):
+        ids |= set(entry["mods"]) | set(entry["bundled"])
+    return ids
 
 
 def where(server):
@@ -158,7 +165,7 @@ def prove(roster, server_root, work, bootstrap, installer):
     require((game / "sickos-client.json").is_file(), "the client quit without a report")
     seen = json.loads((game / "sickos-client.json").read_text(encoding="utf-8"))
     print(f"      the client saw: {json.dumps(seen)}", flush=True)
-    expected = expected_mods(roster, "client") | {"sickostestclient"}
+    expected = client_mods(roster) | {"sickostestclient"}
     require(set(seen["mods"]) == expected, f"loaded mods differ: {sorted(set(seen['mods']) ^ expected)}")
     print(f"OK    the client loaded exactly the {len(expected) - 1} expected mod ids", flush=True)
     require(seen["dimension"] == "minecraft:overworld" and seen["maxY"] == 383,

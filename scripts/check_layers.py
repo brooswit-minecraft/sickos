@@ -251,6 +251,9 @@ def keep(old, new):
     settled = {p: v for p, v in a.items() if (p[0] >> 4, p[2] >> 4) not in waiting}
     changed = [(p, v, b.get(p)) for p, v in settled.items() if b.get(p) != v]
     fresh = [(p, b[p]) for p in b if p not in a and "_side{" not in b[p] and (p[0] >> 4, p[2] >> 4) in full - waiting]
+    # Dynamic Foliage lets trees drop leaf litter, so new litter on old land is meant to happen. It is counted apart.
+    litter = [f for f in fresh if "leaf_litter" in f[1]]; fresh = [f for f in fresh if f not in litter]
+    print(f"RESULT leaf litter that fell on the old land since the upgrade: {len(litter)}; {litter[:3]}", flush=True)
     kinds = {v.split("{")[0] for v in settled.values()}
     print(f"RESULT layers of the old world: {len(a)} in {len(full)} finished chunks ({len(waiting)} chunks still being shaped); "
           f"{len(settled)} settled ones of {len(kinds)} materials, {len({v for v in settled.values()})} states; "

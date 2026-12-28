@@ -1,0 +1,74 @@
+name: Beta.26 game tests on one exact commit (throwaway)
+# Checks out the commit named in tested-commit, adds only new test files beside it, and puts the result on that commit.
+# The pull request's own workflow covers pins, a new world, the v0.74.2 world and the client install.
+on:
+  push:
+    branches: [claude/beta26-exact-check]
+permissions:
+  contents: read
+  statuses: write
+concurrency:
+  group: beta26-exact-check
+  cancel-in-progress: true
+jobs:
+  game:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy: {fail-fast: false, matrix: {test: [old-world]}}
+    env:
+      TEST: ${{ matrix.test }}
+    steps:
+      - uses: actions/checkout@v4
+        with: {path: tests, persist-credentials: false}
+      - id: commit
+        run: |
+          sha=$(cat tests/tested-commit)
+          [[ $sha =~ ^[0-9a-f]{40}$ ]]
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@v4
+        with: {path: pack, ref: '${{ steps.commit.outputs.sha }}', fetch-depth: 0, persist-credentials: false}
+      - uses: actions/setup-python@v5
+        with: {python-version: '3.12'}
+      - uses: actions/setup-java@v4
+        with: {distribution: temurin, java-version: '21'}
+      - name: Add the test files, change nothing of the commit
+        run: |
+          for f in scripts/{exact_new-world.sh,exact_old-world.sh,check_layers.py,check_trees.py,check_new_blocks.py,audit_needs.py,prove_sickos_client.py} tests/fixtures/client-probe; do
+            test ! -e "pack/$f"
+            mkdir -p "pack/$(dirname "$f")"
+            cp -r "tests/$f" "pack/$f"
+          done
+      - name: Fetch the pinned official packwiz installer
+        working-directory: pack
+        run: |
+          mkdir -p build/tools
+          curl -fsSL --retry 3 -o build/tools/bootstrap.jar https://github.com/packwiz/packwiz-installer-bootstrap/releases/download/v0.0.3/packwiz-installer-bootstrap.jar
+          curl -fsSL --retry 3 -o build/tools/installer.jar https://github.com/packwiz/packwiz-installer/releases/download/v0.5.14/packwiz-installer.jar
+          sha256sum -c <<'SUMS'
+          a8fbb24dc604278e97f4688e82d3d91a318b98efc08d5dbfcbcbcab6443d116c  build/tools/bootstrap.jar
+          c9f646908d340d84773948a9a7d98bc1dae250d35e1016dc6e2b8459760b5598  build/tools/installer.jar
+          SUMS
+      - name: Run
+        id: run
+        working-directory: pack
+        env:
+          SHA: ${{ steps.commit.outputs.sha }}
+        run: |
+          same() { test "$(git rev-parse HEAD)" = "$SHA" && git diff --quiet HEAD -- && echo "TESTED COMMIT $SHA, version $(sed -n 's/^version = //p' pack.toml), no file of it changed"; }
+          same
+          bash "scripts/exact_$TEST.sh"
+          same
+      - name: Put the result on the tested commit
+        if: always() && steps.commit.outputs.sha
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SHA: ${{ steps.commit.outputs.sha }}
+          STATE: ${{ steps.run.outcome == 'success' && 'success' || 'failure' }}
+        run: |
+          case "$TEST" in
+            old-world) name="beta.25 world opened with this pack, and a restart";;
+            new-world) name="new world with a real client";;
+          esac
+          gh api "repos/$GITHUB_REPOSITORY/statuses/$SHA" -f state="$STATE" -f context="Game test: $name" \
+            -f description="Full pack with the real Sable, on exactly this commit" \
+            -f target_url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"

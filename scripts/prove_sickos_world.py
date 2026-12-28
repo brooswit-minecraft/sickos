@@ -284,9 +284,9 @@ def survey(world):
 
 # -------------------------------------------------------------------- checks
 
-def expected_mods(roster, side="server"):
+def expected_mods(roster):
     ids = {"minecraft", "neoforge"}
-    for entry in sickos_pack.entries(roster, side):
+    for entry in sickos_pack.entries(roster, "server"):
         ids |= set(entry["mods"]) | set(entry["bundled"])
     return ids
 

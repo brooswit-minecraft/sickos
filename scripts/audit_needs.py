@@ -18,6 +18,7 @@ def main():
     p = argparse.ArgumentParser()
     for n in ("work", "bootstrap", "installer"): p.add_argument("--" + n, type=lambda v: Path(v).resolve(), required=True)
     a = p.parse_args(); roster = sickos_pack.load_roster()
+    wanted = []
     for side in ("client", "server"):
         root = a.work / side; a.work.mkdir(parents=True, exist_ok=True)
         world.install(root, a.bootstrap, a.installer, side); world.check_install(roster, root, side)
@@ -38,7 +39,8 @@ def main():
                     except ValueError: print("   unread fabric.mod.json in", name)
                 print(f"{side} JAR {name} mods={ids} needs={sorted({d[1] for d in deps if d[1]} - {'minecraft', 'neoforge', 'java', 'fabricloader', 'fabric'})}", flush=True)
                 for d in deps:
-                    if str(d[1]).lower() in WATCH: print(f"   >>> {side} DECLARES {name}: {d}")
+                    if str(d[1]).lower() in WATCH:
+                        wanted.append((name, d)); print(f"   >>> {side} DECLARES {name}: {d}")
                 for what, regex in USES.items():
                     hits = [n for n in z.namelist() if not n.endswith((".jar", ".png", ".ogg", "/")) and (regex.search(z.read(n)) or regex.search(n.encode()))]
                     if hits: print(f"   >>> {side} NAMES {what} in {name}: {len(hits)} files, e.g. {hits[:12]}")
@@ -46,7 +48,9 @@ def main():
             if path.is_file():
                 for what, regex in USES.items():
                     if regex.search(path.read_bytes()): print("   >>> SETTING", path.relative_to(root), "names", what)
-        for j in ("Kiwi-1.21.1-NeoForge-15.8.9.jar", "PassableFoliage-1.21.1-NeoForge-9.3.2.jar"):
-            with zipfile.ZipFile(root / "mods" / j) as z: print(side, "DATA", j, [n for n in z.namelist() if n.startswith("data/") and not n.endswith("/")][:60])
         print(f"{side}: {count} jars, {declared} with NeoForge metadata", flush=True)
+    ids = {m for e in sickos_pack.entries(roster, "client") for m in (*e["mods"], *e["bundled"])}
+    missing = [w for w in wanted if str(w[1][1]).lower() not in ids and str(w[1][2]).lower() not in ("optional", "mandatory=false", "suggests", "recommends", "incompatible", "discouraged")]
+    print(f"RESULT mods that need something the pack no longer has: {missing or 'none'}", flush=True)
+    if missing: sys.exit(1)
 main()

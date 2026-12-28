@@ -32,5 +32,5 @@ def first(server):
 boot(new, "new-blocks", logs, first)
 log = boot(new, "new-blocks-restart", logs, lambda server: (time.sleep(10), there(server, "after a restart")))
 odd = {re.sub(r"\d+", "#", line.split("] ", 2)[-1].strip())[:200] for line in log
-       if re.search(r"dynamicatmosphere|layeredslopes|dynamicterrain", line) and re.search(r"/(WARN|ERROR)\]", line)}
-print(f"RESULT warnings that name the two mods: {sorted(odd) or 'none'}", flush=True)
+       if re.search(r"dynamicatmosphere|layeredslopes|dynamicterrain|dynamicfoliage", line) and re.search(r"/(WARN|ERROR)\]", line)}
+print(f"RESULT warnings that name the changed mods: {sorted(odd) or 'none'}", flush=True)
