@@ -74,7 +74,8 @@ name = "Layered Blocks Flowing Fluids Immersion"
 side = "both"
 repository = "brooswit-minecraft/layered-blocks-flowing-fluids-immersion"
 tag = "v0.3.0"
-commit = "fa2bb6882ad06c82567dec3002168ddfa24e2208"
+commit = "9fd9834bdc9beafb5787486c666811b82b5d3dfc"
+release-snapshot = {source-repository-id = 1452906990, source-commit = "fa2bb6882ad06c82567dec3002168ddfa24e2208", source-tree = "83e65ac7084558b49b6a2d98abb435c3367a9e90", source-release-id = 497674068, source-asset-id = 942489534, provenance-sha256 = "c0cad5842709c22627cca77a524b59ce64fc7ccfb8903001ba83575c7a66dd9a"}
 prerelease = false
 filename = "layeredslopesflowingfluids-0.3.0.jar"
 sha256 = "44539ffe94fd88f5447d3aa0896b836ca91653b7a19ff8becd56f3e5066ee934"
