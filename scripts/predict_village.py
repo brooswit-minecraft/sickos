@@ -68,6 +68,13 @@ def race(board, x, z, day, rank=3):
         q = x + math.floor(math.cos(angle) * far + .5), z + math.floor(math.sin(angle) * far + .5)
         if all(math.dist(q, s) >= 12 for s in spots): spots.append(q)
     return spots
+def ring(x, z, n, dimension="minecraft:overworld"):
+    """Dynamic Contracts 0.1.0-beta.4 (public source, RingMath): the places of the one ring that the rank names, in their fixed order.
+    The first that isn't ocean is the goal; a second goal of the same job is the next one that isn't."""
+    ox, oz = region(x, z); seed = SEED & W; G = 0x9E3779B97F4A7C15
+    def mix(v): v &= W; v = ((v ^ v >> 30) * 0xBF58476D1CE4E5B9) & W; v = ((v ^ v >> 27) * 0x94D049BB133111EB) & W; return v ^ v >> 31
+    for part in (text_hash(dimension), ox, oz): seed = (mix(seed + G) ^ (part & W)) & W
+    return _ring(mix(seed), ox, oz, n)
 def tour(points): return sum(math.dist(a, b) for a, b in zip(points, points[1:]))
 
 

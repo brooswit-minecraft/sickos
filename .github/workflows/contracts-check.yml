@@ -7,7 +7,7 @@ permissions:
 jobs:
   contracts:
     runs-on: ubuntu-latest
-    timeout-minutes: 120
+    timeout-minutes: 170
     steps:
       - uses: actions/checkout@v4
         with: {fetch-depth: 0, persist-credentials: false}
@@ -24,14 +24,8 @@ jobs:
           a8fbb24dc604278e97f4688e82d3d91a318b98efc08d5dbfcbcbcab6443d116c  build/tools/bootstrap.jar
           c9f646908d340d84773948a9a7d98bc1dae250d35e1016dc6e2b8459760b5598  build/tools/installer.jar
           SUMS
+      - name: Compile the test client's helper
+        run: gradle -p tests/fixtures/client-probe compileJava --no-daemon -q -PneoVersion=21.1.268 -PgameDir=/tmp/none -Pjoin=127.0.0.1:1 -Pplayer=None
       - name: Run
-        run: python3 scripts/probe_villages.py --work build/probe --bootstrap build/tools/bootstrap.jar --installer build/tools/installer.jar
-      - name: Keep the full logs
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: contracts-logs
-          path: |
-            build/contracts/logs
-            build/probe/logs
-            build/contracts/client-*/screenshots
+        env: {LONG: '1', MONSTERS: '1'}   # beta.25 as released, rank 3, monsters on: six short jobs, a long-distance race, a regional delivery, the restart
+        run: bash scripts/contracts.sh

@@ -13,7 +13,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import sickos_pack
 from active_suite import SuiteError, require
 from check_contracts import (BOUNTY, CANDIDATE, CIRCUIT, FIXTURE, LOCAL, OPTIONS, RACE, RULES, Client, active, ids, left, rows_of, rule, saved, say, tell, test)
-from predict_village import next_village, place, race, region, regional, tour
+from predict_village import next_village, place, race, region, ring, tour
 from prove_sickos_world import CHANGED, boot, check_install, install
 
 NEIGHBOR = "Neighbor delivery"
@@ -26,6 +26,23 @@ LONG = os.environ.get("LONG") == "1"     # rank 3: six short jobs, a long-distan
 MONSTERS = os.environ.get("MONSTERS") == "1"     # the two long ways with monsters on; the player defends itself
 FOCUS = os.environ.get("FOCUS") == "1"   # only the founding, close by, with the restart
 QUESTIONS = r"save-all$|data get |execute (positioned \S+ \S+ \S+ )?if |clear \w+ \S+ 0$|time query "
+
+
+def middle(g): return tuple(v + 8 for v in place(*g))
+def sea(server, x, z, known={}):
+    """How far the sea is; 0 is in it. It asks the generator, no land is made."""
+    if (x, z) not in known:
+        m = server.run(f"execute positioned {x} 63 {z} run locate biome #minecraft:is_ocean", r"nearest .*?\((\d+) blocks away|(Could not find.*)", 180); known[x, z] = int(m.group(1)) if m.group(1) else 6400
+    return known[x, z]
+def dry_way(server, points):
+    """No sea on the straight line: from each point on it one can go as far as the sea is away."""
+    for a, b in zip(points, points[1:]):
+        gone, all_ = 0, math.dist(a, b)
+        while gone < all_:
+            x, z = (round(p + (q - p) * gone / all_) for p, q in zip(a, b)); off = sea(server, x, z)
+            if off < 64: say(f"the way {points} meets the sea near {x} {z}"); return False
+            gone += max(48, off - 32)
+    return True
 
 
 class Quiet:
@@ -361,7 +378,18 @@ def main():
             inner = [one for one in real if len(near(one)) == 8]
             say(f"next-village jobs from the {len(inner)} villages in the middle: {sum(o in real for one in inner for o in near(one))} of {8 * len(inner)} possible goals hold a village")
             reach = lambda one: [o for o in near(one) if o in real and far(one, o) < 1100]
-            if not reach(home): home = min((one for one in inner if reach(one)), key=lambda one: min(far(one, o) for o in reach(one)), default=None)
+            if LONG:
+                # SETUP: the start is the village with the shortest dry way: rank 3 sends its regional job two and more regions out, wherever that is.
+                ways = []
+                for one in real:
+                    goals = []
+                    for g in ring(*place(*one), 3):
+                        if sea(server, *middle(g)): goals.append(g)
+                        if len(goals) == 2: break
+                    if len(goals) == 2: ways.append((far(one, goals[0]) + far(*goals), one, goals))
+                ways.sort(); say(f"regional ways from {len(ways)} villages: {[(round(d), place(*one), *map(middle, goals)) for d, one, goals in ways[:8]]}")
+                home = next((one for d, one, goals in ways if d < 6500 and dry_way(server, [middle(one), *map(middle, goals)])), None); require(home, "no regional way without a sea in between")
+            elif not reach(home): home = min((one for one in inner if reach(one)), key=lambda one: min(far(one, o) for o in reach(one)), default=None)
             require(home, "no two villages near each other"); vx, vz = place(*home)
             say(f"the journeys start in the village at {vx} {vz}, {real[home]}; next villages within reach: {[(place(*o), round(far(home, o))) for o in reach(home)]}")
             server.run(f"forceload add {vx - 40} {vz - 40} {vx + 40} {vz + 40}", r"Marked ", 120)
@@ -428,13 +456,17 @@ def main():
                     if all(good(g) for g in goals): break
                     require(boards < 250, f"no board offers a usable {job}"); server.run(f"setblock {bx} {by} {bz} air", CHANGED); put(); time.sleep(.5)
                 say(f"board {boards} offers {job} to a usable place for as long as these journeys take: {[place(*g) for g in goals]}"); return goals
-            new_board("local_courier", lambda g: True)
+            if LONG: to_board(); one.screen(lambda s: "rows" in s and s["title"] == "Dispatcher Contracts", "no contracts screen"); one.close()   # it draws its id
+            else: new_board("local_courier", lambda g: True)
             one.request("start"); one.picture("village")
             say(f"Courier stands {'at the board' if FOCUS else 'in the village'} in iron armor, with an iron sword and no effects; the board is at {bx} {by} {bz}")
 
             def take(title):
                 one.eat(); server.run("time set 1000", r"Set the time")  # a new morning, before the job
-                one.request("start"); to_board()
+                for look in range(3):      # a place whose land isn't told yet comes with a later opening
+                    one.request("start"); to_board()
+                    if title in rows_of(one.screen(lambda s: "rows" in s and s["title"] == "Dispatcher Contracts", "no contracts screen")): break
+                    say(f"no {title} at opening {look + 1}"); one.close(); time.sleep(15)
                 try: seen = one.screen(lambda s: "rows" in s and s["title"] == "Dispatcher Contracts", "no contracts screen")
                 except SuiteError as error: raise SuiteError(f"{error}; the player: {one.state()}") from None
                 say(f"the board offers: {[(r['title'], round(r['distance']), r['reward']) for r in seen['rows']]}")
@@ -550,22 +582,23 @@ def main():
         paid(job, had); one.picture("race-done"); say(f"RACE DONE, {mode}, {getattr(one, 'met', 0)} monsters met"); say("back to the board, no job open"); one.snack(); to_board(20)
         one.screen(lambda s: "rows" in s and s["title"] == "Dispatcher Contracts", "no contracts screen"); one.close()   # that click opened the offers; the next one needs a free crosshair
 
-        # ---- a parcel from the next village to one farther on
-        reach = lambda a, b: math.dist(place(*a), place(*b))
-        rings = lambda one_: max(abs(one_[0] - home[0]), abs(one_[1] - home[1]))
-        pairs = sorted((reach(home, a) + reach(a, b), a, b) for a in real for b in real if rings(a) == 1 and rings(b) == 2); require(pairs, "no such pair of villages")
-        say(f"regional ways between villages that stand: {[(round(d), place(*a), place(*b)) for d, a, b in pairs[:5]]}"); far, first, second = pairs[0]
-        draw(regional, lambda g: g == (first, second)); job, had = take(REGIONAL)
-        a, b = job["steps"][0]["target"], job["steps"][2]["target"]; require((region(a["x"], a["z"]), region(b["x"], b["z"])) == (first, second), f"other villages than predicted: {a} {b}")
-        require(one.count("minecraft:paper") == 0, "a parcel before the pickup"); say(f"the delivery: {job['plannedDistance']:.0f} blocks, from {real[first]} at {a['x']} {a['z']} to {real[second]} at {b['x']} {b['z']}")
+        # ---- a parcel from one place of ring 3 to the next, by John's rule: whether anybody lives there is only seen on arrival
+        order = ring(bx, bz, 3); off = {g: sea(server, *middle(g)) for g in order}; say(f"ring 3 of this region, in its order, and how far the sea is from each place: {[(*middle(g), d) for g, d in off.items()]}")
+        job, had = take(REGIONAL)
+        a, b = job["steps"][0]["target"], job["steps"][2]["target"]; first, second = (region(t["x"], t["z"]) for t in (a, b))
+        require(all((t["x"], t["z"]) == middle(g) and g in order for t, g in ((a, first), (b, second))), f"no places of ring 3: {a} {b}")
+        n, m = order.index(first), order.index(second); require(n < m, "the parcel's two places are not in the rule's order")
+        passed = {middle(g): off[g] for g in order[:m] if g != first}; require(all(d < 64 for d in passed.values()), f"dry places were passed over: {passed}")
+        require(one.count("minecraft:paper") == 0, "a parcel before the pickup")
+        say(f"the delivery: {job['plannedDistance']:.0f} blocks, from {a['x']} {a['z']} ({real.get(first, 'no village known')}) to {b['x']} {b['z']} ({real.get(second, 'no village known')}); numbers {n + 1} and {m + 1} of the ring's {len(order)}, passed over in the sea: {passed}")
         def somebody(step):
-            who, end = None, time.monotonic() + 90
+            who, end = None, time.monotonic() + 180
             while not who and time.monotonic() < end: time.sleep(2); now = active(server, root, "Courier", flush=False); who = now["cursor"] == step and now["steps"][step]["target"].get("participant")
             require(who, f"nobody in this village for step {step + 1}"); return who
-        one.walk(lambda: (a["x"] + .5, -999, a["z"] + .5), 40, "to the pickup village", 28); one.expect(r"\[CHAT\].*Collect parcel locally", 20); one.picture("pickup-village")
+        one.walk(lambda: (a["x"] + .5, -999, a["z"] + .5), 40, "to the pickup village", 50); one.expect(r"\[CHAT\].*Collect parcel locally", 20); one.picture("pickup-village")
         give(somebody(1), "to the villager with the parcel", r"Travel to destination village"); time.sleep(1)
         require(one.count("minecraft:paper") == 1, "not exactly one parcel"); say("the parcel is in the bag"); one.snack()
-        one.walk(lambda: (b["x"] + .5, -999, b["z"] + .5), 40, "to the destination village", 40); one.expect(r"\[CHAT\].*Deliver parcel locally", 20); one.picture("destination-village")
+        one.walk(lambda: (b["x"] + .5, -999, b["z"] + .5), 40, "to the destination village", 60); one.expect(r"\[CHAT\].*Deliver parcel locally", 20); one.picture("destination-village")
         require(one.count("minecraft:paper") == 1, "the parcel was lost on the way"); who = somebody(3); one.hold("paper"); give(who, "to the villager who waits for it"); paid(job, had)
         require(one.count("minecraft:paper") == 0, "the parcel is still in the bag"); one.picture("regional-done"); settled["owned"] = one.emeralds()
         now = saved(server, root, flush=False); require(len(now["Completed"]) == len(now["Scores"]) == 8 and not now["Active"], "not eight jobs, one score each")
