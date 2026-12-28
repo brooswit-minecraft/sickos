@@ -74,7 +74,8 @@ name = "Layered Blocks Flowing Fluids Immersion"
 side = "both"
 repository = "brooswit-minecraft/layered-blocks-flowing-fluids-immersion"
 tag = "v0.3.0"
-commit = "fa2bb6882ad06c82567dec3002168ddfa24e2208"
+commit = "9fd9834bdc9beafb5787486c666811b82b5d3dfc"
+release-snapshot = {source-repository-id = 1452906990, source-commit = "fa2bb6882ad06c82567dec3002168ddfa24e2208", source-tree = "83e65ac7084558b49b6a2d98abb435c3367a9e90", source-release-id = 497674068, source-asset-id = 942489534, provenance-sha256 = "c0cad5842709c22627cca77a524b59ce64fc7ccfb8903001ba83575c7a66dd9a"}
 prerelease = false
 filename = "layeredslopesflowingfluids-0.3.0.jar"
 sha256 = "44539ffe94fd88f5447d3aa0896b836ca91653b7a19ff8becd56f3e5066ee934"
@@ -148,19 +149,19 @@ sha256 = "ffc9b4fbc57d8e24c7f1456fe441a9a35ef09ca0c6f86e772c1b68d9ba948bc1"
 mods = ["dynamicdespawn"]
 bundled = []
 
-# Canonical per-mod public release snapshot; validated private build beta.3.
+# Canonical per-mod public release snapshot; validated private build beta.4.
 [[github]]
 id = "dynamic-contracts"
 name = "Dynamic Contracts"
 side = "both"
 repository = "brooswit-minecraft/dynamic-contracts"
-tag = "v0.1.0-beta.3"
-commit = "9e3729550ff3d4c37b65d377e700fc1c8a037bdc"
+tag = "v0.1.0-beta.4"
+commit = "ce0e53bfe483d8caf1b805eb52f01317aa385a42"
 # The public release sidecar binds this snapshot to the original build.
-release-snapshot = {source-repository-id = 1510580643, source-commit = "ec01cec3e5c601cf8fd835f6ba4839d9605f4fdc", source-tree = "043f07fce603f29f486b0a105c2ede288a5dacb6", source-release-id = 499744629, source-asset-id = 953213588, provenance-sha256 = "61efd47d6ee4412fbbd06347f2ef8b9f43b83c63a395549f5b59ccd12c403bac"}
+release-snapshot = {source-repository-id = 1510580643, source-commit = "efba2e332b11e900c0286f69f22446f66aa4cb98", source-tree = "8319cd83e0a1cbafda3232fa200e4d494c1a18ff", source-release-id = 500349928, source-asset-id = 956189958, provenance-sha256 = "c21c284ea66baab1f1153e1abcd8d9298e32fd8332ab8535efc96c97f1c3e885"}
 prerelease = true
-filename = "dynamiccontracts-0.1.0-beta.3.jar"
-sha256 = "bc7980ec9d813babb21dd08ad918d4b7d8a05dd33c31e884a04e642f6ea3d5a7"
+filename = "dynamiccontracts-0.1.0-beta.4.jar"
+sha256 = "4b7b86697efd68dc2e1c9dbd308cfa7045a7a3f3ec6d4e03db557dcb27cbdd6f"
 mods = ["dynamiccontracts"]
 bundled = []
 
