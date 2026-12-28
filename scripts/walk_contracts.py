@@ -548,6 +548,7 @@ def main():
             if n < 3: one.expect(rf"\[CHAT\].*Long-distance race . Checkpoint {n + 2}", 10); now = one.state(); say(f"checkpoint {n + 1} counted after {time.monotonic() - begun:.0f}s, health {now['health']:.0f}, food {now['food']}")
             if n == 1: one.picture("race-half")
         paid(job, had); one.picture("race-done"); say(f"RACE DONE, {mode}, {getattr(one, 'met', 0)} monsters met"); say("back to the board, no job open"); one.snack(); to_board(20)
+        one.screen(lambda s: "rows" in s and s["title"] == "Dispatcher Contracts", "no contracts screen"); one.close()   # that click opened the offers; the next one needs a free crosshair
 
         # ---- a parcel from the next village to one farther on
         reach = lambda a, b: math.dist(place(*a), place(*b))
