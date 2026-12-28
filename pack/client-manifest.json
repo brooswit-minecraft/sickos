@@ -1,6 +1,6 @@
 {
   "name": "Sickos",
-  "version": "0.75.0-beta.25",
+  "version": "0.75.0-beta.26",
   "side": "client",
   "minecraft": "1.21.1",
   "neoforge": "21.1.268",
@@ -92,13 +92,13 @@
     {
       "id": "dynamic-atmosphere",
       "name": "Dynamic Atmosphere",
-      "version": "1.13.0-alpha.1",
+      "version": "1.19.0-alpha.1",
       "side": "both",
       "prerelease": true,
-      "file": "mods/dynamicatmosphere-1.13.0-alpha.1.jar",
-      "url": "https://github.com/brooswit-minecraft/dynamic-atmosphere/releases/download/v1.13.0-alpha.1/dynamicatmosphere-1.13.0-alpha.1.jar",
-      "sha256": "015365a0f0b76d985c9546228a6d9a4c7b23ba44a407181d54af264039c9fdd3",
-      "source": "https://github.com/brooswit-minecraft/dynamic-atmosphere/releases/tag/v1.13.0-alpha.1"
+      "file": "mods/dynamicatmosphere-1.19.0-alpha.1.jar",
+      "url": "https://github.com/brooswit-minecraft/dynamic-atmosphere/releases/download/v1.19.0-alpha.1/dynamicatmosphere-1.19.0-alpha.1.jar",
+      "sha256": "e9f8d7027d9f3a5f644b9edfc438c7d19ab4b2200c274a720c5ca456ebd30482",
+      "source": "https://github.com/brooswit-minecraft/dynamic-atmosphere/releases/tag/v1.19.0-alpha.1"
     },
     {
       "id": "dynamic-backpacks",
@@ -227,13 +227,13 @@
     {
       "id": "layered-blocks",
       "name": "Layered Blocks",
-      "version": "0.13.0",
+      "version": "0.14.0",
       "side": "both",
       "prerelease": false,
-      "file": "mods/layeredslopes-0.13.0.jar",
-      "url": "https://github.com/brooswit-minecraft/layered-blocks/releases/download/v0.13.0/layeredslopes-0.13.0.jar",
-      "sha256": "d1095eb8de3e0a98c24215567e66f6dc22947b4b5ce3f9c6191375882bd40b8a",
-      "source": "https://github.com/brooswit-minecraft/layered-blocks/releases/tag/v0.13.0"
+      "file": "mods/layeredslopes-0.14.0.jar",
+      "url": "https://github.com/brooswit-minecraft/layered-blocks/releases/download/v0.14.0/layeredslopes-0.14.0.jar",
+      "sha256": "2d62a63e43c23e39e9fb416149c43398802b20c99e213171c6bbf8ca41ec0289",
+      "source": "https://github.com/brooswit-minecraft/layered-blocks/releases/tag/v0.14.0"
     },
     {
       "id": "layered-blocks-flowing-fluids-immersion",
