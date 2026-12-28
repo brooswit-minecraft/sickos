@@ -444,6 +444,19 @@ def main():
                     one.walk(lambda: (bx + .5, by, bz + .5), 2.2, "to the board", minutes, settle=1.8)
                     if one.click_on(board_sight, lambda on: on == f"{bx} {by} {bz}", 3, 18 if n == 5 else 7): return
                 one.picture("no-board"); require(False, f"never looked at the board: {one.state()}")
+            def at_board(answer, what, minutes=6):
+                """One click on the board and its answer. In run 52356413159 one click had none, neither a screen nor a word in the chat; the cause is not
+                known. A player clicks again. Each such click is told with all that is known then, so that it is never hidden."""
+                for n in range(3):
+                    to_board(minutes); shown = len(re.findall("SICKOS SCREEN", one.text())); now = one.state()
+                    try: return answer()
+                    except SuiteError as error:
+                        chat = [l.split("[CHAT]")[1][:120] for l in one.text().splitlines() if "[CHAT]" in l][-3:]
+                        say(f"UNANSWERED CLICK {n + 1} on the board: {what}; just after it: {now}; now: {one.state()}; {len(re.findall('SICKOS SCREEN', one.text())) - shown} screens since; the last chat: {chat}")
+                        one.picture(f"unanswered-{int(time.monotonic())}")
+                        if n == 2: raise error
+                        one.request("start")
+            menu = lambda: one.screen(lambda s: "rows" in s and s["title"] == "Dispatcher Contracts", "no contracts screen")
             # A board draws its own random id when it is first opened, and with it its jobs. A job may name a place without a village;
             # that is counted above and cannot be finished by anybody. So before any job is taken, new boards are put here until one offers a real one.
             def new_board(job, good):
@@ -466,8 +479,8 @@ def main():
             def take(title):
                 one.eat(); server.run("time set 1000", r"Set the time")  # a new morning, before the job
                 for look in range(3):      # a place whose land isn't told yet comes with a later opening
-                    one.request("start"); to_board()
-                    if title in rows_of(one.screen(lambda s: "rows" in s and s["title"] == "Dispatcher Contracts", "no contracts screen")): break
+                    one.request("start")
+                    if title in rows_of(at_board(menu, "the offers")): break
                     say(f"no {title} at opening {look + 1}"); one.close(); time.sleep(15)
                 try: seen = one.screen(lambda s: "rows" in s and s["title"] == "Dispatcher Contracts", "no contracts screen")
                 except SuiteError as error: raise SuiteError(f"{error}; the player: {one.state()}") from None
@@ -509,7 +522,7 @@ def main():
             # The circuit, the bounty and the next-village delivery were walked in run 51884887098 (commit 2d3b6df); they are not repeated.
             # The founding job needs rank 2: three finished jobs.
             for _ in range(6 if LONG else 3):
-                job, had = take(LOCAL); to_board(); one.expect(r"\[CHAT\].*Deliver parcel to marked villager")
+                job, had = take(LOCAL); at_board(lambda: one.expect(r"\[CHAT\].*Deliver parcel to marked villager"), "the parcel")
                 require(one.count("minecraft:paper") == 1, "not exactly one parcel"); one.hold("paper")
                 give(job["steps"][1]["target"]["participant"], "to the villager"); paid(job, had); one.xdo("key", 9); one.picture("villager")
 
