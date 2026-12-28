@@ -1,4 +1,9 @@
 set -euo pipefail
+python3 scripts/drop_kiwi.py
+make tools
+make pack PACKWIZ="$PWD/bin/packwiz"
+git diff --stat
+if grep -ril "kiwi\|passable" mods pack/roster.toml pack/*manifest.json; then exit 1; fi
 T="--bootstrap build/tools/bootstrap.jar --installer build/tools/installer.jar"
 python3 scripts/prove_sickos_world.py --work build/new $T
 sudo apt-get update -qq

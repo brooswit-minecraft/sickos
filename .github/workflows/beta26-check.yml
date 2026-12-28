@@ -1,17 +1,17 @@
 name: Beta.26 check (throwaway)
 on:
   push:
-    branches: [claude/beta26-check]
+    branches: [claude/beta26-no-kiwi-check]
 permissions:
   contents: read
 concurrency:
-  group: beta26-check
+  group: beta26-no-kiwi-check
   cancel-in-progress: true
 jobs:
   starts:
     runs-on: ubuntu-latest
     timeout-minutes: 60
-    strategy: {fail-fast: false, matrix: {copy: [pins, old-world, stable-world, new-world]}}
+    strategy: {fail-fast: false, matrix: {copy: [pins, new-world]}}
     steps: &setup
       - uses: actions/checkout@v4
         with: {fetch-depth: 0, persist-credentials: false}
@@ -20,7 +20,6 @@ jobs:
       - uses: actions/setup-java@v4
         with: {distribution: temurin, java-version: '21'}
       - uses: actions/setup-go@v5
-        if: matrix.copy == 'pins'
         with: {go-version: stable}
       - name: Fetch the pinned official packwiz installer
         run: |
