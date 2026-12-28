@@ -71,6 +71,11 @@ hash = "f09c900db8e9530139558092a81c8ff74653f73d2df5cd0662a3b66b31317868"
 metafile = true
 
 [[files]]
+file = "mods/dynamic-foliage.pw.toml"
+hash = "5e8a3ec2933bdb6e7375c6d23039683a6ceac488955bc9426c3238c29c185456"
+metafile = true
+
+[[files]]
 file = "mods/dynamic-immersive-vehicles.pw.toml"
 hash = "71fe201364b675ee39c29e9c1d75f947a4081f0e0aa6076decd7817297b754fa"
 metafile = true
@@ -88,11 +93,6 @@ metafile = true
 [[files]]
 file = "mods/immersive-vehicles.pw.toml"
 hash = "319e613da021bce23e0141e61c0419a96b5e4de09018539b5d4e3e5627be5783"
-metafile = true
-
-[[files]]
-file = "mods/kiwi.pw.toml"
-hash = "4bb9ec5db6854deeae26957d71885f7c58c2bb50ae758e960674456466d1b2a4"
 metafile = true
 
 [[files]]
@@ -148,11 +148,6 @@ metafile = true
 [[files]]
 file = "mods/pams-harvestcraft-2-trees.pw.toml"
 hash = "4389b20ffd91a6bc5ad5827e0510e09e65e2bf8e5b741110ea242f585f2b24d0"
-metafile = true
-
-[[files]]
-file = "mods/passable-foliage.pw.toml"
-hash = "19af2d113c43206a709b21a92d94750d16e70c4922d08564d9a664f7443d7885"
 metafile = true
 
 [[files]]

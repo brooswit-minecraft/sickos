@@ -76,12 +76,6 @@ file = 8880715
 filename = "powergrid-mc1.21.1-0.6.2.jar"
 
 [[file]]
-id = "passable-foliage"
-project = 379887
-file = 8966277
-filename = "PassableFoliage-1.21.1-NeoForge-9.3.2.jar"
-
-[[file]]
 id = "pams-harvestcraft-2-food-core"
 project = 372534
 file = 6680303
@@ -116,12 +110,6 @@ id = "architectury-api"
 project = 419699
 file = 9608861
 filename = "architectury-13.0.12-neoforge.jar"
-
-[[file]]
-id = "kiwi"
-project = 303657
-file = 9975988
-filename = "Kiwi-1.21.1-NeoForge-15.8.9.jar"
 
 [[file]]
 id = "balm"
@@ -202,3 +190,7 @@ id = "belroft-transport-empire"
 project = 1618243
 file = 10531943
 filename = "1.21.1-NeoForge-Belroft-Motors-Mk-20.jar"
+
+[[missing]]
+id = "dynamic-foliage"
+reason = "GitHub 0.1.1 is public; exact CurseForge file not yet verified"

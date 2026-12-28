@@ -41,11 +41,11 @@ class CommittedPackTest(unittest.TestCase):
     def test_the_pack_is_johns_33_mods_and_their_libraries(self):
         self.assertEqual(len(sickos_pack.ALLOWED), 33)
         libraries = {entry["id"] for entry in self.roster["library"]}
-        self.assertEqual(libraries, {"architectury-api", "kiwi", "balm"})
+        self.assertEqual(libraries, {"architectury-api", "balm"})
         base = [entry for entry in sickos_pack.entries(self.roster) if entry["id"] != sickos_pack.SPLIT_ID]
         self.assertEqual({entry["id"] for entry in base}, sickos_pack.ALLOWED | libraries)
         self.assertEqual(set(self.pins), {sickos_pack.artifact_key(e) for e in sickos_pack.entries(self.roster)})
-        for side, count in (("client", 36), ("server", 31)):
+        for side, count in (("client", 35), ("server", 30)):
             self.assertEqual(sum(side in sickos_pack.entry_sides(e) for e in base), count)
 
     def test_no_excluded_mod_is_pinned_or_packed_inside_another(self):

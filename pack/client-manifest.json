@@ -134,6 +134,17 @@
       "source": "https://github.com/brooswit-minecraft/dynamic-despawn/releases/tag/v0.4.0"
     },
     {
+      "id": "dynamic-foliage",
+      "name": "Dynamic Foliage",
+      "version": "0.1.1",
+      "side": "both",
+      "prerelease": false,
+      "file": "mods/dynamicfoliage-0.1.1.jar",
+      "url": "https://github.com/brooswit-minecraft/dynamic-foliage/releases/download/v0.1.1/dynamicfoliage-0.1.1.jar",
+      "sha256": "25afbb6b747a23db7b638af6b2dfb3b8d2898b1199e2f02b4f957113dd2ec4de",
+      "source": "https://github.com/brooswit-minecraft/dynamic-foliage/releases/tag/v0.1.1"
+    },
+    {
       "id": "dynamic-immersive-vehicles",
       "name": "Dynamic Immersive Vehicles",
       "version": "0.1.0-experimental.10",
@@ -176,20 +187,6 @@
       "url": "https://cdn.modrinth.com/data/BCzBuhJ5/versions/B9xnlDrC/Immersive%20Vehicles-1.21.1-24.0.0.jar",
       "sha512": "085c23a22e56fa3c2da1219cf6a8f2ff90974ae8fbc07d2efc2d11d258927075c32e2c645911db3055612d28b42556281f6711b6cc2455dc0da3e7371a505efc",
       "source": "https://modrinth.com/mod/BCzBuhJ5/version/B9xnlDrC"
-    },
-    {
-      "id": "kiwi",
-      "name": "Kiwi",
-      "version": "15.8.9",
-      "side": "both",
-      "prerelease": false,
-      "file": "mods/Kiwi-1.21.1-NeoForge-15.8.9.jar",
-      "url": "https://cdn.modrinth.com/data/ufdDoWPd/versions/YOY80nwg/Kiwi-1.21.1-NeoForge-15.8.9.jar",
-      "sha512": "b1be3f9721cf58bd72e10c17a616fe2db3d4cac7c32b86830a32fc1fc10815516f2f3e0e3f4e1dfd94ea71bebce485137af9a64777678172bcf88dd24a4ab2f9",
-      "source": "https://modrinth.com/mod/ufdDoWPd/version/YOY80nwg",
-      "neededBy": [
-        "passable-foliage"
-      ]
     },
     {
       "id": "layered-block-generation",
@@ -311,17 +308,6 @@
       "url": "https://cdn.modrinth.com/data/KDzWXxuG/versions/8AQrMyL9/pamhc2trees-NEOFORGE-1.21.1-1.0.4.jar",
       "sha512": "3451264bf892838b745e07f06abd427224dfc7c64c182ea56d08fc010d584a60d4735afaac99a479db718c76cafea7dbc70e34764b6f7db49e7bfdf584a4f865",
       "source": "https://modrinth.com/mod/KDzWXxuG/version/8AQrMyL9"
-    },
-    {
-      "id": "passable-foliage",
-      "name": "Passable Foliage",
-      "version": "9.3.2",
-      "side": "both",
-      "prerelease": false,
-      "file": "mods/PassableFoliage-1.21.1-NeoForge-9.3.2.jar",
-      "url": "https://cdn.modrinth.com/data/uaLW6JVR/versions/YU7X3l1D/PassableFoliage-1.21.1-NeoForge-9.3.2.jar",
-      "sha512": "9eeeaf01d18dd8861b4f8bb4af810b15c51b5682f022ba39566cf0da6b6881c7020ef598037d4325c6fc82e810a98a76ec578a9e5bb47695f7d353f42eb42b28",
-      "source": "https://modrinth.com/mod/uaLW6JVR/version/YU7X3l1D"
     },
     {
       "id": "power-grid",
