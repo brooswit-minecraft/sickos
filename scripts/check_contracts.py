@@ -116,7 +116,13 @@ class Client:
 
     def hold(self, item):
         """Press the item's own hotbar key and see that the server agrees; the pack's own first items fill the first slots."""
-        slot = int(self.server.run(f'data get entity {self.name} Inventory[{{id:"minecraft:{item}"}}].Slot', r"entity data: (\d+)b").group(1))
+        where = lambda: int(self.server.run(f'data get entity {self.name} Inventory[{{id:"minecraft:{item}"}}].Slot', r"entity data: (\d+)b").group(1))
+        slot = where()
+        if slot > 8:       # what a player does then: open the bag, point at the item, press 9
+            self.xdo("key", "e"); seen = self.screen(lambda s: s.get("slots"), "the bag did not open")
+            spots = [s for s in seen["slots"] if s[0] == f"minecraft:{item}"]; require(len(spots) == 1, f"not one {item} in the bag: {seen}")
+            self.xdo("mousemove", "--window", self.window, *(round(v * seen["scale"]) for v in spots[0][1:])); time.sleep(.7)
+            self.xdo("key", 9); time.sleep(1); self.close(); say(f"the {item} lay in the bag at {slot}; moved to {slot := where()} with the mouse and key 9")
         require(slot < 9, f"the {item} is not in the hotbar")
         self.xdo("key", slot + 1); time.sleep(.7)
         self.server.run(f"data get entity {self.name} SelectedItem.id", rf'entity data: "minecraft:{item}"')

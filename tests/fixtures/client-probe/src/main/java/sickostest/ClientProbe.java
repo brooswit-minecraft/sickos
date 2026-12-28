@@ -5,9 +5,12 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.Screenshot;
+import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.fml.common.Mod;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
@@ -61,6 +64,11 @@ public final class ClientProbe {
             seen.put("width", game.screen.width);
             seen.put("height", game.screen.height);
             seen.put("scale", game.getWindow().getGuiScale());
+            if (game.screen instanceof AbstractContainerScreen<?> bag) {   // where each item lies on the screen, for a real mouse
+                seen.put("slots", bag.getMenu().slots.stream().filter(slot -> slot.hasItem()).map(slot -> List.of(
+                        BuiltInRegistries.ITEM.getKey(slot.getItem().getItem()).toString(),
+                        bag.getGuiLeft() + slot.x + 8, bag.getGuiTop() + slot.y + 8)).toList());
+            }
             if (game.screen.getClass().getSimpleName().equals("ContractsScreen")) {
                 try {
                     Object menu = game.screen.getClass().getMethod("getMenu").invoke(game.screen);

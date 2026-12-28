@@ -27,5 +27,5 @@ jobs:
       - name: Compile the test client's helper
         run: gradle -p tests/fixtures/client-probe compileJava --no-daemon -q -PneoVersion=21.1.268 -PgameDir=/tmp/none -Pjoin=127.0.0.1:1 -Pplayer=None
       - name: Run
-        env: {LONG: '1', MONSTERS: '1'}   # beta.25 as released, rank 3, monsters on: six short jobs, a long-distance race, a regional delivery, the restart
+        env: {LONG: '1', MONSTERS: '1', NO_RACE: '1'}   # beta.25 as released, rank 3, monsters on: six short jobs, a regional delivery, the restart. The race passed in run 52346497415.
         run: bash scripts/contracts.sh

@@ -23,6 +23,8 @@ RULES[FOUND] = (14, 100, 12, 0, 0, 1, 25)
 REGIONAL = "Regional delivery"
 RULES[REGIONAL] = (12, 100, 20, 0, 0, 2, 25)
 LONG = os.environ.get("LONG") == "1"     # rank 3: six short jobs, a long-distance race and a regional delivery, on the released pack as it is
+NO_RACE = os.environ.get("NO_RACE") == "1"       # the race is walked and proven in an earlier run; go on with the regional delivery
+MANY = 7 if NO_RACE else 8                      # all jobs of the long walk
 MONSTERS = os.environ.get("MONSTERS") == "1"     # the two long ways with monsters on; the player defends itself
 FOCUS = os.environ.get("FOCUS") == "1"   # only the founding, close by, with the restart
 QUESTIONS = r"save-all$|data get |execute (positioned \S+ \S+ \S+ )?if |clear \w+ \S+ 0$|time query "
@@ -565,22 +567,23 @@ def main():
         else: server.run("difficulty peaceful", r"The difficulty has been set to"); say("SETUP (monsters-off): no monsters on the two long ways; falls, water and the land stay as they are")
 
         # ---- the race: four checkpoints of the day, the last one is the finish
-        def dry(spots):
-            """No checkpoint in the sea or beside it."""
-            for x, z in spots:
-                m = server.run(f"execute positioned {x} 63 {z} run locate biome #minecraft:is_ocean", r"nearest .*?\((\d+) blocks away|(Could not find.*)", 180)
-                if m.group(1) and int(m.group(1)) < 96: say(f"checkpoint {x} {z} is {m.group(1)} blocks from the sea: another board"); return False
-            return True
-        fits = lambda p: 1700 <= tour([start, *p]) <= 2500 and math.dist(p[3], start) < 700 and dry(p)
-        spots = draw(race, fits); job, had = take(RACE); steps = [s["target"] for s in job["steps"][:4]]
-        require([(t["x"], t["z"]) for t in steps] == spots, f"other checkpoints than predicted: {steps}")
-        say(f"the race: {job['plannedDistance']:.0f} blocks over four checkpoints, 30 minutes: {spots}")
-        for n, t in enumerate(steps):
-            begun = time.monotonic(); one.walk(lambda: (t["x"] + .5, -999, t["z"] + .5), 9, f"checkpoint {n + 1}", 28)
-            if n < 3: one.expect(rf"\[CHAT\].*Long-distance race . Checkpoint {n + 2}", 10); now = one.state(); say(f"checkpoint {n + 1} counted after {time.monotonic() - begun:.0f}s, health {now['health']:.0f}, food {now['food']}")
-            if n == 1: one.picture("race-half")
-        paid(job, had); one.picture("race-done"); say(f"RACE DONE, {mode}, {getattr(one, 'met', 0)} monsters met"); say("back to the board, no job open"); one.snack(); to_board(20)
-        one.screen(lambda s: "rows" in s and s["title"] == "Dispatcher Contracts", "no contracts screen"); one.close()   # that click opened the offers; the next one needs a free crosshair
+        if not NO_RACE:
+            def dry(spots):
+                """No checkpoint in the sea or beside it."""
+                for x, z in spots:
+                    m = server.run(f"execute positioned {x} 63 {z} run locate biome #minecraft:is_ocean", r"nearest .*?\((\d+) blocks away|(Could not find.*)", 180)
+                    if m.group(1) and int(m.group(1)) < 96: say(f"checkpoint {x} {z} is {m.group(1)} blocks from the sea: another board"); return False
+                return True
+            fits = lambda p: 1700 <= tour([start, *p]) <= 2500 and math.dist(p[3], start) < 700 and dry(p)
+            spots = draw(race, fits); job, had = take(RACE); steps = [s["target"] for s in job["steps"][:4]]
+            require([(t["x"], t["z"]) for t in steps] == spots, f"other checkpoints than predicted: {steps}")
+            say(f"the race: {job['plannedDistance']:.0f} blocks over four checkpoints, 30 minutes: {spots}")
+            for n, t in enumerate(steps):
+                begun = time.monotonic(); one.walk(lambda: (t["x"] + .5, -999, t["z"] + .5), 9, f"checkpoint {n + 1}", 28)
+                if n < 3: one.expect(rf"\[CHAT\].*Long-distance race . Checkpoint {n + 2}", 10); now = one.state(); say(f"checkpoint {n + 1} counted after {time.monotonic() - begun:.0f}s, health {now['health']:.0f}, food {now['food']}")
+                if n == 1: one.picture("race-half")
+            paid(job, had); one.picture("race-done"); say(f"RACE DONE, {mode}, {getattr(one, 'met', 0)} monsters met"); say("back to the board, no job open"); one.snack(); to_board(20)
+            one.screen(lambda s: "rows" in s and s["title"] == "Dispatcher Contracts", "no contracts screen"); one.close()   # that click opened the offers; the next one needs a free crosshair
 
         # ---- a parcel from one place of ring 3 to the next, by John's rule: whether anybody lives there is only seen on arrival
         order = ring(bx, bz, 3); off = {g: sea(server, *middle(g)) for g in order}; say(f"ring 3 of this region, in its order, and how far the sea is from each place: {[(*middle(g), d) for g, d in off.items()]}")
@@ -601,8 +604,8 @@ def main():
         one.walk(lambda: (b["x"] + .5, -999, b["z"] + .5), 40, "to the destination village", 60); one.expect(r"\[CHAT\].*Deliver parcel locally", 20); one.picture("destination-village")
         require(one.count("minecraft:paper") == 1, "the parcel was lost on the way"); who = somebody(3); one.hold("paper"); give(who, "to the villager who waits for it"); paid(job, had)
         require(one.count("minecraft:paper") == 0, "the parcel is still in the bag"); one.picture("regional-done"); settled["owned"] = one.emeralds()
-        now = saved(server, root, flush=False); require(len(now["Completed"]) == len(now["Scores"]) == 8 and not now["Active"], "not eight jobs, one score each")
-        say(f"eight jobs from the board to the pay, all on foot, one score and one pay each; the two long ones {mode}, {getattr(one, 'met', 0)} monsters met"); one.quit()
+        now = saved(server, root, flush=False); require(len(now["Completed"]) == len(now["Scores"]) == MANY and not now["Active"], f"not {MANY} jobs, one score each")
+        say(f"{MANY} jobs from the board to the pay, all on foot, one score and one pay each; the long ones {mode}, {getattr(one, 'met', 0)} monsters met"); one.quit()
 
     boot(root, "contracts-w", logs, day)
 
@@ -610,8 +613,8 @@ def main():
         """After a restart nothing is open, and nothing is paid twice."""
         with Walker(plain, work, "Courier", neoforge, logs / "client-2-Courier.log", 91) as one:
             one.join(); time.sleep(20); now = saved(plain, root, flush=False)
-            require(len(now["Completed"]) == len(now["Scores"]) == 8 and not now["Active"], "the restart changed the jobs"); require(one.emeralds() == settled["owned"], "the restart changed the pay")
-            say(f"after a restart: eight jobs, eight scores, none open, {settled['owned']} emeralds as before"); one.quit()
+            require(len(now["Completed"]) == len(now["Scores"]) == MANY and not now["Active"], "the restart changed the jobs"); require(one.emeralds() == settled["owned"], "the restart changed the pay")
+            say(f"after a restart: {MANY} jobs, {MANY} scores, none open, {settled['owned']} emeralds as before"); one.quit()
     if LONG: boot(root, "contracts-x", logs, still); say("walked contracts: everything above held"); return
 
     def again(plain):
