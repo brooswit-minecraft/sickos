@@ -19,10 +19,15 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.tags.FluidTags;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.monster.EnderMan;
+import net.minecraft.world.entity.monster.Enemy;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
+import net.minecraft.world.level.chunk.LevelChunk;
+import net.minecraft.world.level.chunk.status.ChunkStatus;
+import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.EntityHitResult;
@@ -47,7 +52,7 @@ final class Walk {
             case "watch" -> { watched.clear(); for (int n = 1; n < words.length; n++) watched.add(words[n]); }
             case "start" -> { walked = longest = 0; bodies = setBacks = 0; trail.clear(); }
             case "way" -> put(WAY, way(game, words[1], Double.parseDouble(words[2]), Double.parseDouble(words[3]), Double.parseDouble(words[4]),
-                    Double.parseDouble(words[5])));
+                    Double.parseDouble(words[5]), java.util.Arrays.copyOfRange(words, 6, words.length)));
             default -> { }
         }
     }
@@ -84,6 +89,12 @@ final class Walk {
                 var c = e.getBoundingBox().getCenter(); found.put(e.getUUID().toString(), new double[] {c.x, c.y, c.z, e.getY()});
             }
         seen.put("watched", found);
+        Map<String, double[]> foes = new HashMap<>();    // what a player would see coming: living monsters close by, not behind a wall
+        for (Entity e : game.level.getEntities(player, player.getBoundingBox().inflate(9), e -> e instanceof Enemy && !(e instanceof EnderMan) && e.isAlive()))
+            if (player.hasLineOfSight(e)) {
+                var c = e.getBoundingBox().getCenter(); foes.put(e.getUUID().toString(), new double[] {c.x, c.y, c.z, e.getY()});
+            }
+        seen.put("foes", foes);
         if (player.horizontalCollision) seen.put("against", against(game.level, player));
         try { put(STATE, seen); } catch (IOException error) { throw new IllegalStateException(error); }
     }
@@ -111,6 +122,28 @@ final class Walk {
 
     private Level level;
     private LocalPlayer walker;
+    private final Set<Long> hard = new HashSet<>();                          // places the player was held up at: only when nothing else leads on
+    // Like a player, it still knows the land it has walked through; without that it runs to and fro between two dead ends.
+    private Level known;
+    private final Map<Long, LevelChunk> land = new LinkedHashMap<>(256, .75f, true) {
+        @Override protected boolean removeEldestEntry(Map.Entry<Long, LevelChunk> eldest) { return size() > 1500; }
+    };
+    private long lastKey = Long.MIN_VALUE;
+    private LevelChunk last;
+
+    /** The land here as the client has it now, or as it was when the player came by; null where it has never been. */
+    private LevelChunk land(int cx, int cz) {
+        long key = net.minecraft.world.level.ChunkPos.asLong(cx, cz);
+        if (key == lastKey) return last;
+        LevelChunk now = level.getChunkSource().getChunk(cx, cz, ChunkStatus.FULL, false) instanceof LevelChunk c && !c.isEmpty() ? c : null;
+        if (now != null) land.put(key, now); else now = land.get(key);
+        lastKey = key; last = now; return now;
+    }
+
+    private BlockState block(BlockPos p) {
+        LevelChunk c = land(p.getX() >> 4, p.getZ() >> 4);
+        return c == null ? Blocks.AIR.defaultBlockState() : c.getBlockState(p);
+    }
 
     private static boolean opens(BlockState state) {
         return (state.is(BlockTags.WOODEN_DOORS) || state.is(BlockTags.FENCE_GATES)) && !state.getValue(BlockStateProperties.OPEN);
@@ -126,7 +159,7 @@ final class Walk {
         AABB body = new AABB(x - HALF, low + .01, z - HALF, x + HALF, high, z + HALF);
         for (BlockPos p : BlockPos.betweenClosed((int) Math.floor(body.minX), (int) Math.floor(body.minY) - 1, (int) Math.floor(body.minZ),
                 (int) Math.floor(body.maxX), (int) Math.floor(body.maxY), (int) Math.floor(body.maxZ))) {
-            BlockState state = level.getBlockState(p);
+            BlockState state = block(p);
             if (state.isAir()) continue;
             if (hurts(state) && p.getY() + 1 > body.minY) return false;
             if (opens(state)) continue;
@@ -147,10 +180,10 @@ final class Walk {
 
     /** Where feet would rest when stepping from a height into this column: up to one block up, three down. */
     private Node step(Node from, int x, int z, double tx, double tz) {
-        if (!level.getChunkSource().hasChunk(x >> 4, z >> 4)) return null;
+        LevelChunk here = land(x >> 4, z >> 4); if (here == null) return null;
         double cx = x + .5, cz = z + .5; boolean door = false;
         for (int by = (int) Math.floor(from.y + 1.2); by >= (int) Math.floor(from.y) - 4; by--) {
-            BlockPos p = new BlockPos(x, by, z); BlockState state = level.getBlockState(p);
+            BlockPos p = new BlockPos(x, by, z); BlockState state = block(p);
             if (state.isAir()) continue;
             if (hurts(state)) return null;
             if (opens(state)) { door |= Math.abs(by - from.y) < 1.5; continue; }
@@ -164,7 +197,9 @@ final class Walk {
             if (!clear(cx, cz, top, Math.max(top, from.y) + TALL)) { if (water) return null; continue; }
             if (rise > .6 && !clear(from.x + .5, from.z + .5, from.y + TALL - .1, top + TALL)) return null;   // head room to jump
             double far = Math.hypot(x - from.x, z - from.z);
-            double cost = from.cost + far * (water ? 3 : 1) + Math.abs(rise) * .5 + (rise < -1.2 ? 3 : 0) + (door ? 3 : 0);
+            // a cave is a way too, but open land comes first
+            boolean roof = here.getHeight(Heightmap.Types.MOTION_BLOCKING, x & 15, z & 15) > top + 4;
+            double cost = from.cost + far * (water ? 3 : roof ? 1.5 : 1) + (hard.contains(BlockPos.asLong(x, (int) Math.floor(top), z)) ? 40 : 0) + Math.abs(rise) * .5 + (rise < -1.2 ? 6 : 0) + (door ? 3 : 0);
             return new Node(x, z, top, water, door, from, cost, Math.hypot(cx - tx, cz - tz));
         }
         return null;
@@ -172,9 +207,11 @@ final class Walk {
 
     private static long key(Node n) { return BlockPos.asLong(n.x, (int) Math.floor(n.y * 2), n.z); }
 
-    /** Way to within `near` of the goal; without a goal in sight, to the edge of the land the client has that lies best. */
-    private Map<String, Object> way(Minecraft game, String id, double tx, double ty, double tz, double near) {
-        level = game.level; walker = game.player;
+    /** Way to within `near` of the goal; without a goal in sight, to the edge of the land it knows that lies best. */
+    private Map<String, Object> way(Minecraft game, String id, double tx, double ty, double tz, double near, String[] held) {
+        level = game.level; walker = game.player; lastKey = Long.MIN_VALUE; last = null;
+        if (known != level) { known = level; land.clear(); }
+        hard.clear(); for (String place : held) { String[] n = place.split(","); hard.add(BlockPos.asLong(Integer.parseInt(n[0]), Integer.parseInt(n[1]), Integer.parseInt(n[2]))); }
         long begun = System.nanoTime();
         int sx = (int) Math.floor(walker.getX()), sz = (int) Math.floor(walker.getZ());
         Node start = new Node(sx, sz, walker.getY(), walker.isInWater(), false, null, 0, Math.hypot(walker.getX() - tx, walker.getZ() - tz));
@@ -182,7 +219,7 @@ final class Walk {
         Map<Long, Double> best = new HashMap<>(); Set<Long> done = new HashSet<>();
         open.add(start); best.put(key(start), 0.0);
         Node goal = null, edge = null, nearest = start; int looked = 0;
-        while (!open.isEmpty() && looked < 60000) {
+        while (!open.isEmpty() && looked < 150000) {
             Node n = open.poll();
             if (!done.add(key(n))) continue;
             looked++;
@@ -191,10 +228,10 @@ final class Walk {
             Node[] sides = new Node[4]; int[][] four = {{1, 0}, {0, 1}, {-1, 0}, {0, -1}}; boolean border = false;
             for (int i = 0; i < 4; i++) {
                 int x = n.x + four[i][0], z = n.z + four[i][1];
-                border |= !level.getChunkSource().hasChunk(x >> 4, z >> 4);
+                border |= land(x >> 4, z >> 4) == null;
                 sides[i] = step(n, x, z, tx, tz);
             }
-            if (border && (edge == null || n.cost + n.guess < edge.cost + edge.guess)) edge = n;
+            if (border) { edge = n; break; }                                // the first one met lies best
             List<Node> next = new ArrayList<>();
             for (int i = 0; i < 4; i++) {
                 if (sides[i] != null) next.add(sides[i]);
@@ -213,14 +250,14 @@ final class Walk {
         List<Object> points = new ArrayList<>();
         for (Node n = end; n != null; n = n.from) points.add(0, new Object[] {n.x + .5, n.y, n.z + .5, n.water, n.door});
         Map<String, Object> out = new LinkedHashMap<>();
-        out.put("id", id); out.put("end", goal != null ? "goal" : edge != null ? "edge" : "nearest"); out.put("looked", looked);
+        out.put("id", id); out.put("end", goal != null ? "goal" : edge != null ? "edge" : "nearest"); out.put("looked", looked); out.put("land", land.size());
         out.put("ms", (System.nanoTime() - begun) / 1_000_000); out.put("points", points);
         List<String> around = new ArrayList<>(List.of("feet at " + walker.getY()));
         int by = (int) Math.floor(walker.getY());
         for (int[] d : new int[][] {{0, 0}, {1, 0}, {0, 1}, {-1, 0}, {0, -1}}) {
             StringBuilder column = new StringBuilder(d[0] + "," + d[1] + (d[0] == 0 && d[1] == 0 ? "" : step(start, sx + d[0], sz + d[1], tx, tz) == null ? " shut" : " open"));
             for (int y = by + 2; y >= by - 1; y--) {
-                BlockPos p = new BlockPos(sx + d[0], y, sz + d[1]); BlockState state = level.getBlockState(p);
+                BlockPos p = new BlockPos(sx + d[0], y, sz + d[1]); BlockState state = block(p);
                 VoxelShape shape = state.getCollisionShape(level, p, CollisionContext.of(walker));
                 column.append(" | ").append(net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(state.getBlock())).append(shape.isEmpty() ? "" : " " + shape.bounds());
             }

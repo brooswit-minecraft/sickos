@@ -23,6 +23,7 @@ RULES[FOUND] = (14, 100, 12, 0, 0, 1, 25)
 REGIONAL = "Regional delivery"
 RULES[REGIONAL] = (12, 100, 20, 0, 0, 2, 25)
 LONG = os.environ.get("LONG") == "1"     # rank 3: six short jobs, a long-distance race and a regional delivery, on the released pack as it is
+MONSTERS = os.environ.get("MONSTERS") == "1"     # the two long ways with monsters on; the player defends itself
 FOCUS = os.environ.get("FOCUS") == "1"   # only the founding, close by, with the restart
 QUESTIONS = r"save-all$|data get |execute (positioned \S+ \S+ \S+ )?if |clear \w+ \S+ 0$|time query "
 
@@ -116,20 +117,41 @@ class Walker(Client):
         """On a long way: hurt or hungry, the player stops, eats and rests a moment, then goes on. Nobody waits for it to be well again."""
         self.rest(); begun = time.monotonic()
         while (now := self.state())["food"] < 20 and time.monotonic() - begun < 25:
-            self.alive(now); self.hold("cooked_beef")
+            self.alive(now)
+            if self.threat(now): self.defend("while it stops to eat")
+            self.hold("cooked_beef")
             for _ in range(40):
                 now = self.state(now["tick"]); self.look(now, (now["at"][0] + .5, now["eye"] + 3, now["at"][2]))
                 if now["pitch"] < -60 and now["frame"] > self.looked + 3: break
             self.xdo("mousedown", 3); time.sleep(2.2); self.xdo("mouseup", 3); time.sleep(.3)
-        while (now := self.state())["health"] < 12 and now["food"] >= 18 and time.monotonic() - begun < 60: self.alive(now); time.sleep(1)
+        while (now := self.state())["health"] < 12 and now["food"] >= 18 and time.monotonic() - begun < 60:
+            self.alive(now); time.sleep(.3)
+            if self.threat(now): self.defend("while it rests")
         self.xdo("key", 9); time.sleep(.3); self.fed = time.monotonic()
+
+    def threat(self, now):
+        """The nearest monster that is almost here."""
+        x, y, z = now["at"]; near = [(math.dist((x, z), (f[0], f[2])), who, f) for who, f in now.get("foes", {}).items() if abs(f[3] - y) < 2.5]
+        return min(near, default=None) if MONSTERS and near and min(near)[0] < 4.5 else None
+
+    def defend(self, what):
+        """Like a player: turn to whatever comes close, hit it with the sword until it is dead or gone, and never chase it."""
+        now = self.state(); first = now["health"]; hits = 0; last = 0; begun = quiet = time.monotonic(); self.keys(); self.hold("iron_sword"); met = set()
+        while time.monotonic() - quiet < 1 and time.monotonic() - begun < 45:
+            now = self.state(now["tick"]); self.alive(now); near = self.threat(now)
+            if not near: self.keys(); continue
+            quiet = time.monotonic(); off, who, spot = near; met.add(who); yaw, _ = self.look(now, spot[:3])
+            self.keys(*(["w"] if off > 2.9 and abs(spot[3] - now["at"][1]) < 1.2 and abs(yaw) < 30 else []))
+            if now["on"] in now["foes"] and time.monotonic() - last > .65: self.xdo("click", 1); hits += 1; last = time.monotonic()
+        self.keys(); self.xdo("key", 9); time.sleep(.3); self.met = getattr(self, "met", 0) + len(met)
+        say(f"{what}: {len(met)} monsters came close at {[round(v) for v in now['at']]}; {hits} sword strokes in {time.monotonic() - begun:.0f}s, health {first:.0f} before and {now['health']:.0f} after")
 
     def alive(self, now):
         require(now["health"] > 0 and now["bodies"] == 0, f"{self.name} died on the way: {now}")
         require(now["open"] == "none", f"a screen opened on the way: {now['open']}")
 
-    def way(self, x, y, z, near):
-        self.keys(); number = str(time.monotonic_ns()); self.request(f"way {number} {x} {y} {z} {near}")
+    def way(self, x, y, z, near, held=()):
+        self.keys(); number = str(time.monotonic_ns()); self.request(" ".join([f"way {number} {x} {y} {z} {near}", *held]))
         end = time.monotonic() + 30
         while True:
             try: way = json.loads((self.game / "probe-way").read_text())
@@ -139,9 +161,10 @@ class Walker(Client):
 
     def walk(self, where, near, what, minutes=6, settle=.8):
         """Walk to a place, or after somebody: `where` gives the goal anew for each stretch."""
-        begun, stuck, plans, doors, ends = time.monotonic(), 0, 0, 0, []
+        begun, stuck, plans, doors, ends, held = time.monotonic(), 0, 0, 0, [], []
         while True:
             goal = where(); now = self.state(); self.alive(now)
+            if self.threat(now): self.defend(what); continue
             if LONG and (now["health"] < 11 or now["food"] < 9) and now["food"] < 20 and now["ground"] and not now["water"] and time.monotonic() - self.fed > 20:
                 say(f"{what}: health {now['health']:.0f}, food {now['food']} at {[round(v) for v in now['at']]}: stops to eat"); self.snack(); continue
             off = math.hypot(goal[0] - now["at"][0], goal[2] - now["at"][2])
@@ -156,7 +179,7 @@ class Walker(Client):
             if time.monotonic() - begun > minutes * 60 or stuck > 25 * (1 + LONG) or plans > 150 * (1 + 2 * LONG):
                 self.keys(); self.picture(f"lost-{plans}"); require(False, f"the player never got there on foot; {state}")
             # like a player: moved off that spot again, it takes a place closer by
-            way = self.way(*goal, max(1.3, near - .3 * min(stuck, 3)) if near > 1.3 else near); points = way["points"]; plans += 1; ends.append(f"{way['end']}:{len(points)} of {way['looked']}:{way['ms']}ms")
+            way = self.way(*goal, max(1.3, near - .3 * min(stuck, 3)) if near > 1.3 else near, held); points = way["points"]; plans += 1; ends.append(f"{way['end']}:{len(points)} of {way['looked']}:{way['ms']}ms")
             if plans % 10 == 0: say(state)
             if len(points) < 2:
                 stuck += 1; time.sleep(2)
@@ -167,6 +190,7 @@ class Walker(Client):
             at, best, moved, tried, opened = 0, 0, time.monotonic(), 0, set()
             while at < last:
                 now = self.state(now["tick"]); self.alive(now); x, y, z = now["at"]
+                if now["ground"] and self.threat(now): break
                 at = min(range(at, min(at + 5, len(points))), key=lambda i: math.hypot(points[i][0] - x, points[i][2] - z))
                 if at > best: best, moved, tried = at, time.monotonic(), 0
                 aim = points[min(at + (1 if math.hypot(points[at][0] - x, points[at][2] - z) > .7 else 2), len(points) - 1)]
@@ -181,6 +205,7 @@ class Walker(Client):
                 if now["water"] or aim[1] - y > .6 or (waiting > 1.5 and int(waiting * 2) % 2): keys.add("space")
                 if waiting > 4:       # like a player: a step back, then a step to one side, then look again
                     stuck += 1; say(f"held up at {[round(v, 2) for v in now['at']]} facing {now['yaw']:.0f}, wants {aim}, holds {sorted(self.held)}, crosshair {now['on']}, against {now.get('against')}")
+                    if door is None: held = (held + [f"{math.floor(p[0])},{math.floor(p[1])},{math.floor(p[2])}" for p in points[at + 1:at + 3]])[-60:]
                     self.keys("s"); time.sleep(.4); self.keys("a" if stuck % 4 < 2 else "d"); time.sleep(.5); break
                 self.keys(*keys)
 
@@ -502,8 +527,10 @@ def main():
             say(f"SETUP: the board's id is number {tries} of random ones: {ident}, it offers {goals}"); return goals
         server.run("gamerule doDaylightCycle false", r"is now set to"); server.run("gamerule doWeatherCycle false", r"is now set to")
         say("SETUP: the sun and the weather stand still, so that both long ways are walked by day; the jobs' own clock is the world's and runs on")
-        # The last run ended here: a spider in a dark gorge killed the player while it ate. It has no way to fight on the road, and a fight says nothing about the job.
-        server.run("difficulty peaceful", r"The difficulty has been set to"); say("SETUP: no monsters on the two long ways; falls, water and the land stay as they are")
+        # A spider in a dark gorge once killed the player here while it ate. MONSTERS OFF is said wherever the result is: it proves nothing about a race among monsters.
+        mode = "monsters-on" if MONSTERS else "monsters-off"
+        if MONSTERS: say("SETUP: easy difficulty with monsters on both long ways; the player defends itself with its sword")
+        else: server.run("difficulty peaceful", r"The difficulty has been set to"); say("SETUP (monsters-off): no monsters on the two long ways; falls, water and the land stay as they are")
 
         # ---- the race: four checkpoints of the day, the last one is the finish
         def dry(spots):
@@ -520,7 +547,7 @@ def main():
             begun = time.monotonic(); one.walk(lambda: (t["x"] + .5, -999, t["z"] + .5), 9, f"checkpoint {n + 1}", 28)
             if n < 3: one.expect(rf"\[CHAT\].*Long-distance race . Checkpoint {n + 2}", 10); now = one.state(); say(f"checkpoint {n + 1} counted after {time.monotonic() - begun:.0f}s, health {now['health']:.0f}, food {now['food']}")
             if n == 1: one.picture("race-half")
-        paid(job, had); one.picture("race-done"); say("back to the board, no job open"); one.snack(); to_board(20)
+        paid(job, had); one.picture("race-done"); say(f"RACE DONE, {mode}, {getattr(one, 'met', 0)} monsters met"); say("back to the board, no job open"); one.snack(); to_board(20)
 
         # ---- a parcel from the next village to one farther on
         reach = lambda a, b: math.dist(place(*a), place(*b))
@@ -541,7 +568,7 @@ def main():
         require(one.count("minecraft:paper") == 1, "the parcel was lost on the way"); who = somebody(3); one.hold("paper"); give(who, "to the villager who waits for it"); paid(job, had)
         require(one.count("minecraft:paper") == 0, "the parcel is still in the bag"); one.picture("regional-done"); settled["owned"] = one.emeralds()
         now = saved(server, root, flush=False); require(len(now["Completed"]) == len(now["Scores"]) == 8 and not now["Active"], "not eight jobs, one score each")
-        say("eight jobs from the board to the pay, all on foot, one score and one pay each"); one.quit()
+        say(f"eight jobs from the board to the pay, all on foot, one score and one pay each; the two long ones {mode}, {getattr(one, 'met', 0)} monsters met"); one.quit()
 
     boot(root, "contracts-w", logs, day)
 
