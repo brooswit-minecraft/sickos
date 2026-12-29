@@ -1,8 +1,8 @@
 name = "Sickos Optimize Client"
-filename = "sickosoptimizeclient-0.1.0-beta.6.jar"
+filename = "sickosoptimizeclient-0.1.0-beta.7.jar"
 side = "client"
 
 [download]
-url = "https://github.com/brooswit-minecraft/sickos-optimize-client/releases/download/v0.1.0-beta.6/sickosoptimizeclient-0.1.0-beta.6.jar"
+url = "https://github.com/brooswit-minecraft/sickos-optimize-client/releases/download/v0.1.0-beta.7/sickosoptimizeclient-0.1.0-beta.7.jar"
 hash-format = "sha256"
-hash = "9fc079f8051f279c68cdde4d5e79b6329ed563f1d32a3aa9be13e4baaa8bdf0f"
+hash = "17c433c21f7ef4fea7eed21d7808e0f8327551025d530b057a8464f6af84d8f4"
