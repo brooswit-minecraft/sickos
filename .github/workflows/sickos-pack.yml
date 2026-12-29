@@ -26,6 +26,7 @@ on:
       - tests/test_sickos_pack.py
       - tests/test_sickos_upgrade.py
       - tests/test_side_specific_pins.py
+      - tests/test_optimizer_client_only.py
       - scripts/curseforge_pack.py
       - tests/fixtures/preset-writer/**
       - .github/workflows/sickos-pack.yml
@@ -78,6 +79,7 @@ jobs:
         run: |
           python3 -m unittest discover -s tests -p 'test_sickos_pack.py'
           python3 -m unittest discover -s tests -p 'test_side_specific_pins.py'
+          python3 -m unittest discover -s tests -p 'test_optimizer_client_only.py'
           python3 -m unittest discover -s tests -p 'test_sickos_upgrade.py'
 
   fresh-world:
