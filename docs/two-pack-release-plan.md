@@ -1,7 +1,8 @@
 # Plan: the two-pack release candidate
 
 **For review. Nothing here is approved, pinned or started.** Written December 25, 2026
-from Sickos 0.75.0-beta.18 (`efef7cb9d4229b331462d07e25a2ac98d6f71e40`).
+from Sickos 0.75.0-beta.18 (`efef7cb9d4229b331462d07e25a2ac98d6f71e40`); the roster table, the gates and
+the Dynamic Foliage section were brought up to 0.75.0-beta.32 on December 29.
 
 The final Sickos carries two vehicle packs: the **MTS Official Content Pack** (the
 Official Vehicle Set, V29) and the original **Sickos car pack**. The five packs on staging
@@ -18,12 +19,12 @@ V11 art, and V9 has its photo, feel and compatibility gate open.
 
 ## The candidate's roster
 
-| | Now (beta.18) | Two-pack candidate |
+| | Now (beta.32) | Two-pack candidate |
 |---|---|---|
 | Vehicle packs | Official Content Pack V29 and the five trial packs | Official Content Pack V29, Sickos car pack |
 | Vehicle mods | Immersive Vehicles 24.0.0, Dynamic Immersive Vehicles, Sable | same mods; Dynamic Immersive Vehicles at the release that passes the physics gate |
 | Everything else | as pinned | as pinned, plus whatever reviewed pins staging has taken by then |
-| Files, client / server | 37 / 32 | 33 / 28 |
+| Files, client / server | 37 / 31 | 33 / 27 |
 
 The Sickos car pack has no published release yet, so its line can't be written. The pin needs
 from it:
@@ -85,8 +86,11 @@ So the loss is permanent, and it happens piece by piece as each chunk is loaded 
 again. Chunks nobody visits keep their references until somebody does.
 
 **Which worlds are concerned.** Production runs 0.74.2, and no stable release has ever had the
-five packs, so a production world should hold nothing of them. The staging world has been open
-to them since beta.13 and may hold some. Nobody has looked yet.
+five packs, so a production world should hold nothing of them. The staging world is open to
+them and may hold some. Since #182 staging starts a new world with every deployment that changes
+the pack, so only the time since the last one counts there, and the two-pack beta starts on a new
+world too. The old one stays in the snapshot. The gate below still asks for the clean look:
+#182 did not change it. Nobody has looked yet.
 
 **Not covered by the test:** a placed UNU vehicle (only UNU items were tried), an official
 vehicle carrying a real UNU or Trin part, items in a player's inventory, ender chest or
@@ -172,42 +176,30 @@ person showed it on the named files.
 | **1. Every original car accepted** beside the official set only | nothing accepted yet; Tayne is refining the V11 art | V9's photo, feel and compatibility check; the pack's release; Tayne's acceptance car by car |
 | **2. Cockpits and customizable instruments** | on V9 all 8 cars drive under power and 38 selectable instruments work in the game (Tayne's native test, reported by JW) | how they look and feel, on the published pack |
 | **3. Functional matched physics** | the test harness runs ([51852026315](https://github.com/brooswit-minecraft/dynamic-immersive-vehicles/actions/runs/51852026315)); two civilian planes taxi and brake level ([51849638480](https://github.com/brooswit-minecraft/dynamic-immersive-vehicles/actions/runs/51849638480)) | steering: the quad still ends upside down twice, the Silver stays upright ([51854157982](https://github.com/brooswit-minecraft/dynamic-immersive-vehicles/actions/runs/51854157982)); hills: coupled trailers don't reach the ramp, and the braked quad still slides 14.2 blocks downhill ([51855249457](https://github.com/brooswit-minecraft/dynamic-immersive-vehicles/actions/runs/51855249457)); no flight has passed; none of it done with the Sickos cars |
-| **4a. Contracts: accounting and restart** | the open job, parcel and scores survive a restart, and a delivery pays exactly once ([51852713418](https://github.com/brooswit-minecraft/sickos/actions/runs/51852713418)) | the same for bounty, race and circuit |
-| **4b. Contracts: natural journeys** | nothing; in the runs a command moved the player | board to delivery between natural villages, on foot and driving: local, neighbor village and regional, and a supply expedition |
-| **4c. Contracts: bounty** | the board offers one | taking, killing, counting, paying |
-| **4d. Contracts: race and circuit** | the board offers a circuit | checkpoints, deadline, paying |
-| **4e. Contracts: multiplayer** | nothing | two players on one server: separate jobs, no double pay, shared leaderboard |
+| **4a. Contracts: accounting and restart** | the open job, parcel and scores survive a restart, and a delivery pays exactly once ([51852713418](https://github.com/brooswit-minecraft/sickos/actions/runs/51852713418)); bounty, circuit and race count and pay by the rule, and a bounty survives a restart ([51871928228](https://github.com/brooswit-minecraft/sickos/actions/runs/51871928228)) | the same on the candidate's exact files |
+| **4b. Contracts: natural journeys** | on foot with a real client, no command moving it: local delivery, circuit, bounty and next-village delivery ([51884887098](https://github.com/brooswit-minecraft/sickos/actions/runs/51884887098)); a supply expedition, which founds a trading post, with a restart ([51905945210](https://github.com/brooswit-minecraft/sickos/actions/runs/51905945210)); on beta.25 as released, with monsters on, a rank 3 regional delivery of 2,777 blocks between two places that had no village, finished in 1,211 of its 9,600 seconds, paid right, and its score and pay kept over a restart ([52360750702](https://github.com/brooswit-minecraft/sickos/actions/runs/52360750702)). That run was on easy, with the time held at day and the weather held clear, over a route chosen because it can be walked, and no monster came near | every journey by car; a person's own played check |
+| **4b2. Contracts: rank 2** (its own line; a natural journey does not stand in for it) | with contracts 0.1.0-beta.3 on beta.24, a real client reached rank 2 by three finished jobs, and three rank 2 deliveries were paid by the rule ([52190284378](https://github.com/brooswit-minecraft/sickos/actions/runs/52190284378), whose later race was not finished); the code of 0.1.0-beta.4, tried in the full beta.24 pack before its release, opened rank 2 boards with jobs at the places its new rule names, and the places stayed the same over a restart; with 0.1.0-beta.4 as released, in beta.25, three rank 2 deliveries were finished on foot and paid by the rule ([52346497415](https://github.com/brooswit-minecraft/sickos/actions/runs/52346497415)) | the same on the candidate's exact files |
+| **4c. Contracts: bounty** | taken, killed, counted and paid, by command ([51871928228](https://github.com/brooswit-minecraft/sickos/actions/runs/51871928228)) and on foot ([51884887098](https://github.com/brooswit-minecraft/sickos/actions/runs/51884887098)) | John's sign-off |
+| **4d. Contracts: race and circuit** | circuit paid by command and on foot, same runs; a full race paid while commands moved the player, and an expired job paid nothing ([51871928228](https://github.com/brooswit-minecraft/sickos/actions/runs/51871928228)); on beta.25 as released, with monsters on, a race of 2,234 blocks was finished on foot in 815 of its 1,800 seconds and paid right ([52346497415](https://github.com/brooswit-minecraft/sickos/actions/runs/52346497415)). That run was on easy, with the time held at day and the weather held clear, over a route chosen because it can be walked, and no monster came near. An earlier race on beta.24 with monsters switched off ([52196598399](https://github.com/brooswit-minecraft/sickos/actions/runs/52196598399)) is only a baseline | a race at night, or with monsters that do attack; a race of ordinary length by car |
+| **4e. Contracts: multiplayer** | two players on one server: separate jobs, each paid once, one shared leaderboard ([51871928228](https://github.com/brooswit-minecraft/sickos/actions/runs/51871928228)) | two people playing it |
 | **5. Release safeguards** | an ordinary beta can't reach production; the one-time path is merged and tested in this repository (#163); a 0.74.2 world opens in the 0.75 pack (#162) | the receiver on the host is still the older one; no permit; that path has never run against the real host; the 0.74.2 upgrade check on the candidate's exact files |
 | **6. World data** | what the leaving packs do to a world, above; the gate that keeps them in until staging's world is clean | the look at staging's world itself |
 
-Gates 1, 2, 4b and the driving feel in 3 need people. The accounting parts of 4c, 4d and 4e
-can be shown by automated runs first.
+Gates 1, 2, the driving parts of 4b and 4d, and the driving feel in 3 need people. An automated
+run closes no gate by itself: Dynamic Contracts also needs John's sign-off.
 
-## Later and separate: Dynamic Foliage for Passable Foliage
+Dynamic Contracts counts on being installed when a world is first made. What it adds to new
+land is not added to land that was made before it came, so its gates are shown on fresh,
+disposable worlds, and older saves stay as they are.
 
-Dynamic Foliage is meant to be in the final roster. It is not one of the gates above and
-doesn't hold them up. **Nothing is pinned now:** it has no release, and Passable Foliage stays
-until it has an exact, reviewed one. Then it gets its own staging pull request, not combined
-with the two-pack change, and never reaches production before phase 1 is signed off.
+## Done apart from this: Dynamic Foliage for Passable Foliage
 
-**Kiwi can leave with Passable Foliage.** All jars of beta.17 were opened (beta.18 changes only
-Layered Block Generation), nested ones
-included: 154 on the client, 70 on the server
-([run 51855889424](https://github.com/brooswit-minecraft/sickos/actions/runs/51855889424)).
-Only Passable Foliage declares Kiwi or uses its code. The one other mention is a word in a
-language file of Pam's HarvestCraft 2 Crops. No shipped setting names Kiwi. The same check is
-repeated on the exact files of that pin, because Dynamic Foliage must not need Kiwi either.
+Since 0.75.0-beta.26 (#180) the pack carries Dynamic Foliage 0.1.1 in place of Passable Foliage,
+and Kiwi left with it, because no other mod needs it. It was its own staging pull request and is
+not one of the gates above. The candidate takes it over as pinned. It reaches production only
+with the candidate.
 
-**One thing the swap may cost:** Passable Foliage also adds an enchantment, `leaf_walker`, with
-recipes for it and for its book. Gear and books that carry it are expected to lose it. That is
-read from its files, not tested.
-
-Files it touches: `pack/roster.toml`, `pack/curseforge.toml`, the generated files, `ALLOWED`,
-the library list in `tests/test_sickos_pack.py`, two rows in `README.md`, release notes.
-
-Before its review, on the exact files:
-
-- a copy of an existing world, with leaves, leaf-walker gear and mobs in trees, opened with
-  the swap and restarted: only what is named above may change;
-- a new world and a real client joining;
-- walking, falling and driving through leaves, for players, mobs and vehicles.
+Production's worlds were made with Passable Foliage. The check that opens a 0.74.2 world in the
+new pack passed with the swap. Dynamic Foliage keeps the `leaf_walker` enchantment for gear that
+already has it, but not the recipes; that is from its release notes. Gear with that enchantment
+in an upgraded world has not been looked at with Dynamic Foliage in the pack.
