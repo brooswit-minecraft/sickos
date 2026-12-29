@@ -5,6 +5,9 @@
 # the new file's number. Never fill in a number by guessing or for a near version;
 # `make curseforge-verify` downloads each one and compares it with the roster's hash.
 #
+# Optional download-filename records a verified CurseForge-only plus-to-hyphen
+# CDN basename. The canonical filename, project/file redirect and hash still match.
+#
 # [[missing]] is a mod that has no public file on CurseForge. While there is one, no
 # CurseForge pack can be built. Once CurseForge has approved the exact file, replace the
 # entry with a [[file]].
@@ -21,13 +24,19 @@ project = 1312371
 file = 10459668
 filename = "sable-neoforge-1.21.1-2.0.7.jar"
 
-[[missing]]
+[[file]]
 id = "eminus"
-reason = "Exact file not independently verified on CurseForge; canonical publisher Modrinth pin is used."
+project = 1693106
+file = 10664917
+filename = "eminus-0.12.1+mc1.21.1.jar"
+download-filename = "eminus-0.12.1-mc1.21.1.jar"
 
-[[missing]]
+[[file]]
 id = "sodium"
-reason = "Exact file not independently verified on CurseForge; canonical publisher Modrinth pin is used."
+project = 394468
+file = 10139633
+filename = "sodium-neoforge-0.8.15+mc1.21.1.jar"
+download-filename = "sodium-neoforge-0.8.15-mc1.21.1.jar"
 
 [[file]]
 id = "xaeros-minimap"
