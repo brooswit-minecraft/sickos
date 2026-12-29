@@ -1,12 +1,11 @@
-name: Beta.26 game tests on one exact commit (throwaway)
-# Checks out the commit named in tested-commit, adds only new test files beside it, and puts the result on that commit.
+name: Game tests on one exact commit (throwaway)
+# Checks out the commit named in tested-commit, adds only new test files beside it. Writes nothing back.
 # The pull request's own workflow covers pins, a new world, the v0.74.2 world and the client install.
 on:
   push:
     branches: [claude/beta26-exact-check]
 permissions:
   contents: read
-  statuses: write
 concurrency:
   group: beta26-exact-check
   cancel-in-progress: true
@@ -58,17 +57,3 @@ jobs:
           same
           bash "scripts/exact_$TEST.sh"
           same
-      - name: Put the result on the tested commit
-        if: always() && steps.commit.outputs.sha
-        env:
-          GH_TOKEN: ${{ github.token }}
-          SHA: ${{ steps.commit.outputs.sha }}
-          STATE: ${{ steps.run.outcome == 'success' && 'success' || 'failure' }}
-        run: |
-          case "$TEST" in
-            old-world) name="beta.25 world opened with this pack, and a restart";;
-            new-world) name="new world with a real client";;
-          esac
-          gh api "repos/$GITHUB_REPOSITORY/statuses/$SHA" -f state="$STATE" -f context="Game test: $name" \
-            -f description="Full pack with the real Sable, on exactly this commit" \
-            -f target_url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
