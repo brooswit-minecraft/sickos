@@ -488,7 +488,7 @@ def reset_staging_world(config, backup, uid, gid):
     require(not retired.exists() and not retired.is_symlink(), "retired world already exists")
     require(shutil.rmtree.avoids_symlink_attacks, "safe tree removal is unavailable")
     os.rename(world, retired)
-    world.mkdir(mode=0o750)
+    world.mkdir(mode=0o700)
     os.chown(world, uid, gid)
     # The old tree was checked immediately before its move, and is now
     # unreachable by the stopped runtime through its shared-world path.
