@@ -194,3 +194,7 @@ filename = "1.21.1-NeoForge-Belroft-Motors-Mk-20.jar"
 [[missing]]
 id = "dynamic-foliage"
 reason = "GitHub 0.1.1 is public; exact CurseForge file not yet verified"
+
+[[missing]]
+id = "sickos-optimize-client"
+reason = "GitHub beta 0.1.0-beta.1 is public; exact CurseForge file not yet verified"
