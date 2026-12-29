@@ -42,7 +42,7 @@ class CommittedPackTest(unittest.TestCase):
         self.assertEqual(len(sickos_pack.ALLOWED), 33)
         libraries = {entry["id"] for entry in self.roster["library"]}
         self.assertEqual(libraries, {"architectury-api", "balm"})
-        base = [entry for entry in sickos_pack.entries(self.roster) if entry["id"] != sickos_pack.SPLIT_ID]
+        base = [entry for entry in sickos_pack.entries(self.roster) if entry["id"] not in {sickos_pack.SPLIT_ID, sickos_pack.OPTIMIZER_ID}]
         self.assertEqual({entry["id"] for entry in base}, sickos_pack.ALLOWED | libraries)
         self.assertEqual(set(self.pins), {sickos_pack.artifact_key(e) for e in sickos_pack.entries(self.roster)})
         for side, count in (("client", 35), ("server", 30)):
@@ -87,6 +87,8 @@ class CommittedPackTest(unittest.TestCase):
     def test_client_only_mods_stay_off_the_server(self):
         client = {name for name, pin in self.pins.items() if pin["side"] == "client"}
         extra = {f"{sickos_pack.SPLIT_ID}-client"} if any(e["id"] == sickos_pack.SPLIT_ID for e in sickos_pack.entries(self.roster)) else set()
+        if any(e["id"] == sickos_pack.OPTIMIZER_ID for e in sickos_pack.entries(self.roster)):
+            extra.add(sickos_pack.OPTIMIZER_ID)
         self.assertEqual(client, sickos_pack.CLIENT_ONLY | {"balm"} | extra)
         server = json.loads((ROOT / "pack/server-manifest.json").read_text(encoding="utf-8"))
         everyone = json.loads((ROOT / "pack/client-manifest.json").read_text(encoding="utf-8"))
@@ -106,7 +108,7 @@ class CommittedPackTest(unittest.TestCase):
         self.assertEqual(versions["minecraft"], "1.21.1")
         self.assertGreaterEqual([int(part) for part in versions["neoforge"].split(".")], [21, 1, 265])
         prereleases = {entry["id"] for entry in self.roster["github"] if entry["prerelease"]}
-        self.assertEqual(prereleases - {sickos_pack.SPLIT_ID},
+        self.assertEqual(prereleases - {sickos_pack.SPLIT_ID, sickos_pack.OPTIMIZER_ID},
                          {"dynamic-atmosphere", "dynamic-immersive-vehicles", "dynamic-contracts"})
 
     def test_cloud_defaults_only_seed_the_requested_settings(self):

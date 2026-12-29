@@ -22,7 +22,7 @@ class SplitTest(unittest.TestCase):
     def setUp(self):
         self.roster = sp.load_roster()
         # The dummy pair exercises schema rules independently of any approved actual pair.
-        self.roster["github"] = [e for e in self.roster["github"] if e["id"] != sp.SPLIT_ID]
+        self.roster["github"] = [e for e in self.roster["github"] if e["id"] not in {sp.SPLIT_ID, sp.OPTIMIZER_ID}]
         self.base = copy.deepcopy(self.roster)
         self.temp = tempfile.TemporaryDirectory()
         self.addCleanup(self.temp.cleanup)

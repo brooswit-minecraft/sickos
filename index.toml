@@ -171,6 +171,11 @@ hash = "212f30abd21260b5ee99500e9efa9d28215e55cc9e96d0b314169cee48d57b8e"
 metafile = true
 
 [[files]]
+file = "mods/sickos-optimize-client.pw.toml"
+hash = "1edb4bd5554d891edaf518f0464719fbbaca93e453040d5da1cfeb1b3614aeae"
+metafile = true
+
+[[files]]
 file = "mods/trin-civil-pack.pw.toml"
 hash = "7d6f84fcd9c5f0e573a509beda7c896dcf1a0bf1d9cefcb6c2496b33bf42dcb1"
 metafile = true
