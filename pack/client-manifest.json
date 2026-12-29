@@ -1,6 +1,6 @@
 {
   "name": "Sickos",
-  "version": "0.75.0-beta.29",
+  "version": "0.75.0-beta.30",
   "side": "client",
   "minecraft": "1.21.1",
   "neoforge": "21.1.268",
@@ -345,13 +345,13 @@
     {
       "id": "sickos-optimize-client",
       "name": "Sickos Optimize Client",
-      "version": "0.1.0-beta.3",
+      "version": "0.1.0-beta.4",
       "side": "client",
       "prerelease": true,
-      "file": "mods/sickosoptimizeclient-0.1.0-beta.3.jar",
-      "url": "https://github.com/brooswit-minecraft/sickos-optimize-client/releases/download/v0.1.0-beta.3/sickosoptimizeclient-0.1.0-beta.3.jar",
-      "sha256": "a82681a28b3ff355dba402bcfc8efef88fb17ae7995286109a93069de068f634",
-      "source": "https://github.com/brooswit-minecraft/sickos-optimize-client/releases/tag/v0.1.0-beta.3"
+      "file": "mods/sickosoptimizeclient-0.1.0-beta.4.jar",
+      "url": "https://github.com/brooswit-minecraft/sickos-optimize-client/releases/download/v0.1.0-beta.4/sickosoptimizeclient-0.1.0-beta.4.jar",
+      "sha256": "f8492a38f4613548f4ff13ca0563229aa9d21e53767f9eea410d58c49c964c92",
+      "source": "https://github.com/brooswit-minecraft/sickos-optimize-client/releases/tag/v0.1.0-beta.4"
     },
     {
       "id": "trin-civil-pack",
