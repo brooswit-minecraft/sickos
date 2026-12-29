@@ -52,7 +52,7 @@ metafile = true
 
 [[files]]
 file = "mods/dynamic-atmosphere.pw.toml"
-hash = "e18009c6a07cc1fb66c0a0bfca84fc85443d9053bd5cc76750c643e9cd264e1f"
+hash = "0add59378cb541f62c6fb3bf91056271a73991a4fe1ca14e694362707bed6543"
 metafile = true
 
 [[files]]
@@ -172,7 +172,7 @@ metafile = true
 
 [[files]]
 file = "mods/sickos-optimize-client.pw.toml"
-hash = "613000197804e9db95ec51279c8c5f999de76650369b9a732ade8dd393aa7c11"
+hash = "b37bc9b3650b47e395122d909acfbd708151ac0203ee0748eed3ac7ca523d632"
 metafile = true
 
 [[files]]

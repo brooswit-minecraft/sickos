@@ -1,6 +1,6 @@
 {
   "name": "Sickos",
-  "version": "0.75.0-beta.31",
+  "version": "0.75.0-beta.32",
   "side": "client",
   "minecraft": "1.21.1",
   "neoforge": "21.1.268",
@@ -92,13 +92,13 @@
     {
       "id": "dynamic-atmosphere",
       "name": "Dynamic Atmosphere",
-      "version": "1.19.2-alpha.1",
+      "version": "1.19.3-alpha.1",
       "side": "both",
       "prerelease": true,
-      "file": "mods/dynamicatmosphere-1.19.2-alpha.1.jar",
-      "url": "https://github.com/brooswit-minecraft/dynamic-atmosphere/releases/download/v1.19.2-alpha.1/dynamicatmosphere-1.19.2-alpha.1.jar",
-      "sha256": "766bcb8b6d450aeed30053eff2f1743a4d16c3afad91dd1379c3abbd2ccdad62",
-      "source": "https://github.com/brooswit-minecraft/dynamic-atmosphere/releases/tag/v1.19.2-alpha.1"
+      "file": "mods/dynamicatmosphere-1.19.3-alpha.1.jar",
+      "url": "https://github.com/brooswit-minecraft/dynamic-atmosphere/releases/download/v1.19.3-alpha.1/dynamicatmosphere-1.19.3-alpha.1.jar",
+      "sha256": "767938439843ada6ab69398a2d18d2b9288d2de2257eaa34a43396a85476c464",
+      "source": "https://github.com/brooswit-minecraft/dynamic-atmosphere/releases/tag/v1.19.3-alpha.1"
     },
     {
       "id": "dynamic-backpacks",
@@ -345,13 +345,13 @@
     {
       "id": "sickos-optimize-client",
       "name": "Sickos Optimize Client",
-      "version": "0.1.0-beta.6",
+      "version": "0.1.0-beta.7",
       "side": "client",
       "prerelease": true,
-      "file": "mods/sickosoptimizeclient-0.1.0-beta.6.jar",
-      "url": "https://github.com/brooswit-minecraft/sickos-optimize-client/releases/download/v0.1.0-beta.6/sickosoptimizeclient-0.1.0-beta.6.jar",
-      "sha256": "9fc079f8051f279c68cdde4d5e79b6329ed563f1d32a3aa9be13e4baaa8bdf0f",
-      "source": "https://github.com/brooswit-minecraft/sickos-optimize-client/releases/tag/v0.1.0-beta.6"
+      "file": "mods/sickosoptimizeclient-0.1.0-beta.7.jar",
+      "url": "https://github.com/brooswit-minecraft/sickos-optimize-client/releases/download/v0.1.0-beta.7/sickosoptimizeclient-0.1.0-beta.7.jar",
+      "sha256": "17c433c21f7ef4fea7eed21d7808e0f8327551025d530b057a8464f6af84d8f4",
+      "source": "https://github.com/brooswit-minecraft/sickos-optimize-client/releases/tag/v0.1.0-beta.7"
     },
     {
       "id": "trin-civil-pack",
