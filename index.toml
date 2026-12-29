@@ -52,7 +52,7 @@ metafile = true
 
 [[files]]
 file = "mods/dynamic-atmosphere.pw.toml"
-hash = "0add59378cb541f62c6fb3bf91056271a73991a4fe1ca14e694362707bed6543"
+hash = "3622decdd00b414b4ad717b39b39de23d0b919a0c842e86572482b72acedfe29"
 metafile = true
 
 [[files]]
@@ -117,7 +117,7 @@ metafile = true
 
 [[files]]
 file = "mods/layered-blocks.pw.toml"
-hash = "0b844dc96e99880cedae4d6737e28743959f3a68fb5622601beec4a6aef2c6f5"
+hash = "3adf450fb7f05a189db3313bed252e669d9f6f72a88519e23845185d02ecf9e5"
 metafile = true
 
 [[files]]
@@ -172,7 +172,7 @@ metafile = true
 
 [[files]]
 file = "mods/sickos-optimize-client.pw.toml"
-hash = "b37bc9b3650b47e395122d909acfbd708151ac0203ee0748eed3ac7ca523d632"
+hash = "7fe1a16f66eb1501bd1f69c7f58923e6699f34c5a48924764ffeeedc73824cbd"
 metafile = true
 
 [[files]]
