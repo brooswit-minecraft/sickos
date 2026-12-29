@@ -4,7 +4,7 @@
 # server-manifest.json. The pack version and the Minecraft and NeoForge
 # versions live in the root pack.toml.
 #
-# [[github]], [[modrinth]] and [[curseforge]] entries are the 33 mods John picked (including five staging vehicle trial packs), plus the one optional
+# [[github]], [[modrinth]] and [[curseforge]] entries are the 34 mods John picked (including five staging vehicle trial packs), plus the one optional
 # observability mod represented by two disjoint side artifacts. scripts/sickos_pack.py
 # keeps the original allowlist and permits only that exact optional pair and the
 # canonical client-only optimizer.
@@ -387,17 +387,30 @@ mods = ["pamhc2foodextended"]
 bundled = []
 
 [[modrinth]]
-id = "distant-horizons"
-name = "Distant Horizons"
+id = "eminus"
+name = "Eminus"
 side = "client"
-project = "uCdwusMi"
-version = "BoqqUsRP"
-release = "3.4.1"
-filename = "DistantHorizons-3.4.1-1.21.1-fabric-neoforge.jar"
-url = "https://cdn.modrinth.com/data/uCdwusMi/versions/BoqqUsRP/DistantHorizons-3.4.1-1.21.1-fabric-neoforge.jar"
-sha512 = "42c3f6ccb2b29f32e6c11d148dc5c2dae1e88df5571968807d089187ba765eee01b20d201bb0771054a731011c680820b29865ad38a7a57c77c0a04fcc236935"
-mods = ["distanthorizons"]
-bundled = []
+project = "3vsL7kut"
+version = "TWqtkr70"
+release = "0.12.1+mc1.21.1"
+filename = "eminus-0.12.1+mc1.21.1.jar"
+url = "https://cdn.modrinth.com/data/3vsL7kut/versions/TWqtkr70/eminus-0.12.1%2Bmc1.21.1.jar"
+sha512 = "40621f0b6445a052d7e96bdbde43bad862d7a90def45bf16852f38629798d81eab8a9ab4289daca3a907d0d08d8c406f26aed4c614594bdf6c14834aadbd646c"
+mods = ["eminus_bundle"]
+bundled = ["eminus"]
+
+[[modrinth]]
+id = "sodium"
+name = "Sodium"
+side = "client"
+project = "AANobbMI"
+version = "npJ9iftz"
+release = "0.8.15"
+filename = "sodium-neoforge-0.8.15+mc1.21.1.jar"
+url = "https://cdn.modrinth.com/data/AANobbMI/versions/npJ9iftz/sodium-neoforge-0.8.15%2Bmc1.21.1.jar"
+sha512 = "6908e26136de93527135ac8985e2db6908a44f4d6177caae384a435a9cc1ca5f8f9bea8caa074ccee683284c5ee3512d30129011ae990eebacdab7a5ef8715a4"
+mods = ["sodium"]
+bundled = ["fabric_api_base", "fabric_block_view_api_v2", "fabric_renderer_api_v1", "fabric_rendering_data_attachment_v1", "sodium"]
 
 [[modrinth]]
 id = "xaeros-minimap"

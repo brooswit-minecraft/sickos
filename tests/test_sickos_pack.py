@@ -38,15 +38,22 @@ class CommittedPackTest(unittest.TestCase):
     def test_every_committed_file_matches_the_roster(self):
         sickos_pack.check()
 
-    def test_the_pack_is_johns_33_mods_and_their_libraries(self):
-        self.assertEqual(len(sickos_pack.ALLOWED), 33)
+    def test_the_pack_is_johns_34_mods_and_their_libraries(self):
+        self.assertEqual(len(sickos_pack.ALLOWED), 34)
         libraries = {entry["id"] for entry in self.roster["library"]}
         self.assertEqual(libraries, {"architectury-api", "balm"})
         base = [entry for entry in sickos_pack.entries(self.roster) if entry["id"] not in {sickos_pack.SPLIT_ID, sickos_pack.OPTIMIZER_ID}]
         self.assertEqual({entry["id"] for entry in base}, sickos_pack.ALLOWED | libraries)
         self.assertEqual(set(self.pins), {sickos_pack.artifact_key(e) for e in sickos_pack.entries(self.roster)})
-        for side, count in (("client", 35), ("server", 30)):
+        for side, count in (("client", 36), ("server", 30)):
             self.assertEqual(sum(side in sickos_pack.entry_sides(e) for e in base), count)
+
+    def test_native_lod_stack_is_client_only(self):
+        for name in ("eminus", "sodium"):
+            self.assertEqual(self.pins[name]["side"], "client")
+        self.assertNotIn("distant-horizons", self.pins)
+        self.assertNotIn("roxy", self.pins)
+        self.assertNotIn("forgified-fabric-api", self.pins)
 
     def test_no_excluded_mod_is_pinned_or_packed_inside_another(self):
         for entry in sickos_pack.entries(self.roster):
@@ -114,9 +121,8 @@ class CommittedPackTest(unittest.TestCase):
     def test_cloud_defaults_only_seed_the_requested_settings(self):
         self.assertEqual((ROOT / "config/defaultoptions/options.txt").read_text(),
                          'version:3955\nrenderClouds:"false"\n')
-        dh = tomllib.loads((ROOT / "config/defaultoptions/extra/config/DistantHorizons.toml").read_text())
-        self.assertEqual(dh, {"client": {"advanced": {"graphics": {"genericRendering": {
-            "enableCloudRendering": False}}}}})
+        settings = json.loads((ROOT / "config/defaultoptions/extra/config/eminus.json").read_text())
+        self.assertEqual(settings, {"far_render_cells": 1, "worker_threads": 2, "lod_quality": "low", "detail_distance": "minimal", "fog": True, "fade": True})
         for side in ("client", "server"):
             manifest = json.loads((ROOT / f"pack/{side}-manifest.json").read_text())
             self.assertEqual({entry["file"] for entry in manifest["config"]}, set(sickos_pack.CONFIG_FILES))
@@ -268,8 +274,8 @@ class ChecksNoticeTest(unittest.TestCase):
         with self.refused("mods/create.pw.toml is missing or differs"):
             self.edit("mods/create.pw.toml", 'hash = "', 'hash = "0')
         self.edit("mods/create.pw.toml", 'hash = "0', 'hash = "')
-        with self.refused("mods/distant-horizons.pw.toml is missing or differs"):
-            self.edit("mods/distant-horizons.pw.toml", 'side = "client"', 'side = "both"')
+        with self.refused("mods/eminus.pw.toml is missing or differs"):
+            self.edit("mods/eminus.pw.toml", 'side = "client"', 'side = "both"')
 
     def test_a_mod_that_is_not_on_johns_list(self):
         with self.refused("differs from John's list"):
@@ -281,8 +287,8 @@ class ChecksNoticeTest(unittest.TestCase):
 
     def test_a_client_only_mod_on_the_server(self):
         with self.refused("are client-only"):
-            self.edit("pack/roster.toml", 'id = "distant-horizons"\nname = "Distant Horizons"\nside = "client"',
-                      'id = "distant-horizons"\nname = "Distant Horizons"\nside = "both"')
+            self.edit("pack/roster.toml", 'id = "eminus"\nname = "Eminus"\nside = "client"',
+                      'id = "eminus"\nname = "Eminus"\nside = "both"')
 
     def test_a_download_from_somewhere_else(self):
         with self.refused("own file on cdn.modrinth.com"):

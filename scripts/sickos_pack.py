@@ -54,7 +54,7 @@ ALLOWED = frozenset("""
     dynamic-backpacks dynamic-despawn dynamic-contracts
     pams-harvestcraft-2-food-core pams-harvestcraft-2-crops
     pams-harvestcraft-2-trees pams-harvestcraft-2-food-extended
-    dynamic-foliage distant-horizons xaeros-minimap xaeros-world-map
+    dynamic-foliage eminus sodium xaeros-minimap xaeros-world-map
     default-options
     unu-civilian-pack unu-parts-pack trin-civil-pack trin-part-pack belroft-transport-empire
 """.split())
@@ -73,7 +73,7 @@ OPTIMIZER_ID = "sickos-optimize-client"
 OPTIMIZER_REPOSITORY = "brooswit-minecraft/sickos-optimize-client"
 OPTIMIZER_MOD_ID = "sickosoptimizeclient"
 OPTIMIZER_REPOSITORY_ID = 1515848453
-CLIENT_ONLY = frozenset({"distant-horizons", "xaeros-minimap", "xaeros-world-map", "default-options"})
+CLIENT_ONLY = frozenset({"eminus", "sodium", "xaeros-minimap", "xaeros-world-map", "default-options"})
 
 # The pack's own settings. Anything else in these folders is a leftover.
 CONFIG_FOLDERS = ("config", "defaultconfigs", "resourcepacks", "shaderpacks")
@@ -81,7 +81,7 @@ CONFIG_FILES = ("config/netherdepths-overlay-server.toml",
                 # Default Options seeds these on the client only, if the destination is absent.
                 # They are inert on the dedicated server (Default Options is client-only).
                 "config/defaultoptions/options.txt",
-                "config/defaultoptions/extra/config/DistantHorizons.toml")
+                "config/defaultoptions/extra/config/eminus.json")
 
 COMMON = {"id", "name", "side", "filename", "mods", "bundled"}
 GITHUB_FIELDS = COMMON | {"repository", "tag", "commit", "prerelease", "sha256"}
@@ -492,7 +492,13 @@ def fetch_entry(entry, minecraft):
         check_curseforge_record(entry, curseforge_file(entry))
     else:
         version = suite_tool.modrinth_api(f"version/{entry['version']}")
-        suite_tool.check_modrinth_record({**entry, "channels": ["stable"]}, version, minecraft)
+        # One exact native Eminus beta is permitted for the staging trial, not arbitrary beta pins.
+        eminus = (entry["id"] == "eminus" and entry["project"] == "3vsL7kut"
+                  and entry["version"] == "TWqtkr70" and entry["side"] == "client"
+                  and entry["sha512"] == "40621f0b6445a052d7e96bdbde43bad862d7a90def45bf16852f38629798d81eab8a9ab4289daca3a907d0d08d8c406f26aed4c614594bdf6c14834aadbd646c")
+        if entry["id"] == "eminus":
+            require(eminus and version.get("version_type") == "beta", "Eminus: not the reviewed native beta")
+        suite_tool.check_modrinth_record({**entry, "channels": ["preview"] if eminus else ["stable"]}, version, minecraft)
         require(entry["release"] in version["version_number"],
                 f"{entry['id']}: Modrinth calls it {version['version_number']}, not {entry['release']}")
     data = suite_tool.fetch(file_url(entry))

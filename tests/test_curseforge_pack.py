@@ -83,7 +83,7 @@ class ExportTest(unittest.TestCase):
                           "modLoaders": [{"id": f"neoforge-{versions['neoforge']}", "primary": True}]},
             "manifestType": "minecraftModpack", "manifestVersion": 1, "name": "Sickos",
             "version": roster["pack"]["version"], "author": "brooswit", "overrides": "overrides"})
-        self.assertEqual(len(files), 35 + sum(any(e["id"] == optional for e in sickos_pack.entries(roster, "client")) for optional in (sickos_pack.SPLIT_ID, sickos_pack.OPTIMIZER_ID)))
+        self.assertEqual(len(files), 36 + sum(any(e["id"] == optional for e in sickos_pack.entries(roster, "client")) for optional in (sickos_pack.SPLIT_ID, sickos_pack.OPTIMIZER_ID)))
         self.assertEqual({(item["projectID"], item["fileID"]) for item in files},
                          {(item["project"], item["file"]) for key, item in found.items() if key in client_keys})
         self.assertTrue(all(item["required"] is True for item in files))

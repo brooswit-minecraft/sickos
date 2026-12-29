@@ -1,6 +1,6 @@
 {
   "name": "Sickos",
-  "version": "0.75.0-beta.34",
+  "version": "0.75.0-beta.35",
   "side": "client",
   "minecraft": "1.21.1",
   "neoforge": "21.1.268",
@@ -79,17 +79,6 @@
       "source": "https://modrinth.com/mod/WEg59z5b/version/1zt17WsC"
     },
     {
-      "id": "distant-horizons",
-      "name": "Distant Horizons",
-      "version": "3.4.1",
-      "side": "client",
-      "prerelease": false,
-      "file": "mods/DistantHorizons-3.4.1-1.21.1-fabric-neoforge.jar",
-      "url": "https://cdn.modrinth.com/data/uCdwusMi/versions/BoqqUsRP/DistantHorizons-3.4.1-1.21.1-fabric-neoforge.jar",
-      "sha512": "42c3f6ccb2b29f32e6c11d148dc5c2dae1e88df5571968807d089187ba765eee01b20d201bb0771054a731011c680820b29865ad38a7a57c77c0a04fcc236935",
-      "source": "https://modrinth.com/mod/uCdwusMi/version/BoqqUsRP"
-    },
-    {
       "id": "dynamic-atmosphere",
       "name": "Dynamic Atmosphere",
       "version": "1.20.0-alpha.1",
@@ -154,6 +143,17 @@
       "url": "https://github.com/brooswit-minecraft/dynamic-immersive-vehicles/releases/download/v0.1.0-experimental.10/dynamic-immersive-vehicles-0.1.0-experimental.10.jar",
       "sha256": "c0b14dd322d477734e3e90c23bf9c4c506e4bb0ee40dc6a26143b773012a3f89",
       "source": "https://github.com/brooswit-minecraft/dynamic-immersive-vehicles/releases/tag/v0.1.0-experimental.10"
+    },
+    {
+      "id": "eminus",
+      "name": "Eminus",
+      "version": "0.12.1+mc1.21.1",
+      "side": "client",
+      "prerelease": false,
+      "file": "mods/eminus-0.12.1+mc1.21.1.jar",
+      "url": "https://cdn.modrinth.com/data/3vsL7kut/versions/TWqtkr70/eminus-0.12.1%2Bmc1.21.1.jar",
+      "sha512": "40621f0b6445a052d7e96bdbde43bad862d7a90def45bf16852f38629798d81eab8a9ab4289daca3a907d0d08d8c406f26aed4c614594bdf6c14834aadbd646c",
+      "source": "https://modrinth.com/mod/3vsL7kut/version/TWqtkr70"
     },
     {
       "id": "flowing-fluids",
@@ -354,6 +354,17 @@
       "source": "https://github.com/brooswit-minecraft/sickos-optimize-client/releases/tag/v0.1.0-beta.9"
     },
     {
+      "id": "sodium",
+      "name": "Sodium",
+      "version": "0.8.15",
+      "side": "client",
+      "prerelease": false,
+      "file": "mods/sodium-neoforge-0.8.15+mc1.21.1.jar",
+      "url": "https://cdn.modrinth.com/data/AANobbMI/versions/npJ9iftz/sodium-neoforge-0.8.15%2Bmc1.21.1.jar",
+      "sha512": "6908e26136de93527135ac8985e2db6908a44f4d6177caae384a435a9cc1ca5f8f9bea8caa074ccee683284c5ee3512d30129011ae990eebacdab7a5ef8715a4",
+      "source": "https://modrinth.com/mod/AANobbMI/version/npJ9iftz"
+    },
+    {
       "id": "trin-civil-pack",
       "name": "Trin Civil Pack",
       "version": "4.5.0",
@@ -430,8 +441,8 @@
       "sha256": "bc02fa6d04053e4196175b0712b9e1bce3c50ceeaf562da2c4a5d7fbca9e8a78"
     },
     {
-      "file": "config/defaultoptions/extra/config/DistantHorizons.toml",
-      "sha256": "eb12c1164c1d54e358aac63c8c42542a674d489136c626a794ce65e9bcea8d8e"
+      "file": "config/defaultoptions/extra/config/eminus.json",
+      "sha256": "9211343d6302a0a57d689568967fdc074f2271cbdc169b0314dd15359551a046"
     }
   ]
 }

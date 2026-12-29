@@ -21,11 +21,13 @@ project = 1312371
 file = 10459668
 filename = "sable-neoforge-1.21.1-2.0.7.jar"
 
-[[file]]
-id = "distant-horizons"
-project = 508933
-file = 10154168
-filename = "DistantHorizons-3.4.1-1.21.1-fabric-neoforge.jar"
+[[missing]]
+id = "eminus"
+reason = "Exact file not independently verified on CurseForge; canonical publisher Modrinth pin is used."
+
+[[missing]]
+id = "sodium"
+reason = "Exact file not independently verified on CurseForge; canonical publisher Modrinth pin is used."
 
 [[file]]
 id = "xaeros-minimap"
