@@ -214,11 +214,11 @@ id = "sickos-optimize-client"
 name = "Sickos Optimize Client"
 side = "client"
 repository = "brooswit-minecraft/sickos-optimize-client"
-tag = "v0.1.0-beta.4"
-commit = "cddbe9d6210f2a55afdf0b3ed35170f68ba048ed"
+tag = "v0.1.0-beta.6"
+commit = "2c025b38e41f2ee36ed6ef7e8d052e6b9e6681d5"
 prerelease = true
-filename = "sickosoptimizeclient-0.1.0-beta.4.jar"
-sha256 = "f8492a38f4613548f4ff13ca0563229aa9d21e53767f9eea410d58c49c964c92"
+filename = "sickosoptimizeclient-0.1.0-beta.6.jar"
+sha256 = "9fc079f8051f279c68cdde4d5e79b6329ed563f1d32a3aa9be13e4baaa8bdf0f"
 mods = ["sickosoptimizeclient"]
 bundled = []
 
