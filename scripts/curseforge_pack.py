@@ -43,8 +43,9 @@ def load_listing(roster, root=sickos_pack.ROOT):
     ids = []
     for kind, fields in FIELDS.items():
         for item in listing.get(kind, []):
-            require(set(item) == fields, f"curseforge.toml: {kind} entry {item.get('id', '?')!r} "
-                    f"must have exactly {sorted(fields)}")
+            optional = {"download-filename"} if kind == "file" else set()
+            require(fields <= set(item) <= fields | optional, f"curseforge.toml: {kind} entry {item.get('id', '?')!r} "
+                    f"must contain {sorted(fields)} and only recognized optional fields")
             ids.append(item["id"])
     pack = {sickos_pack.artifact_key(entry): entry for entry in sickos_pack.entries(roster)}
     require(len(ids) == len(set(ids)), "curseforge.toml: a mod is listed twice")
@@ -57,6 +58,11 @@ def load_listing(roster, root=sickos_pack.ROOT):
             require(type(item[field]) is int and item[field] > 0, f"{item['id']}: bad CurseForge {field}")
             if sickos_pack.is_curseforge(entry):
                 require(item[field] == entry[field], f"{item['id']}: roster.toml has another {field}")
+        if "download-filename" in item:
+            require(not sickos_pack.is_curseforge(entry)
+                    and "+" in item["filename"]
+                    and item["download-filename"] == item["filename"].replace("+", "-"),
+                    f"{item['id']}: invalid CurseForge-only download basename")
         if item["filename"] == entry["filename"]:
             found[item["id"]] = item
         else:
@@ -95,7 +101,8 @@ def missing_lines(roster, missing, side=None):
 
 def verify_file(entry, item):
     """The public CurseForge download of this project and file is the pinned file."""
-    address = sickos_pack.curseforge_url(item)
+    require(item["filename"] == entry["filename"], "CurseForge canonical pin changed")
+    address = sickos_pack.curseforge_url({**item, "filename": item.get("download-filename", item["filename"])})
     served = sickos_pack.curseforge_file(item)
     require(urllib.parse.unquote(served) == urllib.parse.unquote(address),
             f"{entry['id']}: CurseForge gives {served} for project {item['project']}, "

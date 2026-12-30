@@ -26,10 +26,10 @@ what each side gets.
 | Food | Pam's HarvestCraft 2 Food Core, Crops, Trees, Food Extended |
 | Play | Dynamic Backpacks, Dynamic Despawn, Dynamic Contracts (beta), Dynamic Foliage |
 | Optional diagnostics | Sickos Observability (experimental; disabled by default) |
-| Client only | Distant Horizons, Xaero's Minimap, Xaero's World Map, Default Options |
+| Client only | Eminus (native NeoForge beta), Sodium, Xaero's Minimap, Xaero's World Map, Default Options |
 | Libraries | Architectury API (for Power Grid), Balm (client only, for Default Options) |
 
-New client profiles start with both vanilla and Distant Horizons clouds disabled, so Dynamic Atmosphere's clouds can be seen without overlapping layers. Default Options only seeds missing settings files, leaving existing profiles' chosen graphics settings intact. On an existing profile, turn vanilla Clouds off in Video Settings and disable cloud rendering in Distant Horizons' graphics settings.
+New client profiles start with vanilla clouds disabled so Dynamic Atmosphere's clouds can be seen without overlapping layers. Default Options only seeds missing settings files. Eminus starts at a conservative 32-chunk LOD radius, low quality and minimal detail distance. Previously received terrain is saved for distant rendering; it does not generate unseen multiplayer terrain.
 
 
 Sable already contains its Companion library. Our own mods come from their GitHub
