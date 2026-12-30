@@ -1,6 +1,6 @@
 {
   "name": "Sickos",
-  "version": "0.75.0-beta.35",
+  "version": "0.75.0-beta.36",
   "side": "client",
   "minecraft": "1.21.1",
   "neoforge": "21.1.268",
@@ -103,13 +103,13 @@
     {
       "id": "dynamic-contracts",
       "name": "Dynamic Contracts",
-      "version": "0.1.0-beta.4",
+      "version": "0.1.0-beta.5",
       "side": "both",
       "prerelease": true,
-      "file": "mods/dynamiccontracts-0.1.0-beta.4.jar",
-      "url": "https://github.com/brooswit-minecraft/dynamic-contracts/releases/download/v0.1.0-beta.4/dynamiccontracts-0.1.0-beta.4.jar",
-      "sha256": "4b7b86697efd68dc2e1c9dbd308cfa7045a7a3f3ec6d4e03db557dcb27cbdd6f",
-      "source": "https://github.com/brooswit-minecraft/dynamic-contracts/releases/tag/v0.1.0-beta.4"
+      "file": "mods/dynamiccontracts-0.1.0-beta.5.jar",
+      "url": "https://github.com/brooswit-minecraft/dynamic-contracts/releases/download/v0.1.0-beta.5/dynamiccontracts-0.1.0-beta.5.jar",
+      "sha256": "07f9450797bd968906894c60a730b159d4e8af5f463d78b4bee7f1fe1d49aeda",
+      "source": "https://github.com/brooswit-minecraft/dynamic-contracts/releases/tag/v0.1.0-beta.5"
     },
     {
       "id": "dynamic-despawn",
@@ -224,13 +224,13 @@
     {
       "id": "layered-blocks",
       "name": "Layered Blocks",
-      "version": "0.14.3",
+      "version": "0.14.4",
       "side": "both",
       "prerelease": false,
-      "file": "mods/layeredslopes-0.14.3.jar",
-      "url": "https://github.com/brooswit-minecraft/layered-blocks/releases/download/v0.14.3/layeredslopes-0.14.3.jar",
-      "sha256": "48caeabd8d3b30dbdd2afb292a6b57bd1e76cf821ba011d918b7f1c0206849a8",
-      "source": "https://github.com/brooswit-minecraft/layered-blocks/releases/tag/v0.14.3"
+      "file": "mods/layeredslopes-0.14.4.jar",
+      "url": "https://github.com/brooswit-minecraft/layered-blocks/releases/download/v0.14.4/layeredslopes-0.14.4.jar",
+      "sha256": "564554af245474ebdbadc0deead5ce6bce8a0b578a476e8ad515f29764095aea",
+      "source": "https://github.com/brooswit-minecraft/layered-blocks/releases/tag/v0.14.4"
     },
     {
       "id": "layered-blocks-flowing-fluids-immersion",

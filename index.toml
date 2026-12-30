@@ -57,7 +57,7 @@ metafile = true
 
 [[files]]
 file = "mods/dynamic-contracts.pw.toml"
-hash = "04418cc6db90356d8481fc29b194540a04de619e45c8ba5aef978cafbfea3425"
+hash = "1b25681579eb8415f7aa319004561f78080b4f88412ccfed1f4083d92f0f32ea"
 metafile = true
 
 [[files]]
@@ -117,7 +117,7 @@ metafile = true
 
 [[files]]
 file = "mods/layered-blocks.pw.toml"
-hash = "3adf450fb7f05a189db3313bed252e669d9f6f72a88519e23845185d02ecf9e5"
+hash = "eaa9a92e5ee26168c607215560ed3275a596e3e10c2937bc7d6531d8536f7b3c"
 metafile = true
 
 [[files]]

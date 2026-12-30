@@ -170,11 +170,9 @@ filename = "dynamicbackpacks-0.3.0.jar"
 id = "dynamic-despawn"
 reason = "no public CurseForge project found"
 
-[[file]]
+[[missing]]
 id = "dynamic-contracts"
-project = 1901391
-file = 10674665
-filename = "dynamiccontracts-0.1.0-beta.4.jar"
+reason = "Exact beta.5 file not yet verified on CurseForge"
 
 [[missing]]
 id = "sickos-observability-client"

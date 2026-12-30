@@ -20,11 +20,11 @@ id = "layered-blocks"
 name = "Layered Blocks"
 side = "both"
 repository = "brooswit-minecraft/layered-blocks"
-tag = "v0.14.3"
-commit = "8394137c69d0f6ae8078c62d5f5a5ba597f6514e"
+tag = "v0.14.4"
+commit = "7cc7a781a7d622e9b4c1f173d8ad3cb368250edd"
 prerelease = false
-filename = "layeredslopes-0.14.3.jar"
-sha256 = "48caeabd8d3b30dbdd2afb292a6b57bd1e76cf821ba011d918b7f1c0206849a8"
+filename = "layeredslopes-0.14.4.jar"
+sha256 = "564554af245474ebdbadc0deead5ce6bce8a0b578a476e8ad515f29764095aea"
 mods = ["layeredslopes"]
 bundled = []
 
@@ -150,19 +150,19 @@ sha256 = "ffc9b4fbc57d8e24c7f1456fe441a9a35ef09ca0c6f86e772c1b68d9ba948bc1"
 mods = ["dynamicdespawn"]
 bundled = []
 
-# Canonical per-mod public release snapshot; validated private build beta.4.
+# Canonical per-mod public release snapshot; validated private build beta.5.
 [[github]]
 id = "dynamic-contracts"
 name = "Dynamic Contracts"
 side = "both"
 repository = "brooswit-minecraft/dynamic-contracts"
-tag = "v0.1.0-beta.4"
-commit = "ce0e53bfe483d8caf1b805eb52f01317aa385a42"
+tag = "v0.1.0-beta.5"
+commit = "08f22f9121b33112a19963084d573aad195fa275"
 # The public release sidecar binds this snapshot to the original build.
-release-snapshot = {source-repository-id = 1510580643, source-commit = "efba2e332b11e900c0286f69f22446f66aa4cb98", source-tree = "8319cd83e0a1cbafda3232fa200e4d494c1a18ff", source-release-id = 500349928, source-asset-id = 956189958, provenance-sha256 = "c21c284ea66baab1f1153e1abcd8d9298e32fd8332ab8535efc96c97f1c3e885"}
+release-snapshot = {source-repository-id = 1510580643, source-commit = "e2cfdbaa8f993ee0c2612ed73ed6f2308c58de4b", source-tree = "39f8b34966c3a587de6ea668c62d0fd2213f1829", source-release-id = 503397174, source-asset-id = 969256121, provenance-sha256 = "b093d6bfecf4a5dd13fd34840ac16ab1fca25005c8585d2a55f3e82a348e724e"}
 prerelease = true
-filename = "dynamiccontracts-0.1.0-beta.4.jar"
-sha256 = "4b7b86697efd68dc2e1c9dbd308cfa7045a7a3f3ec6d4e03db557dcb27cbdd6f"
+filename = "dynamiccontracts-0.1.0-beta.5.jar"
+sha256 = "07f9450797bd968906894c60a730b159d4e8af5f463d78b4bee7f1fe1d49aeda"
 mods = ["dynamiccontracts"]
 bundled = []
 
