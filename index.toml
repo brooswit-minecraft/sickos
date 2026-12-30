@@ -127,7 +127,7 @@ metafile = true
 
 [[files]]
 file = "mods/nether-depths.pw.toml"
-hash = "a810ec33b17fe70ce462f374c652c27928672374b653aba3830ed7fcc775f351"
+hash = "1572efe4ffc3bf3bcec1f19b4dfa715f59c1a55cb93a5125703737c0e9645a63"
 metafile = true
 
 [[files]]

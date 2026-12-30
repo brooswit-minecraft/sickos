@@ -1,8 +1,8 @@
 name = "Nether Depths"
-filename = "netherdepths-0.5.1.jar"
+filename = "netherdepths-0.5.2.jar"
 side = "both"
 
 [download]
-url = "https://github.com/brooswit-minecraft/nether-depths/releases/download/v0.5.1/netherdepths-0.5.1.jar"
+url = "https://github.com/brooswit-minecraft/nether-depths/releases/download/v0.5.2/netherdepths-0.5.2.jar"
 hash-format = "sha256"
-hash = "c87c955acbc338c12f791c3c1f6e2ebee58c050428c2f1f81e34557f4f1093c2"
+hash = "dbb634fb473f0829df412992ecde2ab95c5ef25c3c699633f49a5fac0f57ce24"

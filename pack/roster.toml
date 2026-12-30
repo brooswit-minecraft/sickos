@@ -114,11 +114,11 @@ id = "nether-depths"
 name = "Nether Depths"
 side = "both"
 repository = "brooswit-minecraft/nether-depths"
-tag = "v0.5.1"
-commit = "003798be23aca0969ecd866ee35fe8388dfc23d2"
+tag = "v0.5.2"
+commit = "73a228cd592da7b85029029ce03c80dfaa9b7fa1"
 prerelease = false
-filename = "netherdepths-0.5.1.jar"
-sha256 = "c87c955acbc338c12f791c3c1f6e2ebee58c050428c2f1f81e34557f4f1093c2"
+filename = "netherdepths-0.5.2.jar"
+sha256 = "dbb634fb473f0829df412992ecde2ab95c5ef25c3c699633f49a5fac0f57ce24"
 mods = ["netherdepths"]
 bundled = []
 
