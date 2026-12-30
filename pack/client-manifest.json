@@ -345,13 +345,13 @@
     {
       "id": "sickos-optimize-client",
       "name": "Sickos Optimize Client",
-      "version": "0.1.0-beta.9",
+      "version": "0.1.0-beta.10",
       "side": "client",
       "prerelease": true,
-      "file": "mods/sickosoptimizeclient-0.1.0-beta.9.jar",
-      "url": "https://github.com/brooswit-minecraft/sickos-optimize-client/releases/download/v0.1.0-beta.9/sickosoptimizeclient-0.1.0-beta.9.jar",
-      "sha256": "0549bb5c8f77e6f96f8934fb136381b76b8bf9cff153ceb1af667eb8046ec729",
-      "source": "https://github.com/brooswit-minecraft/sickos-optimize-client/releases/tag/v0.1.0-beta.9"
+      "file": "mods/sickosoptimizeclient-0.1.0-beta.10.jar",
+      "url": "https://github.com/brooswit-minecraft/sickos-optimize-client/releases/download/v0.1.0-beta.10/sickosoptimizeclient-0.1.0-beta.10.jar",
+      "sha256": "a7a71f310785aa4967663a38ab2b987ec0c6725716906d2f9e58a2decee569e1",
+      "source": "https://github.com/brooswit-minecraft/sickos-optimize-client/releases/tag/v0.1.0-beta.10"
     },
     {
       "id": "sodium",

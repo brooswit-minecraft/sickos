@@ -160,17 +160,21 @@ reason = "no public CurseForge project found"
 id = "nether-depths"
 reason = "no public CurseForge project found"
 
-[[missing]]
+[[file]]
 id = "dynamic-backpacks"
-reason = "submitted to CurseForge, not public there yet"
+project = 1899118
+file = 10565314
+filename = "dynamicbackpacks-0.3.0.jar"
 
 [[missing]]
 id = "dynamic-despawn"
 reason = "no public CurseForge project found"
 
-[[missing]]
+[[file]]
 id = "dynamic-contracts"
-reason = "GitHub beta is public; exact public CurseForge file pending"
+project = 1901391
+file = 10674665
+filename = "dynamiccontracts-0.1.0-beta.4.jar"
 
 [[missing]]
 id = "sickos-observability-client"
@@ -208,4 +212,4 @@ reason = "GitHub 0.1.1 is public; exact CurseForge file not yet verified"
 
 [[missing]]
 id = "sickos-optimize-client"
-reason = "GitHub beta 0.1.0-beta.9 is public; exact CurseForge file not yet verified"
+reason = "GitHub beta 0.1.0-beta.10 is public; exact CurseForge file not yet verified"

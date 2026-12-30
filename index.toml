@@ -172,7 +172,7 @@ metafile = true
 
 [[files]]
 file = "mods/sickos-optimize-client.pw.toml"
-hash = "9eb55b743b812db85d48cc20db8b7348dbd6b7c4e7e82ed0e767c1e8c67870fc"
+hash = "019689c241f2ce18cc6b61f97135f76e879230f5ce253cfab787c618fd0bcae0"
 metafile = true
 
 [[files]]
