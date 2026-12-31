@@ -1,8 +1,8 @@
 hash-format = "sha256"
 
 [[files]]
-file = "config/defaultoptions/extra/config/DistantHorizons.toml"
-hash = "eb12c1164c1d54e358aac63c8c42542a674d489136c626a794ce65e9bcea8d8e"
+file = "config/defaultoptions/extra/config/eminus.json"
+hash = "9211343d6302a0a57d689568967fdc074f2271cbdc169b0314dd15359551a046"
 preserve = true
 
 [[files]]
@@ -46,13 +46,8 @@ hash = "177c878e9b6734e0db79a5b38ac4d1b527f0015b378b36000745fc028f5d5e02"
 metafile = true
 
 [[files]]
-file = "mods/distant-horizons.pw.toml"
-hash = "05d017c235d1538e3895031f7391d508732ff347fa1d46ef8009026f46551b2e"
-metafile = true
-
-[[files]]
 file = "mods/dynamic-atmosphere.pw.toml"
-hash = "a4b4bb28ae1ce6a011467d3511b0e97997604e7fa8e282b7cedd65dfd2d9fd9d"
+hash = "2f00e200bc3e9248d450164fcceab38de615090be5b6c5ff01ff379ddad843e6"
 metafile = true
 
 [[files]]
@@ -62,7 +57,7 @@ metafile = true
 
 [[files]]
 file = "mods/dynamic-contracts.pw.toml"
-hash = "04418cc6db90356d8481fc29b194540a04de619e45c8ba5aef978cafbfea3425"
+hash = "1b25681579eb8415f7aa319004561f78080b4f88412ccfed1f4083d92f0f32ea"
 metafile = true
 
 [[files]]
@@ -71,8 +66,18 @@ hash = "f09c900db8e9530139558092a81c8ff74653f73d2df5cd0662a3b66b31317868"
 metafile = true
 
 [[files]]
+file = "mods/dynamic-foliage.pw.toml"
+hash = "5e8a3ec2933bdb6e7375c6d23039683a6ceac488955bc9426c3238c29c185456"
+metafile = true
+
+[[files]]
 file = "mods/dynamic-immersive-vehicles.pw.toml"
 hash = "71fe201364b675ee39c29e9c1d75f947a4081f0e0aa6076decd7817297b754fa"
+metafile = true
+
+[[files]]
+file = "mods/eminus.pw.toml"
+hash = "2ce4ecfe6794eec0e3231ed1525079be2a037984d7af099fd1f8b7434474fde3"
 metafile = true
 
 [[files]]
@@ -88,11 +93,6 @@ metafile = true
 [[files]]
 file = "mods/immersive-vehicles.pw.toml"
 hash = "319e613da021bce23e0141e61c0419a96b5e4de09018539b5d4e3e5627be5783"
-metafile = true
-
-[[files]]
-file = "mods/kiwi.pw.toml"
-hash = "4bb9ec5db6854deeae26957d71885f7c58c2bb50ae758e960674456466d1b2a4"
 metafile = true
 
 [[files]]
@@ -117,7 +117,7 @@ metafile = true
 
 [[files]]
 file = "mods/layered-blocks.pw.toml"
-hash = "dabd0b04bdeeb542b2c3ff091d53ef28157f760554574d8a0b141e0075d4a72d"
+hash = "eaa9a92e5ee26168c607215560ed3275a596e3e10c2937bc7d6531d8536f7b3c"
 metafile = true
 
 [[files]]
@@ -151,11 +151,6 @@ hash = "4389b20ffd91a6bc5ad5827e0510e09e65e2bf8e5b741110ea242f585f2b24d0"
 metafile = true
 
 [[files]]
-file = "mods/passable-foliage.pw.toml"
-hash = "19af2d113c43206a709b21a92d94750d16e70c4922d08564d9a664f7443d7885"
-metafile = true
-
-[[files]]
 file = "mods/power-grid.pw.toml"
 hash = "c1e4f1c388aab9dc824d21b133ee8edfc7940f9c4b12bd66ee5c911476eb0311"
 metafile = true
@@ -173,6 +168,16 @@ metafile = true
 [[files]]
 file = "mods/sickos-observability-server.pw.toml"
 hash = "212f30abd21260b5ee99500e9efa9d28215e55cc9e96d0b314169cee48d57b8e"
+metafile = true
+
+[[files]]
+file = "mods/sickos-optimize-client.pw.toml"
+hash = "019689c241f2ce18cc6b61f97135f76e879230f5ce253cfab787c618fd0bcae0"
+metafile = true
+
+[[files]]
+file = "mods/sodium.pw.toml"
+hash = "3ad11c3d96854e69388d920f7f2ab966a1f6600eed159cf40066195e6647d6ab"
 metafile = true
 
 [[files]]

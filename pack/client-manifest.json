@@ -1,6 +1,6 @@
 {
   "name": "Sickos",
-  "version": "0.75.0-beta.25",
+  "version": "0.75.0-beta.36",
   "side": "client",
   "minecraft": "1.21.1",
   "neoforge": "21.1.268",
@@ -79,26 +79,15 @@
       "source": "https://modrinth.com/mod/WEg59z5b/version/1zt17WsC"
     },
     {
-      "id": "distant-horizons",
-      "name": "Distant Horizons",
-      "version": "3.4.1",
-      "side": "client",
-      "prerelease": false,
-      "file": "mods/DistantHorizons-3.4.1-1.21.1-fabric-neoforge.jar",
-      "url": "https://cdn.modrinth.com/data/uCdwusMi/versions/BoqqUsRP/DistantHorizons-3.4.1-1.21.1-fabric-neoforge.jar",
-      "sha512": "42c3f6ccb2b29f32e6c11d148dc5c2dae1e88df5571968807d089187ba765eee01b20d201bb0771054a731011c680820b29865ad38a7a57c77c0a04fcc236935",
-      "source": "https://modrinth.com/mod/uCdwusMi/version/BoqqUsRP"
-    },
-    {
       "id": "dynamic-atmosphere",
       "name": "Dynamic Atmosphere",
-      "version": "1.13.0-alpha.1",
+      "version": "1.20.0-alpha.1",
       "side": "both",
       "prerelease": true,
-      "file": "mods/dynamicatmosphere-1.13.0-alpha.1.jar",
-      "url": "https://github.com/brooswit-minecraft/dynamic-atmosphere/releases/download/v1.13.0-alpha.1/dynamicatmosphere-1.13.0-alpha.1.jar",
-      "sha256": "015365a0f0b76d985c9546228a6d9a4c7b23ba44a407181d54af264039c9fdd3",
-      "source": "https://github.com/brooswit-minecraft/dynamic-atmosphere/releases/tag/v1.13.0-alpha.1"
+      "file": "mods/dynamicatmosphere-1.20.0-alpha.1.jar",
+      "url": "https://github.com/brooswit-minecraft/dynamic-atmosphere/releases/download/v1.20.0-alpha.1/dynamicatmosphere-1.20.0-alpha.1.jar",
+      "sha256": "e173f57af0bb7a1dfcd256ee53f2f738dba1d79de38310d90b71d0689eddcb49",
+      "source": "https://github.com/brooswit-minecraft/dynamic-atmosphere/releases/tag/v1.20.0-alpha.1"
     },
     {
       "id": "dynamic-backpacks",
@@ -114,13 +103,13 @@
     {
       "id": "dynamic-contracts",
       "name": "Dynamic Contracts",
-      "version": "0.1.0-beta.4",
+      "version": "0.1.0-beta.5",
       "side": "both",
       "prerelease": true,
-      "file": "mods/dynamiccontracts-0.1.0-beta.4.jar",
-      "url": "https://github.com/brooswit-minecraft/dynamic-contracts/releases/download/v0.1.0-beta.4/dynamiccontracts-0.1.0-beta.4.jar",
-      "sha256": "4b7b86697efd68dc2e1c9dbd308cfa7045a7a3f3ec6d4e03db557dcb27cbdd6f",
-      "source": "https://github.com/brooswit-minecraft/dynamic-contracts/releases/tag/v0.1.0-beta.4"
+      "file": "mods/dynamiccontracts-0.1.0-beta.5.jar",
+      "url": "https://github.com/brooswit-minecraft/dynamic-contracts/releases/download/v0.1.0-beta.5/dynamiccontracts-0.1.0-beta.5.jar",
+      "sha256": "07f9450797bd968906894c60a730b159d4e8af5f463d78b4bee7f1fe1d49aeda",
+      "source": "https://github.com/brooswit-minecraft/dynamic-contracts/releases/tag/v0.1.0-beta.5"
     },
     {
       "id": "dynamic-despawn",
@@ -134,6 +123,17 @@
       "source": "https://github.com/brooswit-minecraft/dynamic-despawn/releases/tag/v0.4.0"
     },
     {
+      "id": "dynamic-foliage",
+      "name": "Dynamic Foliage",
+      "version": "0.1.1",
+      "side": "both",
+      "prerelease": false,
+      "file": "mods/dynamicfoliage-0.1.1.jar",
+      "url": "https://github.com/brooswit-minecraft/dynamic-foliage/releases/download/v0.1.1/dynamicfoliage-0.1.1.jar",
+      "sha256": "25afbb6b747a23db7b638af6b2dfb3b8d2898b1199e2f02b4f957113dd2ec4de",
+      "source": "https://github.com/brooswit-minecraft/dynamic-foliage/releases/tag/v0.1.1"
+    },
+    {
       "id": "dynamic-immersive-vehicles",
       "name": "Dynamic Immersive Vehicles",
       "version": "0.1.0-experimental.10",
@@ -143,6 +143,17 @@
       "url": "https://github.com/brooswit-minecraft/dynamic-immersive-vehicles/releases/download/v0.1.0-experimental.10/dynamic-immersive-vehicles-0.1.0-experimental.10.jar",
       "sha256": "c0b14dd322d477734e3e90c23bf9c4c506e4bb0ee40dc6a26143b773012a3f89",
       "source": "https://github.com/brooswit-minecraft/dynamic-immersive-vehicles/releases/tag/v0.1.0-experimental.10"
+    },
+    {
+      "id": "eminus",
+      "name": "Eminus",
+      "version": "0.12.1+mc1.21.1",
+      "side": "client",
+      "prerelease": false,
+      "file": "mods/eminus-0.12.1+mc1.21.1.jar",
+      "url": "https://cdn.modrinth.com/data/3vsL7kut/versions/TWqtkr70/eminus-0.12.1%2Bmc1.21.1.jar",
+      "sha512": "40621f0b6445a052d7e96bdbde43bad862d7a90def45bf16852f38629798d81eab8a9ab4289daca3a907d0d08d8c406f26aed4c614594bdf6c14834aadbd646c",
+      "source": "https://modrinth.com/mod/3vsL7kut/version/TWqtkr70"
     },
     {
       "id": "flowing-fluids",
@@ -176,20 +187,6 @@
       "url": "https://cdn.modrinth.com/data/BCzBuhJ5/versions/B9xnlDrC/Immersive%20Vehicles-1.21.1-24.0.0.jar",
       "sha512": "085c23a22e56fa3c2da1219cf6a8f2ff90974ae8fbc07d2efc2d11d258927075c32e2c645911db3055612d28b42556281f6711b6cc2455dc0da3e7371a505efc",
       "source": "https://modrinth.com/mod/BCzBuhJ5/version/B9xnlDrC"
-    },
-    {
-      "id": "kiwi",
-      "name": "Kiwi",
-      "version": "15.8.9",
-      "side": "both",
-      "prerelease": false,
-      "file": "mods/Kiwi-1.21.1-NeoForge-15.8.9.jar",
-      "url": "https://cdn.modrinth.com/data/ufdDoWPd/versions/YOY80nwg/Kiwi-1.21.1-NeoForge-15.8.9.jar",
-      "sha512": "b1be3f9721cf58bd72e10c17a616fe2db3d4cac7c32b86830a32fc1fc10815516f2f3e0e3f4e1dfd94ea71bebce485137af9a64777678172bcf88dd24a4ab2f9",
-      "source": "https://modrinth.com/mod/ufdDoWPd/version/YOY80nwg",
-      "neededBy": [
-        "passable-foliage"
-      ]
     },
     {
       "id": "layered-block-generation",
@@ -227,13 +224,13 @@
     {
       "id": "layered-blocks",
       "name": "Layered Blocks",
-      "version": "0.13.0",
+      "version": "0.14.4",
       "side": "both",
       "prerelease": false,
-      "file": "mods/layeredslopes-0.13.0.jar",
-      "url": "https://github.com/brooswit-minecraft/layered-blocks/releases/download/v0.13.0/layeredslopes-0.13.0.jar",
-      "sha256": "d1095eb8de3e0a98c24215567e66f6dc22947b4b5ce3f9c6191375882bd40b8a",
-      "source": "https://github.com/brooswit-minecraft/layered-blocks/releases/tag/v0.13.0"
+      "file": "mods/layeredslopes-0.14.4.jar",
+      "url": "https://github.com/brooswit-minecraft/layered-blocks/releases/download/v0.14.4/layeredslopes-0.14.4.jar",
+      "sha256": "564554af245474ebdbadc0deead5ce6bce8a0b578a476e8ad515f29764095aea",
+      "source": "https://github.com/brooswit-minecraft/layered-blocks/releases/tag/v0.14.4"
     },
     {
       "id": "layered-blocks-flowing-fluids-immersion",
@@ -313,17 +310,6 @@
       "source": "https://modrinth.com/mod/KDzWXxuG/version/8AQrMyL9"
     },
     {
-      "id": "passable-foliage",
-      "name": "Passable Foliage",
-      "version": "9.3.2",
-      "side": "both",
-      "prerelease": false,
-      "file": "mods/PassableFoliage-1.21.1-NeoForge-9.3.2.jar",
-      "url": "https://cdn.modrinth.com/data/uaLW6JVR/versions/YU7X3l1D/PassableFoliage-1.21.1-NeoForge-9.3.2.jar",
-      "sha512": "9eeeaf01d18dd8861b4f8bb4af810b15c51b5682f022ba39566cf0da6b6881c7020ef598037d4325c6fc82e810a98a76ec578a9e5bb47695f7d353f42eb42b28",
-      "source": "https://modrinth.com/mod/uaLW6JVR/version/YU7X3l1D"
-    },
-    {
       "id": "power-grid",
       "name": "Create Power Grid",
       "version": "0.6.2",
@@ -355,6 +341,28 @@
       "url": "https://github.com/brooswit-minecraft/sickos-observability/releases/download/v0.1.0/sickos-observability-client-0.1.0.jar",
       "sha256": "ec9f249284e648920c6959deba28fd213e2e0ab48a57084b68f3df1d476b1661",
       "source": "https://github.com/brooswit-minecraft/sickos-observability/releases/tag/v0.1.0"
+    },
+    {
+      "id": "sickos-optimize-client",
+      "name": "Sickos Optimize Client",
+      "version": "0.1.0-beta.10",
+      "side": "client",
+      "prerelease": true,
+      "file": "mods/sickosoptimizeclient-0.1.0-beta.10.jar",
+      "url": "https://github.com/brooswit-minecraft/sickos-optimize-client/releases/download/v0.1.0-beta.10/sickosoptimizeclient-0.1.0-beta.10.jar",
+      "sha256": "a7a71f310785aa4967663a38ab2b987ec0c6725716906d2f9e58a2decee569e1",
+      "source": "https://github.com/brooswit-minecraft/sickos-optimize-client/releases/tag/v0.1.0-beta.10"
+    },
+    {
+      "id": "sodium",
+      "name": "Sodium",
+      "version": "0.8.15",
+      "side": "client",
+      "prerelease": false,
+      "file": "mods/sodium-neoforge-0.8.15+mc1.21.1.jar",
+      "url": "https://cdn.modrinth.com/data/AANobbMI/versions/npJ9iftz/sodium-neoforge-0.8.15%2Bmc1.21.1.jar",
+      "sha512": "6908e26136de93527135ac8985e2db6908a44f4d6177caae384a435a9cc1ca5f8f9bea8caa074ccee683284c5ee3512d30129011ae990eebacdab7a5ef8715a4",
+      "source": "https://modrinth.com/mod/AANobbMI/version/npJ9iftz"
     },
     {
       "id": "trin-civil-pack",
@@ -433,8 +441,8 @@
       "sha256": "bc02fa6d04053e4196175b0712b9e1bce3c50ceeaf562da2c4a5d7fbca9e8a78"
     },
     {
-      "file": "config/defaultoptions/extra/config/DistantHorizons.toml",
-      "sha256": "eb12c1164c1d54e358aac63c8c42542a674d489136c626a794ce65e9bcea8d8e"
+      "file": "config/defaultoptions/extra/config/eminus.json",
+      "sha256": "9211343d6302a0a57d689568967fdc074f2271cbdc169b0314dd15359551a046"
     }
   ]
 }

@@ -1,0 +1,8 @@
+name = "Dynamic Foliage"
+filename = "dynamicfoliage-0.1.1.jar"
+side = "both"
+
+[download]
+url = "https://github.com/brooswit-minecraft/dynamic-foliage/releases/download/v0.1.1/dynamicfoliage-0.1.1.jar"
+hash-format = "sha256"
+hash = "25afbb6b747a23db7b638af6b2dfb3b8d2898b1199e2f02b4f957113dd2ec4de"

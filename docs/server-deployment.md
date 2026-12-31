@@ -70,8 +70,12 @@ and no `state.json`. Do not point this receiver at an existing legacy world
 without a deliberate migration and backup. Never share staging/production
 worlds. The receiver installs the real FreeTerraForged default preset in
 `shared/world/datapacks/freeterraforged-preset.zip` **before the first real
-boot**; it rejects existing worlds missing the verified preset and changes
-to the preset until an owner-approved world migration.
+boot**. Production rejects existing worlds missing the verified preset and
+changes to the preset until an owner-approved world migration. Staging is
+deliberately disposable: every actual changed-pack deployment generates a
+fresh world with the incoming verified preset after a stopped snapshot.
+Player administration files remain; failed or unchanged deployments preserve
+the previous staging world. No separate reset command exists.
 
 Install the reviewed `deploy/server_host.py` as
 `/usr/local/sbin/sickos-deploy`, owned by root and mode 0755, with Python 3.11+
@@ -334,8 +338,13 @@ size/count limits and SHA-256 for every file before stopping a service.
 
 Under a per-environment lock the receiver saves and stops only the selected
 service, requiring a successful normal process exit and the previously active invocation
-to log a clean dimension save, then snapshots the entire shared directory (world and player lists),
-then atomically switches `current`. If candidate startup fails, it stops the
+to log a clean dimension save, then snapshots the entire shared directory (world and player lists).
+For staging only, it checks the canonical world tree before and after the
+clean stop (including same-device mount points and symlinks), replaces that
+directory with an empty staging-owned world and installs the incoming preset.
+The stopped snapshot remains available for rollback; it does not become the
+next live world. Production keeps its existing world. The receiver then
+atomically switches `current`. If candidate startup fails, it stops the
 candidate, preserves rejected shared data in the backup directory, restores
 the original shared snapshot and prior runtime, and waits for the old
 service to reach readiness. First-boot failure leaves no active current.

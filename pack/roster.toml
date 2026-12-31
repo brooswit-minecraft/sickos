@@ -4,9 +4,10 @@
 # server-manifest.json. The pack version and the Minecraft and NeoForge
 # versions live in the root pack.toml.
 #
-# [[github]], [[modrinth]] and [[curseforge]] entries are the 33 mods John picked (including five staging vehicle trial packs), plus the one optional
+# [[github]], [[modrinth]] and [[curseforge]] entries are the 34 mods John picked (including five staging vehicle trial packs), plus the one optional
 # observability mod represented by two disjoint side artifacts. scripts/sickos_pack.py
-# keeps the original allowlist and permits only that exact optional pair.
+# keeps the original allowlist and permits only that exact optional pair and the
+# canonical client-only optimizer.
 # [[library]] entries exist only because a listed mod declares them as required.
 #
 # `mods` are the mod ids a jar must contain and `bundled` the ids of the jars
@@ -19,11 +20,11 @@ id = "layered-blocks"
 name = "Layered Blocks"
 side = "both"
 repository = "brooswit-minecraft/layered-blocks"
-tag = "v0.13.0"
-commit = "5a710ca401fc91e990c94f37cccd47b495a5dd82"
+tag = "v0.14.4"
+commit = "7cc7a781a7d622e9b4c1f173d8ad3cb368250edd"
 prerelease = false
-filename = "layeredslopes-0.13.0.jar"
-sha256 = "d1095eb8de3e0a98c24215567e66f6dc22947b4b5ce3f9c6191375882bd40b8a"
+filename = "layeredslopes-0.14.4.jar"
+sha256 = "564554af245474ebdbadc0deead5ce6bce8a0b578a476e8ad515f29764095aea"
 mods = ["layeredslopes"]
 bundled = []
 
@@ -87,11 +88,11 @@ id = "dynamic-atmosphere"
 name = "Dynamic Atmosphere"
 side = "both"
 repository = "brooswit-minecraft/dynamic-atmosphere"
-tag = "v1.13.0-alpha.1"
-commit = "0d1c49f8549bb1cd30ff2c623fe44682bd175bff"
+tag = "v1.20.0-alpha.1"
+commit = "c868924c5fd91274c44e5a0118b1a6713faae278"
 prerelease = true
-filename = "dynamicatmosphere-1.13.0-alpha.1.jar"
-sha256 = "015365a0f0b76d985c9546228a6d9a4c7b23ba44a407181d54af264039c9fdd3"
+filename = "dynamicatmosphere-1.20.0-alpha.1.jar"
+sha256 = "e173f57af0bb7a1dfcd256ee53f2f738dba1d79de38310d90b71d0689eddcb49"
 mods = ["dynamicatmosphere"]
 bundled = []
 
@@ -149,20 +150,35 @@ sha256 = "ffc9b4fbc57d8e24c7f1456fe441a9a35ef09ca0c6f86e772c1b68d9ba948bc1"
 mods = ["dynamicdespawn"]
 bundled = []
 
-# Canonical per-mod public release snapshot; validated private build beta.4.
+# Canonical per-mod public release snapshot; validated private build beta.5.
 [[github]]
 id = "dynamic-contracts"
 name = "Dynamic Contracts"
 side = "both"
 repository = "brooswit-minecraft/dynamic-contracts"
-tag = "v0.1.0-beta.4"
-commit = "ce0e53bfe483d8caf1b805eb52f01317aa385a42"
+tag = "v0.1.0-beta.5"
+commit = "08f22f9121b33112a19963084d573aad195fa275"
 # The public release sidecar binds this snapshot to the original build.
-release-snapshot = {source-repository-id = 1510580643, source-commit = "efba2e332b11e900c0286f69f22446f66aa4cb98", source-tree = "8319cd83e0a1cbafda3232fa200e4d494c1a18ff", source-release-id = 500349928, source-asset-id = 956189958, provenance-sha256 = "c21c284ea66baab1f1153e1abcd8d9298e32fd8332ab8535efc96c97f1c3e885"}
+release-snapshot = {source-repository-id = 1510580643, source-commit = "e2cfdbaa8f993ee0c2612ed73ed6f2308c58de4b", source-tree = "39f8b34966c3a587de6ea668c62d0fd2213f1829", source-release-id = 503397174, source-asset-id = 969256121, provenance-sha256 = "b093d6bfecf4a5dd13fd34840ac16ab1fca25005c8585d2a55f3e82a348e724e"}
 prerelease = true
-filename = "dynamiccontracts-0.1.0-beta.4.jar"
-sha256 = "4b7b86697efd68dc2e1c9dbd308cfa7045a7a3f3ec6d4e03db557dcb27cbdd6f"
+filename = "dynamiccontracts-0.1.0-beta.5.jar"
+sha256 = "07f9450797bd968906894c60a730b159d4e8af5f463d78b4bee7f1fe1d49aeda"
 mods = ["dynamiccontracts"]
+bundled = []
+
+# Canonical reviewed release; replaces Passable Foliage and its only Kiwi dependency.
+[[github]]
+id = "dynamic-foliage"
+name = "Dynamic Foliage"
+side = "both"
+repository = "brooswit-minecraft/dynamic-foliage"
+tag = "v0.1.1"
+commit = "fd0c2cf5dc8c1c9cd83c4c05e38238e92a3cb80a"
+release-snapshot = {source-repository-id = 1511860926, source-commit = "262e0921c767f64352e1c3eba3f76e44c9fae6d8", source-tree = "32fb56b7a6024703c4b3b753e46d629c25d2a963", source-release-id = 501515134, source-asset-id = 961058215, provenance-sha256 = "d70dd6085f2079c9cd622b27432604a6c832331b541a6bb65f687fcb24e487f0"}
+prerelease = false
+filename = "dynamicfoliage-0.1.1.jar"
+sha256 = "25afbb6b747a23db7b638af6b2dfb3b8d2898b1199e2f02b4f957113dd2ec4de"
+mods = ["dynamicfoliage"]
 bundled = []
 
 # Optional experimental diagnostics; telemetry remains OFF until explicitly configured.
@@ -190,6 +206,20 @@ prerelease = true
 filename = "sickos-observability-server-0.1.0.jar"
 sha256 = "e7e8042cc958edaafcb0e06e389920d32b17675575487b8d716aa119d179bf9b"
 mods = ["sickosobservability"]
+bundled = []
+
+# Client-only adaptive rendering trials; no server installation or telemetry.
+[[github]]
+id = "sickos-optimize-client"
+name = "Sickos Optimize Client"
+side = "client"
+repository = "brooswit-minecraft/sickos-optimize-client"
+tag = "v0.1.0-beta.10"
+commit = "81cc954c44ea6364fb731255296c74e5be26707c"
+prerelease = true
+filename = "sickosoptimizeclient-0.1.0-beta.10.jar"
+sha256 = "a7a71f310785aa4967663a38ab2b987ec0c6725716906d2f9e58a2decee569e1"
+mods = ["sickosoptimizeclient"]
 bundled = []
 
 # Newest release our own Flowing Fluids mods are tested with; 2.x is not.
@@ -357,30 +387,30 @@ mods = ["pamhc2foodextended"]
 bundled = []
 
 [[modrinth]]
-id = "passable-foliage"
-name = "Passable Foliage"
-side = "both"
-project = "uaLW6JVR"
-version = "YU7X3l1D"
-release = "9.3.2"
-filename = "PassableFoliage-1.21.1-NeoForge-9.3.2.jar"
-url = "https://cdn.modrinth.com/data/uaLW6JVR/versions/YU7X3l1D/PassableFoliage-1.21.1-NeoForge-9.3.2.jar"
-sha512 = "9eeeaf01d18dd8861b4f8bb4af810b15c51b5682f022ba39566cf0da6b6881c7020ef598037d4325c6fc82e810a98a76ec578a9e5bb47695f7d353f42eb42b28"
-mods = ["passablefoliage"]
-bundled = []
+id = "eminus"
+name = "Eminus"
+side = "client"
+project = "3vsL7kut"
+version = "TWqtkr70"
+release = "0.12.1+mc1.21.1"
+filename = "eminus-0.12.1+mc1.21.1.jar"
+url = "https://cdn.modrinth.com/data/3vsL7kut/versions/TWqtkr70/eminus-0.12.1%2Bmc1.21.1.jar"
+sha512 = "40621f0b6445a052d7e96bdbde43bad862d7a90def45bf16852f38629798d81eab8a9ab4289daca3a907d0d08d8c406f26aed4c614594bdf6c14834aadbd646c"
+mods = ["eminus_bundle"]
+bundled = ["eminus"]
 
 [[modrinth]]
-id = "distant-horizons"
-name = "Distant Horizons"
+id = "sodium"
+name = "Sodium"
 side = "client"
-project = "uCdwusMi"
-version = "BoqqUsRP"
-release = "3.4.1"
-filename = "DistantHorizons-3.4.1-1.21.1-fabric-neoforge.jar"
-url = "https://cdn.modrinth.com/data/uCdwusMi/versions/BoqqUsRP/DistantHorizons-3.4.1-1.21.1-fabric-neoforge.jar"
-sha512 = "42c3f6ccb2b29f32e6c11d148dc5c2dae1e88df5571968807d089187ba765eee01b20d201bb0771054a731011c680820b29865ad38a7a57c77c0a04fcc236935"
-mods = ["distanthorizons"]
-bundled = []
+project = "AANobbMI"
+version = "npJ9iftz"
+release = "0.8.15"
+filename = "sodium-neoforge-0.8.15+mc1.21.1.jar"
+url = "https://cdn.modrinth.com/data/AANobbMI/versions/npJ9iftz/sodium-neoforge-0.8.15%2Bmc1.21.1.jar"
+sha512 = "6908e26136de93527135ac8985e2db6908a44f4d6177caae384a435a9cc1ca5f8f9bea8caa074ccee683284c5ee3512d30129011ae990eebacdab7a5ef8715a4"
+mods = ["sodium"]
+bundled = ["fabric_api_base", "fabric_block_view_api_v2", "fabric_renderer_api_v1", "fabric_rendering_data_attachment_v1", "sodium"]
 
 [[modrinth]]
 id = "xaeros-minimap"
@@ -434,20 +464,6 @@ url = "https://cdn.modrinth.com/data/lhGA9TYQ/versions/xGfBrBzj/architectury-13.
 sha512 = "286127f99708d1e2723e1dcc9104ebcab258f04db92040fc2394e5b7faf36d731ef3b84e592d94ec0d0f7f899eca84f806b1e012223da4894d4d8af5030ffe0f"
 mods = ["architectury"]
 bundled = []
-
-[[library]]
-id = "kiwi"
-name = "Kiwi"
-side = "both"
-needed-by = ["passable-foliage"]
-project = "ufdDoWPd"
-version = "YOY80nwg"
-release = "15.8.9"
-filename = "Kiwi-1.21.1-NeoForge-15.8.9.jar"
-url = "https://cdn.modrinth.com/data/ufdDoWPd/versions/YOY80nwg/Kiwi-1.21.1-NeoForge-15.8.9.jar"
-sha512 = "b1be3f9721cf58bd72e10c17a616fe2db3d4cac7c32b86830a32fc1fc10815516f2f3e0e3f4e1dfd94ea71bebce485137af9a64777678172bcf88dd24a4ab2f9"
-mods = ["kiwi"]
-bundled = ["fabric_api_base"]
 
 [[library]]
 id = "balm"

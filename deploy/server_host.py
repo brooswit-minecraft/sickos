@@ -421,6 +421,82 @@ def install_preset(shared, incoming, uid, gid):
     os.chown(target, uid, gid)
 
 
+def mount_points():
+    """Read the kernel mount table, including same-device bind mounts.
+
+    Mountinfo uses octal escapes for spaces, tabs, newlines and backslashes.
+    Missing or malformed mount metadata is not a reason to guess.
+    """
+    points = set()
+    for line in Path("/proc/self/mountinfo").read_text().splitlines():
+        fields = line.split(" ")
+        require(len(fields) >= 10 and "-" in fields, "invalid mount metadata")
+        point = re.sub(r"\\([0-7]{3})", lambda m: chr(int(m[1], 8)), fields[4])
+        require(point.startswith("/"), "invalid mount point")
+        points.add(Path(point))
+    require(points, "missing mount metadata")
+    return points
+
+
+def checked_staging_world(config):
+    """Only the canonical staging world's ordinary, same-device tree is resettable."""
+    root = config.root
+    require(config.environment == "staging" and root.name == "staging" and
+            root.is_absolute() and root.resolve(strict=True) == root,
+            "not the canonical staging root")
+    protected_dir(root)
+    shared = root / "shared"
+    protected_dir(shared)
+    world = shared / "world"
+    fixed_dir(world)
+    require(world.resolve(strict=True) == world, "not the canonical staging world")
+    device = root.stat().st_dev
+    require(shared.stat().st_dev == device and world.stat().st_dev == device,
+            "staging world spans filesystems")
+    points = mount_points()
+    require(not any(point == world or world in point.parents for point in points),
+            "staging world contains a mount")
+
+    def onerror(exc):
+        raise exc
+
+    for _, folders, files, fd in os.fwalk(world, follow_symlinks=False, onerror=onerror):
+        directory = os.fstat(fd)
+        require(directory.st_dev == device, "staging world spans filesystems")
+        for name in folders + files:
+            info = os.stat(name, dir_fd=fd, follow_symlinks=False)
+            require(info.st_dev == device, "staging world spans filesystems")
+            require(stat.S_ISREG(info.st_mode) or stat.S_ISDIR(info.st_mode),
+                    "staging world contains a link or special file")
+    return world
+
+
+def reset_staging_world(config, backup, uid, gid):
+    """Called only after the clean stop and complete shared snapshot.
+
+    A rename under the protected backup directory separates the runtime from
+    the old world. The existing stopped snapshot is the rollback source. The
+    duplicate retired directory is removed before starting the candidate.
+    """
+    world = checked_staging_world(config)
+    protected_dir(backup)
+    require(backup.parent == config.root / "backups" and
+            backup.resolve(strict=True) == backup, "unsafe staging backup")
+    protected_dir(backup / "shared")
+    fixed_dir(backup / "shared" / "world")
+    retired = backup / "retired-world"
+    require(not retired.exists() and not retired.is_symlink(), "retired world already exists")
+    require(shutil.rmtree.avoids_symlink_attacks, "safe tree removal is unavailable")
+    os.rename(world, retired)
+    world.mkdir(mode=0o700)
+    os.chown(world, uid, gid)
+    # The old tree was checked immediately before its move, and is now
+    # unreachable by the stopped runtime through its shared-world path.
+    shutil.rmtree(retired)
+    sync_dir(world.parent)
+    sync_dir(backup)
+
+
 def copy_shared(source, destination):
     # cp -a retains symlinks as symlinks, never follows game-owned links.
     run("cp", "-a", "--reflink=auto", "--", str(source), str(destination))
@@ -682,6 +758,8 @@ def deploy(config, stream, system=None):
             # The archive was completely verified/extracted; its real disk
             # usage is already reflected in statvfs. Replays and same-pack
             # advances above never stop or snapshot a world.
+            if config.environment == "staging":
+                checked_staging_world(config)
             require_snapshot_headroom(root)
             release = root / "releases" / (manifest["sha"] + "-" + uuid.uuid4().hex[:12])
             if config.environment == "staging":
@@ -719,9 +797,13 @@ def deploy(config, stream, system=None):
             try:
                 system.stop(require_saved=True)
                 stopped = True
+                if config.environment == "staging":
+                    checked_staging_world(config)
                 chown_tree(release, uid, gid)
                 copy_shared(shared, backup / "shared")
                 backed_up = True
+                if config.environment == "staging":
+                    reset_staging_world(config, backup, uid, gid)
                 install_preset(shared, incoming / "preset.zip", uid, gid)
                 atomic_current(root, release)
                 switched = True

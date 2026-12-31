@@ -54,7 +54,7 @@ ALLOWED = frozenset("""
     dynamic-backpacks dynamic-despawn dynamic-contracts
     pams-harvestcraft-2-food-core pams-harvestcraft-2-crops
     pams-harvestcraft-2-trees pams-harvestcraft-2-food-extended
-    passable-foliage distant-horizons xaeros-minimap xaeros-world-map
+    dynamic-foliage eminus sodium xaeros-minimap xaeros-world-map
     default-options
     unu-civilian-pack unu-parts-pack trin-civil-pack trin-part-pack belroft-transport-empire
 """.split())
@@ -67,7 +67,13 @@ WORLD_INVENTORY = "pack/world-inventory.json"
 # pair of published, independently hashed artifacts can be listed.
 SPLIT_ID = "sickos-observability"
 SPLIT_REPOSITORY = "brooswit-minecraft/sickos-observability"
-CLIENT_ONLY = frozenset({"distant-horizons", "xaeros-minimap", "xaeros-world-map", "default-options"})
+# One specifically approved first-party client-only mod. Optional until the
+# canonical public release is verified and pinned; never a generic side exception.
+OPTIMIZER_ID = "sickos-optimize-client"
+OPTIMIZER_REPOSITORY = "brooswit-minecraft/sickos-optimize-client"
+OPTIMIZER_MOD_ID = "sickosoptimizeclient"
+OPTIMIZER_REPOSITORY_ID = 1515848453
+CLIENT_ONLY = frozenset({"eminus", "sodium", "xaeros-minimap", "xaeros-world-map", "default-options"})
 
 # The pack's own settings. Anything else in these folders is a leftover.
 CONFIG_FOLDERS = ("config", "defaultconfigs", "resourcepacks", "shaderpacks")
@@ -75,7 +81,7 @@ CONFIG_FILES = ("config/netherdepths-overlay-server.toml",
                 # Default Options seeds these on the client only, if the destination is absent.
                 # They are inert on the dedicated server (Default Options is client-only).
                 "config/defaultoptions/options.txt",
-                "config/defaultoptions/extra/config/DistantHorizons.toml")
+                "config/defaultoptions/extra/config/eminus.json")
 
 COMMON = {"id", "name", "side", "filename", "mods", "bundled"}
 GITHUB_FIELDS = COMMON | {"repository", "tag", "commit", "prerelease", "sha256"}
@@ -174,9 +180,20 @@ def validate(roster):
 
     listed = {entry["id"] for kind in ("github", "modrinth", "curseforge")
               for entry in roster.get(kind, [])}
-    require(listed in (ALLOWED, ALLOWED | {SPLIT_ID}),
+    require(ALLOWED <= listed <= (ALLOWED | {SPLIT_ID, OPTIMIZER_ID}),
             f"roster.toml: differs from John's list: {sorted(listed ^ ALLOWED)}")
     every = entries(roster)
+    optimizer = [entry for entry in every if entry["id"] == OPTIMIZER_ID
+                 or entry.get("repository") == OPTIMIZER_REPOSITORY
+                 or OPTIMIZER_MOD_ID in entry["mods"] or OPTIMIZER_MOD_ID in entry["bundled"]]
+    if optimizer:
+        require(len(optimizer) == 1, f"{OPTIMIZER_ID}: exactly one canonical client artifact; not bundled elsewhere")
+        opt = optimizer[0]
+        require(opt in roster.get("github", []) and opt["id"] == OPTIMIZER_ID and
+                opt["repository"] == OPTIMIZER_REPOSITORY and opt["side"] == "client" and
+                opt["mods"] == [OPTIMIZER_MOD_ID] and opt["bundled"] == [] and SNAPSHOT_FIELD not in opt and
+                opt["filename"] == f"{OPTIMIZER_MOD_ID}-{opt['tag'][1:]}.jar",
+                f"{OPTIMIZER_ID}: requires exact canonical client-only GitHub artifact and mod id")
     split = [entry for entry in every if entry["id"] == SPLIT_ID]
     if split:
         require(len(split) == 2 and {entry["side"] for entry in split} == set(SIDES) and
@@ -199,9 +216,9 @@ def validate(roster):
             repeated = sorted({value for value in values if values.count(value) > 1})
             require(not repeated, f"roster.toml: repeated {field} on {side}: {repeated}")
     require({entry["id"] for entry in roster["modrinth"] if entry["side"] == "client"} == CLIENT_ONLY
-            and all(entry["side"] == "both" for entry in roster["github"] + roster["curseforge"] if entry["id"] != SPLIT_ID)
+            and all(entry["side"] == "both" for entry in roster["github"] + roster["curseforge"] if entry["id"] not in {SPLIT_ID, OPTIMIZER_ID})
             and all(entry["side"] in ("client", "both") for entry in roster["modrinth"]),
-            f"roster.toml: exactly {sorted(CLIENT_ONLY)} are client-only, apart from the optional split release")
+            f"roster.toml: exactly {sorted(CLIENT_ONLY)} are client-only, apart from the optional split release and {OPTIMIZER_ID}")
     sides = {entry["id"]: set() for entry in every}
     for entry in every:
         sides[entry["id"]].update(entry_sides(entry))
@@ -416,12 +433,48 @@ def check_release_snapshot(entry, release, commit):
         require(type(found) is type(value) and found == value,
                 f"{label}: provenance {key} differs from the pinned release identity")
 
+def check_optimizer_release(entry, release, commit):
+    """This new-template release proves the public source tree and the exact jar.
+    Unlike the older source-release-id format, release.json is its canonical receipt.
+    """
+    if entry["id"] != OPTIMIZER_ID:
+        return
+    label = f"{OPTIMIZER_ID} {entry['tag']}"
+    repository = suite_tool.github_api(f"repos/{OPTIMIZER_REPOSITORY}")
+    require(repository.get("id") == OPTIMIZER_REPOSITORY_ID and
+            repository.get("full_name") == OPTIMIZER_REPOSITORY and
+            repository.get("private") is False, f"{label}: wrong public repository identity")
+    require(release.get("immutable") is True, f"{label}: release is not immutable")
+    assets = release.get("assets", [])
+    names = {entry["filename"], entry["filename"] + ".sha256", "release.json"}
+    require(len(assets) == len(names) and {a.get("name") for a in assets} == names,
+            f"{label}: expected the jar, checksum and canonical release receipt")
+    prefix = f"https://github.com/{OPTIMIZER_REPOSITORY}/releases/download/{entry['tag']}/"
+    def sidecar(name):
+        asset = next(a for a in assets if a["name"] == name)
+        require(asset.get("browser_download_url") == prefix + name, f"{label}: wrong {name} URL")
+        data = suite_tool.fetch(prefix + name)
+        require(len(data) <= 4096 and asset.get("digest") == "sha256:" + hashlib.sha256(data).hexdigest(),
+                f"{label}: {name} digest mismatch")
+        return data
+    checksum = sidecar(entry["filename"] + ".sha256")
+    require(checksum == f"{entry['sha256']}  {entry['filename']}\n".encode(),
+            f"{label}: checksum does not name the pinned jar")
+    record = json.loads(sidecar("release.json"))
+    expected = {"schema": 1, "mod_id": OPTIMIZER_MOD_ID, "version": entry["tag"][1:],
+                "repository": OPTIMIZER_REPOSITORY, "tag": entry["tag"],
+                "source_tree": commit["commit"]["tree"]["sha"],
+                "jar": {"name": entry["filename"], "sha256": entry["sha256"]}}
+    require(type(record) is dict and type(record.get("schema")) is int and record == expected,
+            f"{label}: release receipt does not match the public source tree and jar")
+
+
 def fetch_entry(entry, minecraft):
     if is_ours(entry):
         repository, tag = entry["repository"], entry["tag"]
         release = suite_tool.github_api(f"repos/{repository}/releases/tags/{tag}")
         commit_ref = tag
-        if SNAPSHOT_FIELD in entry:
+        if SNAPSHOT_FIELD in entry or entry["id"] == OPTIMIZER_ID:
             # Resolve the explicit tag ref (including annotated tags), not a
             # similarly named branch or the release's mutable target_commitish.
             try:
@@ -434,11 +487,18 @@ def fetch_entry(entry, minecraft):
         commit = suite_tool.github_api(f"repos/{repository}/commits/{commit_ref}")
         suite_tool.check_github_record(entry, release, commit["sha"])
         check_release_snapshot(entry, release, commit)
+        check_optimizer_release(entry, release, commit)
     elif is_curseforge(entry):
         check_curseforge_record(entry, curseforge_file(entry))
     else:
         version = suite_tool.modrinth_api(f"version/{entry['version']}")
-        suite_tool.check_modrinth_record({**entry, "channels": ["stable"]}, version, minecraft)
+        # One exact native Eminus beta is permitted for the staging trial, not arbitrary beta pins.
+        eminus = (entry["id"] == "eminus" and entry["project"] == "3vsL7kut"
+                  and entry["version"] == "TWqtkr70" and entry["side"] == "client"
+                  and entry["sha512"] == "40621f0b6445a052d7e96bdbde43bad862d7a90def45bf16852f38629798d81eab8a9ab4289daca3a907d0d08d8c406f26aed4c614594bdf6c14834aadbd646c")
+        if entry["id"] == "eminus":
+            require(eminus and version.get("version_type") == "beta", "Eminus: not the reviewed native beta")
+        suite_tool.check_modrinth_record({**entry, "channels": ["preview"] if eminus else ["stable"]}, version, minecraft)
         require(entry["release"] in version["version_number"],
                 f"{entry['id']}: Modrinth calls it {version['version_number']}, not {entry['release']}")
     data = suite_tool.fetch(file_url(entry))

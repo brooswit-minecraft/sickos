@@ -24,7 +24,9 @@ REGIONAL = "Regional delivery"
 RULES[REGIONAL] = (12, 100, 20, 0, 0, 2, 25)
 LONG = os.environ.get("LONG") == "1"     # rank 3: six short jobs, a long-distance race and a regional delivery, on the released pack as it is
 NO_RACE = os.environ.get("NO_RACE") == "1"       # the race is walked and proven in an earlier run; go on with the regional delivery
-MANY = 7 if NO_RACE else 8                      # all jobs of the long walk
+RANK2 = os.environ.get("RANK2") == "1"           # with LONG: only three short jobs, then the delivery to a place of ring 2 that opens at rank 2
+RING = 2 if RANK2 else 3
+MANY = 4 if RANK2 else 7 if NO_RACE else 8       # all jobs of the long walk
 MONSTERS = os.environ.get("MONSTERS") == "1"     # the two long ways with monsters on; the player defends itself
 FOCUS = os.environ.get("FOCUS") == "1"   # only the founding, close by, with the restart
 QUESTIONS = r"save-all$|data get |execute (positioned \S+ \S+ \S+ )?if |clear \w+ \S+ 0$|time query "
@@ -381,16 +383,17 @@ def main():
             say(f"next-village jobs from the {len(inner)} villages in the middle: {sum(o in real for one in inner for o in near(one))} of {8 * len(inner)} possible goals hold a village")
             reach = lambda one: [o for o in near(one) if o in real and far(one, o) < 1100]
             if LONG:
-                # SETUP: the start is the village with the shortest dry way: rank 3 sends its regional job two and more regions out, wherever that is.
+                # SETUP: the start is the village with the shortest dry way: the job of this rank goes out as many regions as the rank, wherever that is.
+                wants = 1 if RANK2 else 2
                 ways = []
                 for one in real:
                     goals = []
-                    for g in ring(*place(*one), 3):
+                    for g in ring(*place(*one), RING):
                         if sea(server, *middle(g)): goals.append(g)
-                        if len(goals) == 2: break
-                    if len(goals) == 2: ways.append((far(one, goals[0]) + far(*goals), one, goals))
-                ways.sort(); say(f"regional ways from {len(ways)} villages: {[(round(d), place(*one), *map(middle, goals)) for d, one, goals in ways[:8]]}")
-                home = next((one for d, one, goals in ways if d < 6500 and dry_way(server, [middle(one), *map(middle, goals)])), None); require(home, "no regional way without a sea in between")
+                        if len(goals) == wants: break
+                    if len(goals) == wants: ways.append((sum(far(*pair) for pair in zip([one, *goals], goals)), one, goals))
+                ways.sort(); say(f"ways to ring {RING} from {len(ways)} villages: {[(round(d), place(*one), *map(middle, goals)) for d, one, goals in ways[:8]]}")
+                home = next((one for d, one, goals in ways if d < 6500 and dry_way(server, [middle(one), *map(middle, goals)])), None); require(home, "no way without a sea in between")
             elif not reach(home): home = min((one for one in inner if reach(one)), key=lambda one: min(far(one, o) for o in reach(one)), default=None)
             require(home, "no two villages near each other"); vx, vz = place(*home)
             say(f"the journeys start in the village at {vx} {vz}, {real[home]}; next villages within reach: {[(place(*o), round(far(home, o))) for o in reach(home)]}")
@@ -523,7 +526,7 @@ def main():
 
             # The circuit, the bounty and the next-village delivery were walked in run 51884887098 (commit 2d3b6df); they are not repeated.
             # The founding job needs rank 2: three finished jobs.
-            for _ in range(6 if LONG else 3):
+            for _ in range(6 if LONG and not RANK2 else 3):
                 job, had = take(LOCAL); at_board(lambda: one.expect(r"\[CHAT\].*Deliver parcel to marked villager"), "the parcel")
                 require(one.count("minecraft:paper") == 1, "not exactly one parcel"); one.hold("paper")
                 give(job["steps"][1]["target"]["participant"], "to the villager"); paid(job, had); one.xdo("key", 9); one.picture("villager")
@@ -582,6 +585,7 @@ def main():
         else: server.run("difficulty peaceful", r"The difficulty has been set to"); say("SETUP (monsters-off): no monsters on the two long ways; falls, water and the land stay as they are")
 
         # ---- the race: four checkpoints of the day, the last one is the finish
+        if RANK2: return ring_two(server, one, bx, bz, real, to_board, take, paid, give, mode)
         if not NO_RACE:
             def dry(spots):
                 """No checkpoint in the sea or beside it."""
@@ -622,6 +626,25 @@ def main():
         now = saved(server, root, flush=False); require(len(now["Completed"]) == len(now["Scores"]) == MANY and not now["Active"], f"not {MANY} jobs, one score each")
         say(f"{MANY} jobs from the board to the pay, all on foot, one score and one pay each; the long ones {mode}, {getattr(one, 'met', 0)} monsters met"); one.quit()
 
+    def ring_two(server, one, bx, bz, real, to_board, take, paid, give, mode):
+        """Rank 2, by John's rule: exactly ring 2, the first place of its order that is not in the sea. Whether anybody lives there is only seen on arrival."""
+        now = saved(server, root, flush=False); ranks = [j["acceptedRank"] for j in now["Completed"]]; require(ranks == [1, 1, 1], f"the three short jobs were taken at ranks {ranks}")
+        order = ring(bx, bz, 2); require(len(order) == 16, f"ring 2 has {len(order)} places"); off = {g: sea(server, *middle(g)) for g in order}
+        say(f"ring 2 of this region, in its order, and how far the sea is from each place: {[(*middle(g), d) for g, d in off.items()]}")
+        job, had = take(NEIGHBOR); require(job["acceptedRank"] == 2, f"taken at rank {job['acceptedRank']}"); t = job["steps"][1]["target"]; goal = region(t["x"], t["z"])
+        require(goal in order and (t["x"], t["z"]) == middle(goal), f"no place of ring 2: {t}"); n = order.index(goal); passed = {middle(g): off[g] for g in order[:n]}
+        require(all(d < 64 for d in passed.values()), f"dry places were passed over: {passed}"); require(one.count("minecraft:paper") == 0, "a parcel before the pickup")
+        say(f"the delivery: {job['plannedDistance']:.0f} blocks, to {t['x']} {t['z']} ({real.get(goal, 'no village known')}); number {n + 1} of the ring's 16, passed over in the sea: {passed}")
+        to_board(); one.expect(r"\[CHAT\].*Travel to the village location", 15); require(one.count("minecraft:paper") == 1, "not exactly one parcel"); say("the parcel is in the bag"); one.snack()
+        one.walk(lambda: (t["x"] + .5, -999, t["z"] + .5), 40, "to the destination village", 50); one.expect(r"\[CHAT\].*Deliver parcel to a local villager", 20); one.picture("destination-village")
+        require(one.count("minecraft:paper") == 1, "the parcel was lost on the way"); who, end = None, time.monotonic() + 180
+        while not who and time.monotonic() < end: time.sleep(2); now = active(server, root, "Courier", flush=False); who = now["cursor"] == 2 and now["steps"][2]["target"].get("participant")
+        require(who, "nobody in this village takes the parcel"); one.hold("paper"); give(who, "to the villager who waits for it"); paid(job, had)
+        require(one.count("minecraft:paper") == 0, "the parcel is still in the bag"); one.picture("ring-two-done"); settled["owned"] = one.emeralds()
+        now = saved(server, root, flush=False); require(len(now["Completed"]) == len(now["Scores"]) == MANY and not now["Active"], f"not {MANY} jobs, one score each")
+        settled["records"] = sorted((s["instance"], s["score"]) for s in now["Scores"])
+        say(f"{MANY} jobs from the board to the pay, all on foot, one score and one pay each; the long one {mode}, {getattr(one, 'met', 0)} monsters met"); one.quit()
+
     boot(root, "contracts-w", logs, day)
 
     def still(plain):
@@ -629,6 +652,7 @@ def main():
         with Walker(plain, work, "Courier", neoforge, logs / "client-2-Courier.log", 91) as one:
             one.join(); time.sleep(20); now = saved(plain, root, flush=False)
             require(len(now["Completed"]) == len(now["Scores"]) == MANY and not now["Active"], "the restart changed the jobs"); require(one.emeralds() == settled["owned"], "the restart changed the pay")
+            require("records" not in settled or settled["records"] == sorted((s["instance"], s["score"]) for s in now["Scores"]), "the restart changed the scores")
             say(f"after a restart: {MANY} jobs, {MANY} scores, none open, {settled['owned']} emeralds as before"); one.quit()
     if LONG: boot(root, "contracts-x", logs, still); say("walked contracts: everything above held"); return
 

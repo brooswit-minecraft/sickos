@@ -83,7 +83,7 @@ class ExportTest(unittest.TestCase):
                           "modLoaders": [{"id": f"neoforge-{versions['neoforge']}", "primary": True}]},
             "manifestType": "minecraftModpack", "manifestVersion": 1, "name": "Sickos",
             "version": roster["pack"]["version"], "author": "brooswit", "overrides": "overrides"})
-        self.assertEqual(len(files), 36 + any(e["id"] == sickos_pack.SPLIT_ID for e in sickos_pack.entries(roster, "client")))
+        self.assertEqual(len(files), 36 + sum(any(e["id"] == optional for e in sickos_pack.entries(roster, "client")) for optional in (sickos_pack.SPLIT_ID, sickos_pack.OPTIMIZER_ID)))
         self.assertEqual({(item["projectID"], item["fileID"]) for item in files},
                          {(item["project"], item["file"]) for key, item in found.items() if key in client_keys})
         self.assertTrue(all(item["required"] is True for item in files))
@@ -118,6 +118,23 @@ class ExportTest(unittest.TestCase):
         with mock.patch.object(sickos_pack, "curseforge_file", return_value="https://example.com/other.jar"):
             self.refused("create: CurseForge gives https://example.com/other.jar", export)
         self.assertFalse(self.zip.exists())
+
+    def test_verified_store_basename_alias_does_not_change_canonical_identity(self):
+        roster, found, missing = self.load()
+        entry = next(e for e in sickos_pack.entries(roster) if e["id"] == "eminus")
+        item = found["eminus"]
+        self.assertEqual(item["filename"], entry["filename"])
+        address = sickos_pack.curseforge_url({**item, "filename": item["download-filename"]})
+        with mock.patch.object(sickos_pack, "curseforge_file", return_value=address), \
+                mock.patch.object(curseforge_pack, "fetch", return_value=b"wrong bytes"), \
+                mock.patch.object(curseforge_pack, "check_file", wraps=curseforge_pack.check_file) as check:
+            self.refused("eminus: downloaded file has sha512", lambda: curseforge_pack.verify_file(entry, item))
+            check.assert_called_once_with(entry, b"wrong bytes")
+        with mock.patch.object(sickos_pack, "curseforge_file", return_value="https://example.com/other.jar"):
+            self.refused("CurseForge gives", lambda: curseforge_pack.verify_file(entry, item))
+        self.edit("pack/curseforge.toml", 'download-filename = "eminus-0.12.1-mc1.21.1.jar"',
+                  'download-filename = "../unrelated.jar"')
+        self.refused("invalid CurseForge-only download basename", self.load)
 
     def test_the_listing_must_match_the_roster(self):
         with self.subTest("a mod left out"):

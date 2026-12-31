@@ -22,7 +22,7 @@ class SplitTest(unittest.TestCase):
     def setUp(self):
         self.roster = sp.load_roster()
         # The dummy pair exercises schema rules independently of any approved actual pair.
-        self.roster["github"] = [e for e in self.roster["github"] if e["id"] != sp.SPLIT_ID]
+        self.roster["github"] = [e for e in self.roster["github"] if e["id"] not in {sp.SPLIT_ID, sp.OPTIMIZER_ID}]
         self.base = copy.deepcopy(self.roster)
         self.temp = tempfile.TemporaryDirectory()
         self.addCleanup(self.temp.cleanup)
@@ -46,13 +46,13 @@ class SplitTest(unittest.TestCase):
         sp.validate(self.base)
         sp.validate(self.roster)
         self.assertEqual(len(sp.entries(self.base, "client")), 36)
-        self.assertEqual(len(sp.entries(self.base, "server")), 31)
+        self.assertEqual(len(sp.entries(self.base, "server")), 30)
         all_pins = sp.expected_files(self.roster, ROOT)
         before = sp.expected_files(self.base, ROOT)
         for path, text in before.items():
             if path.startswith("mods/"):
                 self.assertEqual(all_pins[path], text)
-        for side, expected_count, other in (("client", 37, "server"), ("server", 32, "client")):
+        for side, expected_count, other in (("client", 37, "server"), ("server", 31, "client")):
             key = f"mods/{sp.SPLIT_ID}-{side}.pw.toml"
             pin = tomllib.loads(all_pins[key])
             self.assertEqual(pin["side"], side)

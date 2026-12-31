@@ -5,6 +5,9 @@
 # the new file's number. Never fill in a number by guessing or for a near version;
 # `make curseforge-verify` downloads each one and compares it with the roster's hash.
 #
+# Optional download-filename records a verified CurseForge-only plus-to-hyphen
+# CDN basename. The canonical filename, project/file redirect and hash still match.
+#
 # [[missing]] is a mod that has no public file on CurseForge. While there is one, no
 # CurseForge pack can be built. Once CurseForge has approved the exact file, replace the
 # entry with a [[file]].
@@ -22,10 +25,18 @@ file = 10459668
 filename = "sable-neoforge-1.21.1-2.0.7.jar"
 
 [[file]]
-id = "distant-horizons"
-project = 508933
-file = 10154168
-filename = "DistantHorizons-3.4.1-1.21.1-fabric-neoforge.jar"
+id = "eminus"
+project = 1693106
+file = 10664917
+filename = "eminus-0.12.1+mc1.21.1.jar"
+download-filename = "eminus-0.12.1-mc1.21.1.jar"
+
+[[file]]
+id = "sodium"
+project = 394468
+file = 10139633
+filename = "sodium-neoforge-0.8.15+mc1.21.1.jar"
+download-filename = "sodium-neoforge-0.8.15-mc1.21.1.jar"
 
 [[file]]
 id = "xaeros-minimap"
@@ -76,12 +87,6 @@ file = 8880715
 filename = "powergrid-mc1.21.1-0.6.2.jar"
 
 [[file]]
-id = "passable-foliage"
-project = 379887
-file = 8966277
-filename = "PassableFoliage-1.21.1-NeoForge-9.3.2.jar"
-
-[[file]]
 id = "pams-harvestcraft-2-food-core"
 project = 372534
 file = 6680303
@@ -116,12 +121,6 @@ id = "architectury-api"
 project = 419699
 file = 9608861
 filename = "architectury-13.0.12-neoforge.jar"
-
-[[file]]
-id = "kiwi"
-project = 303657
-file = 9975988
-filename = "Kiwi-1.21.1-NeoForge-15.8.9.jar"
 
 [[file]]
 id = "balm"
@@ -161,9 +160,11 @@ reason = "no public CurseForge project found"
 id = "nether-depths"
 reason = "no public CurseForge project found"
 
-[[missing]]
+[[file]]
 id = "dynamic-backpacks"
-reason = "submitted to CurseForge, not public there yet"
+project = 1899118
+file = 10565314
+filename = "dynamicbackpacks-0.3.0.jar"
 
 [[missing]]
 id = "dynamic-despawn"
@@ -171,7 +172,7 @@ reason = "no public CurseForge project found"
 
 [[missing]]
 id = "dynamic-contracts"
-reason = "GitHub beta is public; exact public CurseForge file pending"
+reason = "Exact beta.5 file not yet verified on CurseForge"
 
 [[missing]]
 id = "sickos-observability-client"
@@ -202,3 +203,11 @@ id = "belroft-transport-empire"
 project = 1618243
 file = 10531943
 filename = "1.21.1-NeoForge-Belroft-Motors-Mk-20.jar"
+
+[[missing]]
+id = "dynamic-foliage"
+reason = "GitHub 0.1.1 is public; exact CurseForge file not yet verified"
+
+[[missing]]
+id = "sickos-optimize-client"
+reason = "GitHub beta 0.1.0-beta.10 is public; exact CurseForge file not yet verified"

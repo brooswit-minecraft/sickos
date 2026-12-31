@@ -1,6 +1,6 @@
 {
   "name": "Sickos",
-  "version": "0.75.0-beta.25",
+  "version": "0.75.0-beta.36",
   "side": "server",
   "minecraft": "1.21.1",
   "neoforge": "21.1.268",
@@ -56,13 +56,13 @@
     {
       "id": "dynamic-atmosphere",
       "name": "Dynamic Atmosphere",
-      "version": "1.13.0-alpha.1",
+      "version": "1.20.0-alpha.1",
       "side": "both",
       "prerelease": true,
-      "file": "mods/dynamicatmosphere-1.13.0-alpha.1.jar",
-      "url": "https://github.com/brooswit-minecraft/dynamic-atmosphere/releases/download/v1.13.0-alpha.1/dynamicatmosphere-1.13.0-alpha.1.jar",
-      "sha256": "015365a0f0b76d985c9546228a6d9a4c7b23ba44a407181d54af264039c9fdd3",
-      "source": "https://github.com/brooswit-minecraft/dynamic-atmosphere/releases/tag/v1.13.0-alpha.1"
+      "file": "mods/dynamicatmosphere-1.20.0-alpha.1.jar",
+      "url": "https://github.com/brooswit-minecraft/dynamic-atmosphere/releases/download/v1.20.0-alpha.1/dynamicatmosphere-1.20.0-alpha.1.jar",
+      "sha256": "e173f57af0bb7a1dfcd256ee53f2f738dba1d79de38310d90b71d0689eddcb49",
+      "source": "https://github.com/brooswit-minecraft/dynamic-atmosphere/releases/tag/v1.20.0-alpha.1"
     },
     {
       "id": "dynamic-backpacks",
@@ -78,13 +78,13 @@
     {
       "id": "dynamic-contracts",
       "name": "Dynamic Contracts",
-      "version": "0.1.0-beta.4",
+      "version": "0.1.0-beta.5",
       "side": "both",
       "prerelease": true,
-      "file": "mods/dynamiccontracts-0.1.0-beta.4.jar",
-      "url": "https://github.com/brooswit-minecraft/dynamic-contracts/releases/download/v0.1.0-beta.4/dynamiccontracts-0.1.0-beta.4.jar",
-      "sha256": "4b7b86697efd68dc2e1c9dbd308cfa7045a7a3f3ec6d4e03db557dcb27cbdd6f",
-      "source": "https://github.com/brooswit-minecraft/dynamic-contracts/releases/tag/v0.1.0-beta.4"
+      "file": "mods/dynamiccontracts-0.1.0-beta.5.jar",
+      "url": "https://github.com/brooswit-minecraft/dynamic-contracts/releases/download/v0.1.0-beta.5/dynamiccontracts-0.1.0-beta.5.jar",
+      "sha256": "07f9450797bd968906894c60a730b159d4e8af5f463d78b4bee7f1fe1d49aeda",
+      "source": "https://github.com/brooswit-minecraft/dynamic-contracts/releases/tag/v0.1.0-beta.5"
     },
     {
       "id": "dynamic-despawn",
@@ -96,6 +96,17 @@
       "url": "https://github.com/brooswit-minecraft/dynamic-despawn/releases/download/v0.4.0/dynamicdespawn-0.4.0.jar",
       "sha256": "ffc9b4fbc57d8e24c7f1456fe441a9a35ef09ca0c6f86e772c1b68d9ba948bc1",
       "source": "https://github.com/brooswit-minecraft/dynamic-despawn/releases/tag/v0.4.0"
+    },
+    {
+      "id": "dynamic-foliage",
+      "name": "Dynamic Foliage",
+      "version": "0.1.1",
+      "side": "both",
+      "prerelease": false,
+      "file": "mods/dynamicfoliage-0.1.1.jar",
+      "url": "https://github.com/brooswit-minecraft/dynamic-foliage/releases/download/v0.1.1/dynamicfoliage-0.1.1.jar",
+      "sha256": "25afbb6b747a23db7b638af6b2dfb3b8d2898b1199e2f02b4f957113dd2ec4de",
+      "source": "https://github.com/brooswit-minecraft/dynamic-foliage/releases/tag/v0.1.1"
     },
     {
       "id": "dynamic-immersive-vehicles",
@@ -142,20 +153,6 @@
       "source": "https://modrinth.com/mod/BCzBuhJ5/version/B9xnlDrC"
     },
     {
-      "id": "kiwi",
-      "name": "Kiwi",
-      "version": "15.8.9",
-      "side": "both",
-      "prerelease": false,
-      "file": "mods/Kiwi-1.21.1-NeoForge-15.8.9.jar",
-      "url": "https://cdn.modrinth.com/data/ufdDoWPd/versions/YOY80nwg/Kiwi-1.21.1-NeoForge-15.8.9.jar",
-      "sha512": "b1be3f9721cf58bd72e10c17a616fe2db3d4cac7c32b86830a32fc1fc10815516f2f3e0e3f4e1dfd94ea71bebce485137af9a64777678172bcf88dd24a4ab2f9",
-      "source": "https://modrinth.com/mod/ufdDoWPd/version/YOY80nwg",
-      "neededBy": [
-        "passable-foliage"
-      ]
-    },
-    {
       "id": "layered-block-generation",
       "name": "Layered Block Generation",
       "version": "0.10.0",
@@ -191,13 +188,13 @@
     {
       "id": "layered-blocks",
       "name": "Layered Blocks",
-      "version": "0.13.0",
+      "version": "0.14.4",
       "side": "both",
       "prerelease": false,
-      "file": "mods/layeredslopes-0.13.0.jar",
-      "url": "https://github.com/brooswit-minecraft/layered-blocks/releases/download/v0.13.0/layeredslopes-0.13.0.jar",
-      "sha256": "d1095eb8de3e0a98c24215567e66f6dc22947b4b5ce3f9c6191375882bd40b8a",
-      "source": "https://github.com/brooswit-minecraft/layered-blocks/releases/tag/v0.13.0"
+      "file": "mods/layeredslopes-0.14.4.jar",
+      "url": "https://github.com/brooswit-minecraft/layered-blocks/releases/download/v0.14.4/layeredslopes-0.14.4.jar",
+      "sha256": "564554af245474ebdbadc0deead5ce6bce8a0b578a476e8ad515f29764095aea",
+      "source": "https://github.com/brooswit-minecraft/layered-blocks/releases/tag/v0.14.4"
     },
     {
       "id": "layered-blocks-flowing-fluids-immersion",
@@ -275,17 +272,6 @@
       "url": "https://cdn.modrinth.com/data/KDzWXxuG/versions/8AQrMyL9/pamhc2trees-NEOFORGE-1.21.1-1.0.4.jar",
       "sha512": "3451264bf892838b745e07f06abd427224dfc7c64c182ea56d08fc010d584a60d4735afaac99a479db718c76cafea7dbc70e34764b6f7db49e7bfdf584a4f865",
       "source": "https://modrinth.com/mod/KDzWXxuG/version/8AQrMyL9"
-    },
-    {
-      "id": "passable-foliage",
-      "name": "Passable Foliage",
-      "version": "9.3.2",
-      "side": "both",
-      "prerelease": false,
-      "file": "mods/PassableFoliage-1.21.1-NeoForge-9.3.2.jar",
-      "url": "https://cdn.modrinth.com/data/uaLW6JVR/versions/YU7X3l1D/PassableFoliage-1.21.1-NeoForge-9.3.2.jar",
-      "sha512": "9eeeaf01d18dd8861b4f8bb4af810b15c51b5682f022ba39566cf0da6b6881c7020ef598037d4325c6fc82e810a98a76ec578a9e5bb47695f7d353f42eb42b28",
-      "source": "https://modrinth.com/mod/uaLW6JVR/version/YU7X3l1D"
     },
     {
       "id": "power-grid",
@@ -375,8 +361,8 @@
       "sha256": "bc02fa6d04053e4196175b0712b9e1bce3c50ceeaf562da2c4a5d7fbca9e8a78"
     },
     {
-      "file": "config/defaultoptions/extra/config/DistantHorizons.toml",
-      "sha256": "eb12c1164c1d54e358aac63c8c42542a674d489136c626a794ce65e9bcea8d8e"
+      "file": "config/defaultoptions/extra/config/eminus.json",
+      "sha256": "9211343d6302a0a57d689568967fdc074f2271cbdc169b0314dd15359551a046"
     }
   ]
 }

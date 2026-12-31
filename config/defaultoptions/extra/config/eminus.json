@@ -1,0 +1,8 @@
+{
+  "far_render_cells": 1,
+  "worker_threads": 2,
+  "lod_quality": "low",
+  "detail_distance": "minimal",
+  "fog": true,
+  "fade": true
+}

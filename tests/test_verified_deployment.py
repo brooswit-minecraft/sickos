@@ -1,5 +1,6 @@
 """Local-only fixture tests: no network, no systemd, no live host."""
 import copy
+import dataclasses
 import hashlib
 import io
 import json
@@ -19,7 +20,7 @@ from unittest.mock import patch
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "deploy"))
 from server_host import (Config, Systemd, deployment_decision, deploy, unpack, validate_manifest, PRESET,
-                         shared_usage, MIN_FREE_GROWTH_BYTES, MIN_FREE_GROWTH_INODES)
+                         shared_usage, MIN_FREE_GROWTH_BYTES, MIN_FREE_GROWTH_INODES, mount_points)
 from server_console import stop_console
 from server_gate import verify_candidate
 from build_bundle import package, deterministic_preset
@@ -191,7 +192,7 @@ class HostTest(unittest.TestCase):
         self.d = tempfile.TemporaryDirectory()
         self.addCleanup(self.d.cleanup)
         d = Path(self.d.name)
-        self.root = d / "host"
+        self.root = d / "staging"
         self.root.mkdir(mode=0o700)
         for name in ("releases", "shared", "backups"):
             (self.root / name).mkdir(mode=0o700)
@@ -237,6 +238,100 @@ class HostTest(unittest.TestCase):
         self.assertEqual(["stop", "start", "stop", "start", "stop", "start"], self.system.calls)
         self.assertFalse((self.root / "pending.json").exists())
         self.assertEqual(6, json.loads((self.root / "state.json").read_text())["sequence"])
+
+    def test_changed_staging_pack_regenerates_world_and_preserves_player_lists(self):
+        value = manifest()
+        self.assertEqual("deployed", self.candidate(value))
+        world = self.root / "shared/world"
+        (world / "level.dat").write_text("old world")
+        (world / "region").mkdir()
+        (world / "region/r.0.0.mca").write_bytes(b"old chunks")
+        old_preset = world / "datapacks" / PRESET
+        old_preset.write_bytes(b"old terrain preset")
+        (self.root / "shared/ops.json").write_text('[{"name":"owner"}]')
+        (self.root / "shared/whitelist.json").write_text('[{"name":"friend"}]')
+        self.assertEqual("deployed", self.candidate(dict(value, sequence=6, sha=SHA2, pack_digest=DIGEST2)))
+        self.assertEqual(["datapacks"], sorted(p.name for p in world.iterdir()))
+        self.assertNotEqual(b"old terrain preset", old_preset.read_bytes())
+        with zipfile.ZipFile(old_preset) as preset:
+            self.assertIn("pack.mcmeta", preset.namelist())
+        self.assertEqual('[{"name":"owner"}]', (self.root / "shared/ops.json").read_text())
+        self.assertEqual('[{"name":"friend"}]', (self.root / "shared/whitelist.json").read_text())
+        self.assertEqual(["stop", "start", "stop", "start"], self.system.calls)
+        snapshots = [p / "shared/world/level.dat" for p in (self.root / "backups").iterdir()]
+        self.assertEqual(["old world"], [p.read_text() for p in snapshots if p.exists()])
+        self.assertFalse(any((p / "retired-world").exists() for p in (self.root / "backups").iterdir()))
+
+    def test_changed_production_pack_preserves_world(self):
+        self.root.rename(self.root.parent / "production")
+        self.root = self.root.parent / "production"
+        self.config = dataclasses.replace(self.config, root=self.root, environment="production", port=25565)
+        self.config.properties.write_text(self.config.properties.read_text().replace("25566","25565"))
+        self.system = FakeSystem(self.root)
+        value = manifest("production", "0.75.0")
+        self.assertEqual("deployed", self.candidate(value))
+        world = self.root / "shared/world"
+        (world / "level.dat").write_text("production world")
+        (world / "region").mkdir()
+        (world / "region/r.0.0.mca").write_bytes(b"production chunks")
+        self.assertEqual("deployed", self.candidate(manifest("production", "0.75.1", SHA2, 6, DIGEST2)))
+        self.assertEqual("production world", (world / "level.dat").read_text())
+        self.assertEqual(b"production chunks", (world / "region/r.0.0.mca").read_bytes())
+
+    def test_staging_hostile_world_refused_no_service_mutation(self):
+        value = manifest()
+        self.assertEqual("deployed", self.candidate(value))
+        world = self.root / "shared/world"
+        outside = self.dpath / "outside"
+        outside.mkdir()
+        (outside / "keep").write_text("must survive")
+        changed = dict(value, sequence=6, sha=SHA2, pack_digest=DIGEST2)
+        (world / "link").symlink_to(outside, target_is_directory=True)
+        with self.assertRaisesRegex(ValueError, "link or special file"):
+            self.candidate(changed)
+        (world / "link").unlink()
+        os.mkfifo(world / "pipe")
+        with self.assertRaisesRegex(ValueError, "link or special file"):
+            self.candidate(changed)
+        (world / "pipe").unlink()
+        with patch("server_host.mount_points", return_value={world / "bind"}):
+            with self.assertRaisesRegex(ValueError, "contains a mount"):
+                self.candidate(changed)
+        world.rename(world.with_name("actual-world"))
+        world.symlink_to(outside, target_is_directory=True)
+        with self.assertRaises(ValueError):
+            self.candidate(changed)
+        self.assertEqual("must survive", (outside / "keep").read_text())
+        self.assertEqual(["stop", "start"], self.system.calls)
+        self.assertFalse((self.root / "pending.json").exists())
+
+    def test_staging_mountinfo_decodes_escaped_bind_paths(self):
+        table = "36 25 8:1 / / rw - ext4 /dev/sda1 rw\n" + (
+            "37 36 8:1 /source /srv/sickos/staging/shared/world/a\\040b rw - ext4 /dev/sda1 rw\n")
+        with patch("server_host.Path.read_text", return_value=table):
+            self.assertIn(Path("/srv/sickos/staging/shared/world/a b"), mount_points())
+
+    def test_staging_preset_install_failure_recovers_old_world_and_admin_files(self):
+        value = manifest()
+        self.assertEqual("deployed", self.candidate(value))
+        world = self.root / "shared/world"
+        (world / "level.dat").write_text("old world")
+        (self.root / "shared/ops.json").write_text("old ops")
+        prior = (self.root / "current").resolve()
+        state = (self.root / "state.json").read_bytes()
+
+        def fail_after_reset(shared, incoming, uid, gid):
+            self.assertEqual([], list((shared / "world").iterdir()))
+            raise RuntimeError("preset failure")
+
+        with patch("server_host.install_preset", side_effect=fail_after_reset):
+            with self.assertRaisesRegex(RuntimeError, "preset failure"):
+                self.candidate(dict(value, sequence=6, sha=SHA2, pack_digest=DIGEST2))
+        self.assertEqual("old world", (world / "level.dat").read_text())
+        self.assertEqual("old ops", (self.root / "shared/ops.json").read_text())
+        self.assertEqual(prior, (self.root / "current").resolve())
+        self.assertEqual(state, (self.root / "state.json").read_bytes())
+        self.assertFalse((self.root / "pending.json").exists())
 
     def test_low_capacity_keeps_running_world_and_releases_untouched(self):
         value = manifest()

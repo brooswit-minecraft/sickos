@@ -1,0 +1,8 @@
+name = "Eminus"
+filename = "eminus-0.12.1+mc1.21.1.jar"
+side = "client"
+
+[download]
+url = "https://cdn.modrinth.com/data/3vsL7kut/versions/TWqtkr70/eminus-0.12.1%2Bmc1.21.1.jar"
+hash-format = "sha512"
+hash = "40621f0b6445a052d7e96bdbde43bad862d7a90def45bf16852f38629798d81eab8a9ab4289daca3a907d0d08d8c406f26aed4c614594bdf6c14834aadbd646c"
